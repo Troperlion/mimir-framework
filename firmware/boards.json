@@ -1,0 +1,163 @@
+{
+  "schema": 1,
+  "devices": {
+    "pc-amd64": {
+      "arch": "x86_64",
+      "board": "pc",
+      "validation": "qemu_bios_uefi",
+      "physical_tested": false
+    },
+    "raspberry-pi-2-v1.2": {
+      "arch": "aarch64",
+      "board": "rpi3",
+      "validation": "family_build_only",
+      "physical_tested": false
+    },
+    "raspberry-pi-zero-2-w": {
+      "arch": "aarch64",
+      "board": "rpi3",
+      "validation": "family_build_only",
+      "physical_tested": false
+    },
+    "raspberry-pi-3-b": {
+      "arch": "aarch64",
+      "board": "rpi3",
+      "validation": "qemu",
+      "physical_tested": false
+    },
+    "raspberry-pi-3-b-plus": {
+      "arch": "aarch64",
+      "board": "rpi3",
+      "validation": "family_build_only",
+      "physical_tested": false
+    },
+    "raspberry-pi-3-a-plus": {
+      "arch": "aarch64",
+      "board": "rpi3",
+      "validation": "qemu_512mib",
+      "physical_tested": false
+    },
+    "raspberry-pi-cm3": {
+      "arch": "aarch64",
+      "board": "rpi3",
+      "validation": "family_build_only",
+      "storage": "eMMC_not_validated",
+      "physical_tested": false
+    },
+    "raspberry-pi-cm3-plus": {
+      "arch": "aarch64",
+      "board": "rpi3",
+      "validation": "family_build_only",
+      "storage": "eMMC_not_validated",
+      "physical_tested": false
+    },
+    "raspberry-pi-4-b": {
+      "arch": "aarch64",
+      "board": "rpi4",
+      "validation": "qemu",
+      "physical_tested": false
+    },
+    "raspberry-pi-400": {
+      "arch": "aarch64",
+      "board": "rpi4",
+      "validation": "family_build_only",
+      "physical_tested": false
+    },
+    "raspberry-pi-cm4": {
+      "arch": "aarch64",
+      "board": "rpi4",
+      "validation": "family_build_only",
+      "storage": "eMMC_not_validated",
+      "physical_tested": false
+    },
+    "raspberry-pi-cm4s": {
+      "arch": "aarch64",
+      "board": "rpi4",
+      "validation": "family_build_only",
+      "storage": "eMMC_not_validated",
+      "physical_tested": false
+    },
+    "raspberry-pi-5": {
+      "arch": "aarch64",
+      "board": "rpi5",
+      "validation": "compile_only",
+      "storage": "not_implemented",
+      "physical_tested": false
+    },
+    "raspberry-pi-500": {
+      "arch": "aarch64",
+      "board": "rpi5",
+      "validation": "family_build_only",
+      "storage": "not_implemented",
+      "physical_tested": false
+    },
+    "raspberry-pi-500-plus": {
+      "arch": "aarch64",
+      "board": "rpi5",
+      "validation": "family_build_only",
+      "storage": "not_implemented",
+      "physical_tested": false
+    },
+    "raspberry-pi-cm5": {
+      "arch": "aarch64",
+      "board": "rpi5",
+      "validation": "family_build_only",
+      "storage": "not_implemented",
+      "physical_tested": false
+    },
+    "raspberry-pi-1": {
+      "arch": "arm32",
+      "validation": "not_implemented",
+      "reason": "AArch32 runtime and toolchain required"
+    },
+    "raspberry-pi-zero": {
+      "arch": "arm32",
+      "validation": "not_implemented",
+      "reason": "AArch32 runtime and toolchain required"
+    },
+    "raspberry-pi-zero-w": {
+      "arch": "arm32",
+      "validation": "not_implemented",
+      "reason": "AArch32 runtime and toolchain required"
+    },
+    "raspberry-pi-2-v1.0-v1.1": {
+      "arch": "arm32",
+      "validation": "not_implemented",
+      "reason": "AArch32 runtime and toolchain required"
+    },
+    "raspberry-pi-cm1": {
+      "arch": "arm32",
+      "validation": "not_implemented",
+      "reason": "AArch32 runtime and toolchain required"
+    },
+    "raspberry-pi-pico-family": {
+      "arch": "microcontroller",
+      "validation": "not_implemented",
+      "reason": "This complete C++17/Lua/SQLite framework profile requires substantially more RAM than these MCUs"
+    },
+    "samsung-phone": {
+      "arch": "device_specific",
+      "validation": "requires_exact_model",
+      "reason": "Brand does not identify SoC, boot protocol, memory map or peripheral controllers"
+    },
+    "huawei-phone": {
+      "arch": "device_specific",
+      "validation": "requires_exact_model",
+      "reason": "Brand does not identify SoC, boot protocol, memory map or peripheral controllers"
+    },
+    "raspberry-pi-cm0": {
+      "arch": "aarch64",
+      "board": "rpi3",
+      "validation": "family_build_only",
+      "storage": "eMMC_not_validated",
+      "physical_tested": false
+    },
+    "raspberry-pi-cm0-lite": {
+      "arch": "aarch64",
+      "board": "rpi3",
+      "validation": "family_build_only",
+      "storage": "SD_family_build_only",
+      "physical_tested": false
+    }
+  }
+}

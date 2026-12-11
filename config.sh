@@ -1,8 +1,27 @@
 #!/usr/bin/env bash
 set -eo pipefail
 
-WORKROOT="${WORKROOT:-$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)}"
+# Firmware builds use their own cross toolchain and board configuration.
+if [[ "${1:-}" == "--firmware" || "${1:-}" == "--baremetal" ]]; then
+  shift
+  if [[ $# -lt 1 ]]; then echo "Usage: ./config.sh --firmware x86_64|aarch64|riscv64 [options]" >&2; exit 1; fi
+  firmware_arch="$1"; shift
+  exec python3 "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/firmware/build.py" --arch "$firmware_arch" "$@"
+fi
+
+CONFIG_SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+WORKROOT="${WORKROOT:-$CONFIG_SCRIPT_DIR}"
+BUILD_DIR_EXPLICIT=0
+[[ -z "${BUILD_DIR:-}" ]] || BUILD_DIR_EXPLICIT=1
 BUILD_DIR="${BUILD_DIR:-$WORKROOT/build}"
+BUILD_TARGET=native
+TARGET_ARCH=host
+TARGET_BOARD=""
+TARGET_EXPLICIT=0
+TARGET_TOOLCHAIN_ROOT=""
+TARGET_SOURCES_DIR=""
+TARGET_FETCH_DEPS=0
+source "$CONFIG_SCRIPT_DIR/scripts/tools/configure_build_target.sh"
 BUILD_TYPE="Release"
 VIZ_BACKEND="${MIMIR_VIZ_BACKEND:-}"
 SKIP_SYSTEM_DEPS="${SKIP_SYSTEM_DEPS:-0}"
@@ -78,6 +97,14 @@ detect_package_manager() {
 usage() {
   cat <<'HELP'
 Usage: ./config.sh [options]
+       ./config.sh --firmware x86_64|aarch64|riscv64 [--build-only] [options firmware]
+  --target MODE           native, bios, uefi ou baremetal (choix de sortie)
+  --arch ARCH             host, x86_64, aarch64 ou riscv64
+  --board BOARD           pc, virt, rpi3, rpi4 ou rpi5 (firmware)
+  --print-targets         Afficher le tableau des cibles sans rien modifier
+  --toolchain-root DIR    SDK croisé extrait pour le firmware ou Linux natif croisé
+  --sources-dir DIR       Cache des sources Lua/SQLite pour les builds croisés
+  --fetch-deps            Télécharger les sources croisées versionnées si absentes
   --gui BACKEND           SFML, QT (Qt 6), GTK (GTK 3), WEB ou NONE
   --viz-backend BACKEND   Alias de --gui
   --build-dir DIR         Répertoire CMake (défaut: build)
@@ -100,16 +127,30 @@ Qt/GTK/Web sont limités à Linux; SFML ou NONE sont disponibles sur les autres 
 Installateurs détectés: apt, dnf/yum, pacman, zypper, apk, xbps, eopkg, emerge, Homebrew, BSD pkg/pkgin et MSYS2.
 Si aucun installateur n'est reconnu, installe manuellement CMake, un compilateur C++, SQLite 3.24+ et Lua 5.3+, puis utilise --skip-system-deps.
 Exemple portable sans interface: ./config.sh --gui NONE --non-interactive --skip-system-deps
+Binaire statique CPU (sans FFmpeg): ajouter --enable BUILD_MIMIR_STATIC --enable MIMIR_BUILD_CLI
+Puis compiler: cmake --build build --target mimir_static --parallel 2
 HELP
 }
 
 while [[ $# -gt 0 ]]; do
   case "$1" in
+    --print-targets) build_target_table; exit 0 ;;
+    --target|--arch|--board|--toolchain-root|--sources-dir)
+      if [[ $# -lt 2 || -z "$2" || "$2" == --* ]]; then echo "[error] Valeur manquante pour $1" >&2; exit 1; fi
+      case "$1" in
+        --target) BUILD_TARGET="$2"; TARGET_EXPLICIT=1 ;;
+        --arch) TARGET_ARCH="$2"; TARGET_EXPLICIT=1 ;;
+        --board) TARGET_BOARD="$2"; TARGET_EXPLICIT=1 ;;
+        --toolchain-root) TARGET_TOOLCHAIN_ROOT="$2" ;;
+        --sources-dir) TARGET_SOURCES_DIR="$2" ;;
+      esac
+      shift 2 ;;
+    --fetch-deps) TARGET_FETCH_DEPS=1; shift ;;
     --gui|--viz-backend|--build-dir)
       if [[ $# -lt 2 || -z "$2" || "$2" == --* ]]; then
         echo "[error] Valeur manquante pour $1" >&2; exit 1
       fi
-      if [[ "$1" == "--build-dir" ]]; then BUILD_DIR="$2"; else VIZ_BACKEND="$2"; fi
+      if [[ "$1" == "--build-dir" ]]; then BUILD_DIR="$2"; BUILD_DIR_EXPLICIT=1; else VIZ_BACKEND="$2"; fi
       shift 2 ;;
     --ddp|--enable-ddp) set_feature_override ENABLE_MPI 1; shift ;;
     --no-ddp|--disable-ddp) set_feature_override ENABLE_MPI 0; shift ;;
@@ -140,6 +181,9 @@ while [[ $# -gt 0 ]]; do
     *) echo "[error] Option inconnue: $1" >&2; usage >&2; exit 1 ;;
   esac
 done
+
+detect_host_os
+configure_build_target
 
 # Validate editor choices before package installation or CMake configuration.
 IDE_PYTHON=""
@@ -218,6 +262,8 @@ FEATURE_KEYS=(
   ENABLE_SCRIPTING_CSHARP
   ENABLE_SCRIPTING_RUST
   MIMIR_ENABLE_TESTS
+  BUILD_MIMIR_STATIC
+  MIMIR_BUILD_CLI
 )
 
 FEATURE_LABELS=(
@@ -237,10 +283,12 @@ FEATURE_LABELS=(
   "Bridge C#"
   "Bridge Rust"
   "Tests unitaires (CTest)"
+  "Exécutable CPU entièrement statique (sans FFmpeg)"
+  "Exécutable CLI"
 )
 
 FEATURE_DEFAULTS=(
-  1 1 1 1 0 0 0 0 1 1 1 0 0 0 0 0
+  1 1 1 1 0 0 0 0 1 1 1 0 0 0 0 0 0 1
 )
 
 case "$BUILD_TYPE" in
@@ -518,6 +566,8 @@ if [[ "$VIZ_BACKEND" == "SFML" ]]; then SFML_MODE="sfml3-required"; fi
 
 echo
 printf "Configuration retenue:\n"
+printf "  - %-24s : %s\n" "BUILD_TARGET" "$BUILD_TARGET"
+printf "  - %-24s : %s\n" "TARGET_ARCH" "$TARGET_ARCH"
 for i in "${!FEATURE_KEYS[@]}"; do
   key="${FEATURE_KEYS[$i]}"
   printf "  - %-24s : %s\n" "$key" "$(cmake_bool "${FEATURE_VALUES[$i]}")"
@@ -862,11 +912,13 @@ if [[ "$(feature_value MIMIR_AUTO_DETECT_GPU_BACKENDS)" != "1" && "$(feature_val
 fi
 
 echo "[3/4] Configuration CMake..."
+prepare_native_cross
 
 CMAKE_ARGS=(
   -S "$WORKROOT"
   -B "$BUILD_DIR"
   -DCMAKE_BUILD_TYPE="$BUILD_TYPE"
+  -DMIMIR_BUILD_FIRMWARE=OFF
   -DMIMIR_VIZ_BACKEND="$VIZ_BACKEND"
   -DENABLE_SFML="$(cmake_bool "$ENABLE_SFML_VALUE")"
   -DBUILD_EXAMPLES=OFF
@@ -894,6 +946,7 @@ if [[ "$PACKAGE_MANAGER" == "brew" ]]; then
   fi
 fi
 if [[ "$IDE_TARGETS" != none ]]; then CMAKE_ARGS+=(-DCMAKE_EXPORT_COMPILE_COMMANDS=ON); fi
+CMAKE_ARGS+=("${NATIVE_TARGET_CMAKE_ARGS[@]}")
 CMAKE_ARGS+=("${EXTRA_CMAKE_ARGS[@]}")
 cmake "${CMAKE_ARGS[@]}"
 configure_ide

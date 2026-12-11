@@ -100,8 +100,8 @@ else:
             environment["MIMIR_CONFIG_TEST_SELECTION"] = json.dumps(selection)
         if cancel is not None:
             environment["MIMIR_CONFIG_TEST_CANCEL"] = cancel
-        command = ["bash", str(ROOT / "config.sh"), "--skip-system-deps", "--gui", "NONE",
-                   "--build-dir", str(self.build), *arguments]
+        command = ["bash", str(ROOT / "config.sh"), "--target", "native", "--arch", "host",
+                   "--skip-system-deps", "--gui", "NONE", "--build-dir", str(self.build), *arguments]
         if not terminal:
             result = subprocess.run(command, env=environment, capture_output=True, text=True,
                                     timeout=15)

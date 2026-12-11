@@ -7,6 +7,35 @@ project(Mimir VERSION ${MIMIR_VERSION} LANGUAGES CXX)
 include(GNUInstallDirs)
 include(CMakePackageConfigHelpers)
 
+option(MIMIR_BUILD_FIRMWARE "Expose the standalone native Mimir firmware target" OFF)
+set(MIMIR_FIRMWARE_ARCH "x86_64" CACHE STRING "Firmware CPU: x86_64, aarch64, riscv64")
+set_property(CACHE MIMIR_FIRMWARE_ARCH PROPERTY STRINGS x86_64 aarch64 riscv64)
+if(MIMIR_BUILD_FIRMWARE)
+    find_package(Python3 REQUIRED COMPONENTS Interpreter)
+    set(MIMIR_FIRMWARE_TOOLCHAIN_ROOT "" CACHE PATH "Optional extracted cross-toolchain SDK")
+    set(MIMIR_FIRMWARE_SOURCES_DIR "${CMAKE_SOURCE_DIR}/build-firmware/sources" CACHE PATH "Pinned Lua/SQLite source cache")
+    set(MIMIR_FIRMWARE_BOARD "" CACHE STRING "Optional firmware board profile")
+    option(MIMIR_FIRMWARE_FETCH_DEPS "Download pinned firmware dependency sources" OFF)
+    set(_mimir_firmware_args --arch "${MIMIR_FIRMWARE_ARCH}" --build-only
+        --build-dir "${CMAKE_BINARY_DIR}/firmware" --sources-dir "${MIMIR_FIRMWARE_SOURCES_DIR}")
+    if(MIMIR_FIRMWARE_TOOLCHAIN_ROOT)
+        list(APPEND _mimir_firmware_args --toolchain-root "${MIMIR_FIRMWARE_TOOLCHAIN_ROOT}")
+    endif()
+    if(MIMIR_FIRMWARE_BOARD)
+        list(APPEND _mimir_firmware_args --board "${MIMIR_FIRMWARE_BOARD}")
+    endif()
+    if(MIMIR_FIRMWARE_FETCH_DEPS)
+        list(APPEND _mimir_firmware_args --fetch-deps)
+    endif()
+    add_custom_target(mimir_firmware ALL
+        COMMAND "${Python3_EXECUTABLE}" "${CMAKE_SOURCE_DIR}/firmware/build.py" ${_mimir_firmware_args}
+        USES_TERMINAL VERBATIM)
+    # Firmware is an isolated superbuild; its native payload configures this
+    # project again with MIMIR_BUILD_FIRMWARE=OFF and the selected CPU toolchain.
+    return()
+endif()
+
+
 # ============================================================================
 # Configuration du projet
 # ============================================================================
@@ -97,6 +126,7 @@ endif()
 # des libs système (Lua, libstdc++, etc.). Sur certaines distros, un binaire 100% statique
 # peut ne pas être possible sans musl.
 option(BUILD_MIMIR_STATIC "Build fully static mimir_static binary (Linux only)" OFF)
+option(MIMIR_STATIC_PIE "Use a static PIE startup for the standalone CLI" OFF)
 
 # 🛡️ SÉCURITÉ MÉMOIRE: Legacy params structure (désactivé par défaut)
 # ⚠️  Activer seulement pour debug/compatibilité - consomme énormément de RAM!
@@ -973,7 +1003,7 @@ if(MIMIR_BUILD_CLI AND BUILD_MIMIR_STATIC)
     set(CMAKE_FIND_LIBRARY_SUFFIXES ${_MIMIR_OLD_FIND_LIBRARY_SUFFIXES})
 
     if(NOT LUA_STATIC_LIBRARY)
-        message(WARNING "BUILD_MIMIR_STATIC=ON mais liblua statique introuvable (*.a). Tentative avec ${LUA_LIBRARIES} (peut échouer).")
+        message(FATAL_ERROR "BUILD_MIMIR_STATIC requires a static Lua library (liblua5.3.a or liblua.a)")
     else()
         message(STATUS "Lua static library: ${LUA_STATIC_LIBRARY}")
     endif()
@@ -1011,9 +1041,17 @@ if(MIMIR_BUILD_CLI AND BUILD_MIMIR_STATIC)
         target_compile_definitions(mimir_core_static PRIVATE MIMIR_ENABLE_LEGACY_PARAMS)
     endif()
 
+    # This minimal, CPU-only executable must not inherit shared FFmpeg
+    # libraries (nor their platform-dependent transitive dependencies).
     if(ENABLE_FFMPEG AND FFMPEG_FOUND)
-        target_compile_definitions(mimir_core_static PUBLIC MIMIR_ENABLE_FFMPEG)
-        target_link_libraries(mimir_core_static PUBLIC PkgConfig::FFMPEG)
+        message(STATUS "mimir_static: FFmpeg disabled for the minimal fully static target")
+    endif()
+    if(ENABLE_OPENMP AND OpenMP_CXX_FOUND)
+        # Imported OpenMP targets can contain an absolute libgomp.so path.
+        # Let the compiler driver resolve its runtime under -static instead.
+        separate_arguments(_MIMIR_STATIC_OPENMP_FLAGS NATIVE_COMMAND "${OpenMP_CXX_FLAGS}")
+        target_compile_options(mimir_core_static PUBLIC ${_MIMIR_STATIC_OPENMP_FLAGS})
+        target_link_options(mimir_core_static PUBLIC ${_MIMIR_STATIC_OPENMP_FLAGS})
     endif()
 
     set(_MIMIR_SAVED_LIBRARY_SUFFIXES ${CMAKE_FIND_LIBRARY_SUFFIXES})
@@ -1052,11 +1090,13 @@ if(MIMIR_BUILD_CLI AND BUILD_MIMIR_STATIC)
     if(UNIX AND NOT APPLE)
         # Tente un lien 100% statique. Si ça échoue, il manque probablement des *.a
         # (ex: liblua, libgomp, libc, etc.).
-        target_link_options(mimir_static PRIVATE -static -static-libgcc -static-libstdc++)
-        set_target_properties(mimir_static PROPERTIES
-            LINK_SEARCH_START_STATIC ON
-            LINK_SEARCH_END_STATIC ON
-        )
+        if(MIMIR_STATIC_PIE)
+            set_target_properties(mimir_core_static mimir_static PROPERTIES POSITION_INDEPENDENT_CODE ON)
+            target_link_options(mimir_static PRIVATE -static-pie)
+        else()
+            target_link_options(mimir_static PRIVATE -static -static-libgcc -static-libstdc++)
+            set_target_properties(mimir_static PROPERTIES LINK_SEARCH_START_STATIC ON LINK_SEARCH_END_STATIC ON)
+        endif()
     endif()
 endif()
 

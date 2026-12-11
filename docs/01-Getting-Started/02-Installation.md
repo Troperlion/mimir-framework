@@ -87,16 +87,52 @@ externe avec `find_package(Mimir CONFIG REQUIRED)`.
 ./config.sh --help
 ```
 
-`config.sh` détecte l'OS et le gestionnaire de paquets, puis configure CMake.
-Sans `--skip-system-deps`, il peut installer les dépendances et demander des
-droits administrateur. Les chemins prévus couvrent Linux, macOS, plusieurs BSD
-et MSYS2/MinGW ; chaque combinaison de système, SDK et compilateur doit être
-validée séparément.
+Dans un terminal interactif, `config.sh` ouvre d'abord un tableau de sélection
+pour choisir l'architecture et la destination : programme pour l'OS hôte ou
+machine autonome. Le tableau utilise `whiptail` si disponible, sinon un menu
+texte numéroté. `--print-targets` affiche les choix sans lancer la configuration.
 
-Dans un terminal interactif, le tableau de sélection inclut les configurations
+| Destination | Architectures et démarrage | Arguments du script |
+| --- | --- | --- |
+| Programme natif pour l'OS hôte | Architecture du compilateur local | `--target native --arch host` |
+| Programme natif Linux croisé | `x86_64`, `aarch64`, `riscv64` ; SDK cible requis | `--target native --arch ARCH` |
+| Machine autonome PC | `x86_64`, BIOS ou UEFI | `--target bios` ou `--target uefi`, avec `--arch x86_64` |
+| Machine autonome ARM64 / RISC-V | BSP de référence `virt` | `--target baremetal --arch aarch64` ou `riscv64` |
+| Raspberry Pi ARM64 | Famille `rpi3`, `rpi4` ou `rpi5` | `--target baremetal --arch aarch64 --board PROFIL` |
+
+BIOS/UEFI concernent ici le PC x86_64. Les profils ARM et RISC-V utilisent un
+format de démarrage propre à leur carte. Les
+[formats de firmware et la matrice de validation](../../firmware/README.md)
+détaillent les sorties et les limites : Pi 5 compilé seulement, anciens Pi
+32 bits/Pico non portés, et téléphone nécessitant une référence précise.
+
+```bash
+./config.sh --print-targets
+./config.sh --target bios --arch x86_64 --non-interactive
+./config.sh --target uefi --arch x86_64 --non-interactive
+./config.sh --target baremetal --arch aarch64 --board rpi4 --non-interactive
+```
+
+La sélection `--target ...` construit les firmwares sans lancer QEMU. La
+forme historique `./config.sh --firmware ARCH [options]` reste disponible ;
+elle accepte `--build-only` pour construire seulement et lance sinon le profil
+QEMU. Les options `--toolchain-root DIR`, `--sources-dir DIR` et `--fetch-deps`
+règlent le SDK et les sources de dépendances des profils croisés.
+
+Pour le mode natif, `config.sh` détecte l'OS et le gestionnaire de paquets,
+puis configure CMake. Sans `--skip-system-deps`, il peut installer les
+dépendances et demander des droits administrateur. Les chemins prévus couvrent
+Linux, macOS, plusieurs BSD et MSYS2/MinGW ; chaque combinaison de système,
+SDK et compilateur doit être validée séparément. La compilation native vers
+une autre architecture cible actuellement Linux, avec un compilateur et les
+bibliothèques de la cible. Sur les autres OS, le chemin natif reste celui de l'hôte.
+
+Les menus natifs suivants incluent les fonctionnalités, puis les configurations
 VS Code/VSCodium, JetBrains, Neovim, Emacs et Sublime Text. Les options `--ide`
-et `--no-ide` règlent les cases présélectionnées. Sans `whiptail`, une saisie
-texte permet de choisir les IDE ; `--non-interactive` applique les choix fournis.
+et `--no-ide` règlent les cases présélectionnées. Une cible ou architecture
+explicite évite seulement le premier menu ; `--non-interactive` applique tous
+les choix fournis sans ouvrir de menu. `--ide-only` ne passe pas par le
+sélecteur de cible.
 
 Exemple reproductible si les dépendances sont déjà présentes :
 
@@ -108,8 +144,26 @@ Exemple reproductible si les dépendances sont déjà présentes :
 cmake --build build-cpu --parallel 2
 ```
 
+Exemple de configuration native Linux ARM64 avec un SDK extrait contenant le
+compilateur et son sysroot :
+
+```bash
+./config.sh --target native --arch aarch64 --toolchain-root ./sdk \
+  --fetch-deps --build-dir build-native-aarch64 --no-ide \
+  --non-interactive --skip-system-deps
+cmake --build build-native-aarch64 --parallel 2
+```
+
+Les détails des SDK et du cache de sources Lua/SQLite sont dans le
+[guide de compilation des cibles](../../firmware/README.md).
+
 | Option du script | Effet |
 | --- | --- |
+| `--target native\|bios\|uefi\|baremetal` | Programme pour l'OS hôte ou firmware autonome ; BIOS/UEFI sur PC x86_64 |
+| `--arch host\|x86_64\|aarch64\|riscv64` | Architecture du programme ; `host` suit le compilateur local |
+| `--board pc\|virt\|rpi3\|rpi4\|rpi5` | BSP du firmware ; ne remplace pas une validation physique de la carte |
+| `--print-targets` | Affiche le tableau des cibles sans effet de compilation |
+| `--toolchain-root DIR`, `--sources-dir DIR`, `--fetch-deps` | SDK croisé et sources Lua/SQLite des profils croisés |
 | `--gui SFML\|QT\|GTK\|WEB\|NONE` | Sélection de l'interface, indépendante du runtime de calcul |
 | `--enable FEATURE` / `--disable FEATURE` | Valeur explicite d'une option CMake |
 | `--amp` / `--no-amp` | Active / désactive `ENABLE_AMP` |
@@ -193,7 +247,7 @@ Ces valeurs sont des **arguments à ajouter à la commande `cmake -S ... -B ...`
 | `-DMIMIR_BUILD_CLI=OFF` | Compile la bibliothèque sans `mimir` ni `mimir_cpu_info` |
 | `-DBUILD_SHARED_LIBS=ON` | Produit `mimir_core` comme bibliothèque partagée ; statique par défaut |
 | `-DBUILD_EXAMPLES=ON` | Ajoute les exécutables d'exemple |
-| `-DBUILD_MIMIR_STATIC=ON` | Tente un binaire Linux statique ; versions statiques des dépendances requises |
+| `-DBUILD_MIMIR_STATIC=ON` | Binaire CLI Linux statique CPU, sans interface ni FFmpeg ; Lua et SQLite statiques requis |
 
 Le CPU choisit les kernels disponibles à l'exécution après détection des
 capacités et du support des registres par l'OS : scalaire, SSE2, AVX/256,
