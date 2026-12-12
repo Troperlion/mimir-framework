@@ -304,6 +304,11 @@ int LuaScripting::lua_clearModelLayers(lua_State* L) {
         return 2;
     }
 
+    if (ctx.currentModel->hasAdapters()) {
+        lua_pushboolean(L, false);
+        lua_pushstring(L, "Retirer ou fusionner l'adaptateur avant de modifier les layers");
+        return 2;
+    }
     auto& layers = ctx.currentModel->getMutableLayers();
     const lua_Integer old_count = static_cast<lua_Integer>(layers.size());
     layers.clear();

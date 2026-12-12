@@ -81,6 +81,13 @@ private:
     static int lua_modelAutocast(lua_State* L);
     static int lua_modelGetConfig(lua_State* L);
 
+    static int lua_createAdapter(lua_State* L);
+    static int lua_adapterInfo(lua_State* L);
+    static int lua_saveAdapter(lua_State* L);
+    static int lua_loadAdapter(lua_State* L);
+    static int lua_unloadAdapter(lua_State* L);
+    static int lua_mergeAdapter(lua_State* L);
+
     // === Benchmark API ===
     static int lua_benchmarkNow(lua_State* L);
     

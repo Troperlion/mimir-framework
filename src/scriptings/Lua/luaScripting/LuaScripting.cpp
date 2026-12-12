@@ -222,6 +222,19 @@ void LuaScripting::registerAPI() {
     lua_pushcfunction(L, lua_loadModel);
     lua_setfield(L, -2, "load");
     
+    lua_pushcfunction(L, lua_createAdapter);
+    lua_setfield(L, -2, "create_adapter");
+    lua_pushcfunction(L, lua_adapterInfo);
+    lua_setfield(L, -2, "adapter_info");
+    lua_pushcfunction(L, lua_saveAdapter);
+    lua_setfield(L, -2, "save_adapter");
+    lua_pushcfunction(L, lua_loadAdapter);
+    lua_setfield(L, -2, "load_adapter");
+    lua_pushcfunction(L, lua_unloadAdapter);
+    lua_setfield(L, -2, "unload_adapter");
+    lua_pushcfunction(L, lua_mergeAdapter);
+    lua_setfield(L, -2, "merge_adapter");
+
     // Gestion des paramètres
     lua_pushcfunction(L, lua_allocateParams);
     lua_setfield(L, -2, "allocate_params");

@@ -270,6 +270,7 @@ Model::~Model()
 
 void Model::setDefaultDType(const std::string &dtype)
 {
+    if (hasAdapters()) throw std::runtime_error("Unload or merge adapters before changing parameter dtype");
     const auto dt = Mimir::parse_dtype(dtype);
     if (dt == Mimir::DType::UNKNOWN)
     {
@@ -2749,6 +2750,7 @@ double Model::getDensity() const { return densityFactor; }
 
 void Model::push(const std::string &name, const std::string &type, size_t params_count)
 {
+    if (hasAdapters()) throw std::runtime_error("Unload or merge adapters before changing model topology");
     // Normaliser le type et créer le layer avec enum
     std::string normalized_type = normalize_type(type);
     Layer layer(name, normalized_type, params_count);
@@ -2851,6 +2853,7 @@ size_t Model::totalParamCount() const
 
 void Model::allocateParams()
 {
+    if (hasAdapters()) throw std::runtime_error("Unload or merge adapters before reallocating parameters");
     training_forward_started_ = false;
     training_backward_started_ = false;
     distributed_parameters_synced_ = false;
@@ -2927,6 +2930,7 @@ void Model::allocateParams()
 
 void Model::initializeWeights(const std::string &method, unsigned int seed)
 {
+    if (hasAdapters()) throw std::runtime_error("Unload or merge adapters before initializing weights");
     distributed_parameters_synced_ = false;
     if (params_frozen_)
     {
@@ -3172,6 +3176,7 @@ void Model::initializeWeights(const std::string &method, unsigned int seed)
 
 void Model::updateWeightsWithNoise(float learning_rate, float noise_std)
 {
+    if (hasAdapters()) throw std::runtime_error("Noise weight updates are unavailable with active adapters");
     // NOTE: Fonction obsolète utilisant l'ancienne structure params
     std::cerr << "⚠️ updateWeightsWithNoise() est obsolète" << std::endl;
 }
@@ -3315,6 +3320,7 @@ void configureOptimizerFromJson(Optimizer &optimizer, const json &config)
 
 Optimizer Model::optimizerSnapshot(const Optimizer &source) const
 {
+    if (hasAdapters()) return adapterOptimizerSnapshot(source);
     Optimizer opt = source;
     const bool use_m = opt.usesFirstMoment();
     const bool use_v = opt.usesSecondMoment();
@@ -3360,6 +3366,7 @@ Optimizer Model::optimizerSnapshot(const Optimizer &source) const
 
 void Model::restoreOptimizerState(Optimizer &opt) const
 {
+    if (hasAdapters()) { restoreAdapterOptimizerState(opt); return; }
     if (!opt.mv_by_param_ptr.empty() || (opt.m.empty() && opt.v.empty() && opt.parameter_layout.empty()))
         return;
     std::vector<Optimizer::StateBlock> layout = opt.parameter_layout;
@@ -3447,6 +3454,7 @@ void Model::optimizerStep(Optimizer &opt, float learning_rate, const Gradients *
     {
         throw std::runtime_error("Model::optimizerStep: parameters are frozen");
     }
+    if (hasAdapters()) { adapterOptimizerStep(opt, learning_rate); return; }
     auto &distributed = Mimir::DistributedRuntime::instance();
     if (distributed.initialized() && distributed.worldSize() > 1)
     {
@@ -3595,6 +3603,7 @@ void Model::optimizerStep(Optimizer &opt, float learning_rate, const Gradients *
     // Restore named checkpoint blocks once; preserve the active runtime state thereafter.
     restoreOptimizerState(opt);
 
+    last_applied_learning_rate_ = effective_lr;
     opt.step += 1;
 
     // NOUVEAU: Appliquer l'optimiseur sur chaque weight_block du layer
@@ -4286,6 +4295,7 @@ std::vector<float> Model::forwardPass(const std::vector<float> &input, bool trai
 
 const std::vector<float> &Model::forwardPassView(const std::vector<float> &input, bool training)
 {
+    validateAdapterTopology();
     // A failed/partial forward must never leave a previous training graph usable.
     forward_state.is_valid = false;
     struct ForwardValidityGuard {
@@ -6968,6 +6978,7 @@ Gradients Model::backwardPass(const std::vector<float> &loss_gradient)
 Gradients Model::backwardPassFromTensor(const std::vector<float> &loss_gradient,
                                       const std::string& output_tensor)
 {
+    validateAdapterTopology();
     const auto model_dtype = Mimir::parse_dtype(default_dtype_);
     if (!Mimir::dtype_is_floating(model_dtype))
     {

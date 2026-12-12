@@ -65,6 +65,10 @@ bool RawCheckpointWriter::save(
     std::string* error,
     const std::function<void(const std::string&)>& before_publish
 ) {
+    if (model.hasAdapters()) {
+        if (error) *error = "Active LoRA/DoRA adapter: use save_adapter, or merge_adapter before saving a full checkpoint";
+        return false;
+    }
     const auto options = effective_save_options(model, requested_options);
     try {
         auto destination = fs::path(path).lexically_normal();

@@ -34,6 +34,9 @@ bool save_checkpoint(
     std::string* error
 ) {
     try {
+        if (model.hasAdapters()) {
+            throw std::runtime_error("Active LoRA/DoRA adapter: use save_adapter, or merge_adapter before saving a full checkpoint");
+        }
         FpgaCheckpointTransaction fpga_transaction(true);
         const auto before_publish=[&](const std::string& staged_path){
             fpga_transaction.verifyFiles(staged_path);
@@ -100,6 +103,9 @@ bool load_checkpoint(
     std::string* error
 ) {
     try {
+        if (model.hasAdapters()) {
+            throw std::runtime_error("Unload or merge the active LoRA/DoRA adapter before loading a full checkpoint");
+        }
         CheckpointLoadTransaction transaction(model,options);
         FpgaCheckpointTransaction fpga_transaction(false);
         fpga_transaction.verifyFiles(path);

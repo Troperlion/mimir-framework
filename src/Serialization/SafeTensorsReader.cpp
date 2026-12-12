@@ -28,6 +28,10 @@ SafeTensorsReader::~SafeTensorsReader() {
 bool SafeTensorsReader::load(
     Model& model,const std::string& path,const LoadOptions& options,std::string* error
 ) {
+    if (model.hasAdapters()) {
+        if (error) *error = "Unload or merge the active LoRA/DoRA adapter before loading a full checkpoint";
+        return false;
+    }
     try {
         CheckpointLoadTransaction transaction(model,options);
         if(load_unchecked(model,path,options,error)){transaction.commit();return true;}
@@ -64,6 +68,11 @@ bool SafeTensorsReader::load_unchecked(
         size_t data_offset;
         
         if (!parse_header(path, header, tensors, data_offset, error)) {
+            return false;
+        }
+        if (header.contains("__metadata__") && header["__metadata__"].is_object() &&
+            header["__metadata__"].value("format", std::string{}) == "mimir_adapter") {
+            if (error) *error = "This file contains a LoRA/DoRA adapter; load its base model first, then use load_adapter";
             return false;
         }
         

@@ -35,6 +35,16 @@ mimir_add_test(SerializationTest.Deterministic  test_serialization_deterministic
 mimir_add_test(SerializationTest.CorruptedInput test_serialization_corrupted.cpp)
 mimir_add_test(SerializationTest.WriteFailure test_checkpoint_write_failure.cpp)
 mimir_add_test(SerializationTest.LoadTransaction test_checkpoint_load_transaction.cpp)
+mimir_add_test(ModelTest.LowRankAdapters test_low_rank_adapters.cpp)
+mimir_add_test(ModelTest.AdapterTargets test_adapter_targets.cpp)
+set_tests_properties(ModelTest.LowRankAdapters ModelTest.AdapterTargets PROPERTIES TIMEOUT 120
+    WORKING_DIRECTORY "${CMAKE_SOURCE_DIR}"
+    ENVIRONMENT "OMP_NUM_THREADS=1;MIMIR_RUNTIME_AUTOTUNE=0;MIMIR_DISABLE_VULKAN=1;MIMIR_DISABLE_OPENCL=1;MIMIR_DISABLE_CUDA=1;MIMIR_DISABLE_ROCM=1")
+add_test(NAME LuaTest.LowRankAdapters
+    COMMAND $<TARGET_FILE:mimir> --lua scripts/tests/test_lora_dora.lua)
+set_tests_properties(LuaTest.LowRankAdapters PROPERTIES TIMEOUT 120
+    WORKING_DIRECTORY "${CMAKE_SOURCE_DIR}"
+    ENVIRONMENT "OMP_NUM_THREADS=1;MIMIR_RUNTIME_AUTOTUNE=0;MIMIR_DISABLE_VULKAN=1;MIMIR_DISABLE_OPENCL=1;MIMIR_DISABLE_CUDA=1;MIMIR_DISABLE_ROCM=1")
 set_tests_properties(SerializationTest.WriteFailure PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 60)
 set_tests_properties(SerializationTest.RoundTrip SerializationTest.Deterministic
     SerializationTest.CorruptedInput SerializationTest.WriteFailure SerializationTest.LoadTransaction PROPERTIES

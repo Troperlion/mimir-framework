@@ -17,6 +17,7 @@
 #include "SkipConnectionControl.hpp"
 #include "LiveModelConfig.hpp"
 #include "Layers.hpp"      // Pour la structure Layer
+#include "Adapters/LowRankAdapter.hpp"
 #include "MemoryGuard.hpp" // Pour le strict mode
 #include "DType.hpp"
 #include "Planning/Planner.hpp"
@@ -186,6 +187,16 @@ public:
     // mutate params/gradients (backward/optimizer/weight init) is blocked.
     void freezeParameters(bool freeze = true) { params_frozen_ = freeze; }
     bool parametersFrozen() const { return params_frozen_; }
+
+    // One adapter set per model. Base parameters (including biases) stay fixed.
+    void createAdapters(const json& options = json::object());
+    bool hasAdapters() const { return !low_rank_adapters_.empty(); }
+    const std::vector<Mimir::Adapters::LowRankAdapter>& getAdapters() const { return low_rank_adapters_; }
+    void installAdapters(std::vector<Mimir::Adapters::LowRankAdapter> states);
+    void clearAdapters(bool merge = false);
+    json adapterInfo() const;
+    bool saveAdapter(const std::string& path, bool save_optimizer = false, std::string* error = nullptr);
+    bool loadAdapter(const std::string& path, bool load_optimizer = false, std::string* error = nullptr);
 
     void setDensity(double d);
     double getDensity() const;
@@ -374,6 +385,7 @@ public:
     
     void push(const std::string &name, const std::string &type, size_t params_count);
     void optimizerStep(Optimizer &opt, float learning_rate, const Gradients* gradients = nullptr);
+    float getLastAppliedLearningRate() const { return last_applied_learning_rate_; }
     
     // Fonctions obsolètes (conservées pour compatibilité temporaire)
     void updateWeightsWithNoise(float learning_rate, float noise_std = 0.01f);
@@ -401,6 +413,7 @@ public:
 
 
         std::optional<Optimizer> serialized_optimizer_;
+        float last_applied_learning_rate_ = 0.f;
     // accessors used elsewhere
     int width() const { return tw; }
     int height() const { return th; }
@@ -698,4 +711,11 @@ protected:
 
     bool kv_cache_enabled_ = false;
     std::unordered_map<size_t, KVCacheEntry> kv_cache_by_layer_;
+
+private:
+    std::vector<Mimir::Adapters::LowRankAdapter> low_rank_adapters_;
+    void validateAdapterTopology() const;
+    void adapterOptimizerStep(Optimizer& opt, float learning_rate);
+    Optimizer adapterOptimizerSnapshot(const Optimizer& source) const;
+    void restoreAdapterOptimizerState(Optimizer& opt) const;
 };

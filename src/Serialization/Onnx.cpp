@@ -1159,6 +1159,10 @@ ImportedGraph importGraph(const Bytes &bytes, const fs::path &path) {
 bool save_onnx(Model &model, const std::string &path,
                const SaveOptions &options, std::string *error,
                const std::function<void(const std::string &)> &before_publish) {
+  if (model.hasAdapters()) {
+    if (error) *error = "Active LoRA/DoRA adapter: use save_adapter, or merge_adapter before saving a full checkpoint";
+    return false;
+  }
   try {
     if (options.save_optimizer)
       throw std::runtime_error(
@@ -1242,6 +1246,10 @@ bool save_onnx(Model &model, const std::string &path,
 }
 bool load_onnx(Model &model, const std::string &path,
                const LoadOptions &options, std::string *error) {
+  if (model.hasAdapters()) {
+    if (error) *error = "Unload or merge the active LoRA/DoRA adapter before loading a full checkpoint";
+    return false;
+  }
   try {
     CheckpointLoadTransaction transaction(model, options);
     if (options.load_optimizer)

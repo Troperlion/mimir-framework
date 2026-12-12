@@ -763,6 +763,57 @@ function Mimir.Model.create(model_type, config) end
 ---@return string? err
 function Mimir.Model.get_config() end
 
+---@class LowRankAdapterOptions
+---@field type? 'lora'|'dora' @Défaut : lora.
+---@field rank? integer @Rang strictement positif, défaut 4.
+---@field alpha? number @Facteur de mise à l'échelle alpha/rank, défaut 4.
+---@field target_modules? string[] @Noms exacts ou suffixes de layers ; absent sélectionne les matrices compatibles.
+---@field seed? integer @Graine d'initialisation des facteurs A, défaut 42.
+
+---Crée un adaptateur entraînable sur le modèle de base déjà chargé et initialisé.
+---Les poids de base et biais restent fixes ; optimizer_step met à jour A/B et la magnitude DoRA.
+---@param options? LowRankAdapterOptions
+---@return boolean ok
+---@return string? err
+function Mimir.Model.create_adapter(options) end
+
+---@class LowRankAdapterInfo
+---@field active boolean
+---@field type? 'lora'|'dora'
+---@field trainable_params integer @Nombre de scalaires dans A/B et les magnitudes éventuelles.
+---@field base_params integer @Nombre de paramètres du modèle de base.
+---@field modules table[] @Matrices et géométries adaptées.
+
+---Décrit l'adaptateur actif et ses paramètres entraînables.
+---@return LowRankAdapterInfo|nil info
+---@return string? err
+function Mimir.Model.adapter_info() end
+
+---Sauvegarde uniquement les facteurs d'adaptation et leur identité de base en SafeTensors natif.
+---@param path string
+---@param options? {save_optimizer?: boolean} @Défaut false ; true conserve moments et scheduler pour reprise.
+---@return boolean ok
+---@return string? err
+function Mimir.Model.save_adapter(path, options) end
+
+---Charge un adaptateur sur le modèle de base exact, sans adaptateur actif.
+---@param path string
+---@param options? {load_optimizer?: boolean} @Défaut false ; true restaure aussi l'optimiseur sauvegardé.
+---@return boolean ok
+---@return string? err
+function Mimir.Model.load_adapter(path, options) end
+
+---Retire l'adaptateur et restaure les poids de base ; réinitialise l'optimiseur.
+---@return boolean ok
+---@return string? err
+function Mimir.Model.unload_adapter() end
+
+---Fusionne les poids effectifs dans le modèle puis retire l'adaptateur et l'optimiseur.
+---Permet ensuite une sauvegarde de checkpoint classique pour l'inférence.
+---@return boolean ok
+---@return string? err
+function Mimir.Model.merge_adapter() end
+
 ---Prépare le corpus et réutilise ou compose le tokenizer BPE du modèle causal.
 ---@param corpus_path string
 ---@param tokenizer_path? string

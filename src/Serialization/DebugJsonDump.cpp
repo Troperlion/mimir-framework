@@ -77,6 +77,10 @@ bool DebugJsonDump::save(
     const SaveOptions& options,
     std::string* error
 ) {
+    if (model.hasAdapters()) {
+        if (error) *error = "Active LoRA/DoRA adapter: use save_adapter, or merge_adapter before saving a full checkpoint";
+        return false;
+    }
     try {
         // Build JSON representation
         json debug_json = build_json(model, effective_save_options(model, options));
@@ -1347,6 +1351,10 @@ bool DebugJsonDump::save_enhanced(
     const DebugJsonOptions& requested_options,
     std::string* error
 ) {
+    if (model.hasAdapters()) {
+        if (error) *error = "Active LoRA/DoRA adapter: use save_adapter, or merge_adapter before saving a full checkpoint";
+        return false;
+    }
     auto options = requested_options;
     options.save_encoder = options.save_encoder && component_enabled(model, "encoder", model.getHasEncoder());
     options.save_tokenizer = options.save_tokenizer && component_enabled(model, "tokenizer", model.getHasTokenizer());

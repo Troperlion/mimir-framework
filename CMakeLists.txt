@@ -525,6 +525,9 @@ set(MIMIR_SOURCES
     src/runtimes/optimizers/OptimizerDispatch.cpp
     src/runtimes/losses/LossDispatch.cpp
     src/Model.cpp
+    src/ModelAdapters.cpp
+    src/Adapters/LowRankAdapter.cpp
+    src/Adapters/AdapterIO.cpp
     src/ModelRuntimeConfig.cpp
     src/runtimes/DistributedRuntime.cpp
     src/Models/VAETraining.cpp
@@ -536,6 +539,7 @@ set(MIMIR_SOURCES
     src/runtimes/cpu/StreamedTensorStorage.cpp
     src/Sha256.cpp
     src/scriptings/Lua/luaScripting/LuaScripting.cpp
+    src/scriptings/Lua/luaScripting/LuaScriptingAdapters.cpp
     src/scriptings/Lua/luaScripting/LuaScriptingModelAndRegistry.cpp
     src/scriptings/Lua/luaScripting/LuaScriptingGraph.cpp
     src/scriptings/Lua/luaScripting/LuaScriptingArchitectureExport.cpp
@@ -601,6 +605,7 @@ set(MIMIR_SOURCES
 
 set(MIMIR_HEADERS
     src/Model.hpp
+    src/Adapters/LowRankAdapter.hpp
     src/Models/ScriptedGraphModel.hpp
     src/Models/VAETraining.hpp
     src/Encoder.hpp

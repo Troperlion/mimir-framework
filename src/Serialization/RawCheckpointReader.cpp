@@ -28,6 +28,10 @@ RawCheckpointReader::~RawCheckpointReader() {
 bool RawCheckpointReader::load(
     Model& model,const std::string& path,const LoadOptions& options,std::string* error
 ) {
+    if (model.hasAdapters()) {
+        if (error) *error = "Unload or merge the active LoRA/DoRA adapter before loading a full checkpoint";
+        return false;
+    }
     try {
         CheckpointLoadTransaction transaction(model,options);
         if(load_unchecked(model,path,options,error)){transaction.commit();return true;}
