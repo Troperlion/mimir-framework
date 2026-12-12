@@ -11,6 +11,7 @@ pkg=json.loads((HERE/'package.json').read_text())
 for name in ('overlays.js','skeleton-model.js'):
     shutil.copyfile(ROOT/'annotator/assets'/name,HERE/'media/vendor'/name)
 shutil.copyfile(ROOT/'LICENSE',HERE/'LICENSE')
+shutil.copyfile(ROOT/'COPYRIGHT',HERE/'COPYRIGHT')
 manifest=ET.Element('PackageManifest',{'Version':'2.0.0','xmlns':'http://schemas.microsoft.com/developer/vsx-schema/2011'})
 meta=ET.SubElement(manifest,'Metadata')
 ET.SubElement(meta,'Identity',{'Language':'fr-FR','Id':pkg['name'],'Version':pkg['version'],'Publisher':pkg['publisher']})
@@ -27,7 +28,8 @@ for typ,file in [('Microsoft.VisualStudio.Code.Manifest','package.json'),('Micro
 content=ET.Element('Types',{'xmlns':'http://schemas.openxmlformats.org/package/2006/content-types'})
 for ext,mime in {'json':'application/json','js':'text/javascript','css':'text/css','md':'text/markdown','vsixmanifest':'text/xml'}.items():ET.SubElement(content,'Default',{'Extension':ext,'ContentType':mime})
 ET.SubElement(content,'Override',{'PartName':'/extension/LICENSE','ContentType':'text/plain'})
-files=[HERE/name for name in ('package.json','extension.js','model.js','html.js','dataset.js','dataset-provider.js','README.md','LICENSE')]+sorted((HERE/'media').rglob('*'))
+ET.SubElement(content,'Override',{'PartName':'/extension/COPYRIGHT','ContentType':'text/plain'})
+files=[HERE/name for name in ('package.json','extension.js','model.js','html.js','dataset.js','dataset-provider.js','README.md','LICENSE','COPYRIGHT')]+sorted((HERE/'media').rglob('*'))
 output=HERE/'dist'/f"{pkg['name']}-{pkg['version']}.vsix";output.parent.mkdir(exist_ok=True)
 with zipfile.ZipFile(output,'w',zipfile.ZIP_DEFLATED) as z:
     z.writestr('extension.vsixmanifest',ET.tostring(manifest,encoding='utf-8',xml_declaration=True))

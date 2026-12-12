@@ -693,7 +693,20 @@ Primary docs entry points:
 
 ## Licence
 
-Voir [LICENSE](./LICENSE).
+Le framework Mímir est distribué sous la **GNU GPL version 2 uniquement**
+(`GPL-2.0-only`). Le texte intégral non modifié se trouve dans
+[LICENSE](LICENSE), et la notice du projet dans [COPYRIGHT](COPYRIGHT).
+
+L'usage commercial est permis. La redistribution de sources ou de binaires
+doit respecter les conditions de la GPL-2.0, notamment celles concernant
+les notices, les modifications et le code source correspondant. Aucune
+restriction supplémentaire « non commercial » n'est ajoutée.
+
+Les composants tiers et sous-projets explicitement dotés d'une licence propre
+conservent leurs licences et attributions, dont les
+[notices des samplers](docs/03-API-Reference/25-Diffusion-Sampling.md), la
+[licence de la police Arcade](examples/arcade/baremetal/graphics/font/LICENSE.txt)
+et celle des [poids YuNet](examples/faceswap/models/LICENSE.yunet).
 
 Les helpers Lua, JavaScript et Rust sont centralisés dans [`ide/`](./ide/README.md).
 Les bridges [JavaScript](./docs/03-API-Reference/21-JavaScript-API.md),

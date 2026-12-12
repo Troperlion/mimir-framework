@@ -175,7 +175,7 @@ def main():
         'name':'mimir-material-icons','displayName':"Mímir · Try's Material Icons",
         'description':'Mímir explorer icons with the existing Material icon associations preserved.',
         'version':VERSION,'publisher':'mimir-local','engines':{'vscode':'^1.70.0'},
-        'categories':['Themes'],'license':'SEE LICENSE IN LICENSE.mimir.txt',
+        'categories':['Themes'],'license':'GPL-2.0-only',
         'contributes':{'iconThemes':[{'id':'mimir-material-icons','label':"Mímir · Try's Material Icons",
                                      'path':'./mimir-icon-theme.json'}]},
     }
@@ -186,6 +186,7 @@ def main():
         raise SystemExit('The base theme license must be present before bundling its SVGs')
     shutil.copy2(license_file,work/'LICENSE.material.txt')
     shutil.copy2(HERE.parents[1]/'LICENSE',work/'LICENSE.mimir.txt')
+    shutil.copy2(HERE.parents[1]/'COPYRIGHT',work/'COPYRIGHT.mimir.txt')
     shutil.copy2(HERE/'README.md',work/'README.md')
     origin={'base':package['publisher']+'.'+package['name'],'version':package['version'],
             'original_mimir_svgs':len(list((HERE/'icons').glob('*.svg'))),'preserved_base_icons':len(copied),

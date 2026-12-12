@@ -105,7 +105,8 @@ un dossier d’extensions temporaires (`tests/extension-host.cjs`).
 API de référence : [Custom Editors](https://code.visualstudio.com/api/extension-guides/custom-editors)
 et [Webviews](https://code.visualstudio.com/api/extension-guides/webview).
 
-La licence du dépôt est incluse dans le VSIX. Les copies des deux helpers Annotor
+La GPL-2.0-only du dépôt et sa notice `COPYRIGHT` sont incluses dans le VSIX.
+Les copies des deux helpers Annotor
 sont synchronisées par `build_vsix.py` ; les sources originales ne sont pas modifiées.
 
 ## Gestionnaire de dataset

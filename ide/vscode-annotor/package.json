@@ -10,7 +10,7 @@
   "categories": [
     "Other"
   ],
-  "license": "SEE LICENSE IN LICENSE",
+  "license": "GPL-2.0-only",
   "main": "./extension.js",
   "extensionKind": [
     "workspace"

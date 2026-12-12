@@ -35,6 +35,7 @@ class SourceSnapshot(unittest.TestCase):
                 'assets/viz/mimir.svg': '<svg/>',
                 'appimage/mimir.desktop': '[Desktop Entry]\n',
                 'LICENSE': 'Fixture license\n',
+                'COPYRIGHT': 'Fixture copyright and GPL grant\n',
                 'docs/licenses/UniPC-MIT.txt': 'Fixture attribution\n',
                 'dataset/private.txt': 'not a build input',
                 'outputs/result.json': '{}',
@@ -50,7 +51,7 @@ class SourceSnapshot(unittest.TestCase):
             self.assertEqual(names, {'CMakeLists.txt', 'cmake/MimirConfig.cmake.in',
                                     'src/tracked.hpp', 'src/new.hpp',
                                     'ide/rust/src/lib.rs', 'Tests/test_case.cpp', 'shaders/conv2d.comp',
-                                    'assets/viz/mimir.svg', 'appimage/mimir.desktop', 'LICENSE',
+                                    'assets/viz/mimir.svg', 'appimage/mimir.desktop', 'LICENSE', 'COPYRIGHT',
                                     'docs/licenses/UniPC-MIT.txt'})
 
     def test_source_symlink_is_rejected(self):

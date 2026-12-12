@@ -7,6 +7,16 @@ et ce projet adhère au [Semantic Versioning](https://semver.org/lang/fr/).
 
 ## [Non publié]
 
+### Correction de la licence
+
+- Remplacement du texte personnalisé de `LICENSE` par le texte intégral
+  standard GPL-2.0 ; choix `GPL-2.0-only` déclaré dans `COPYRIGHT`.
+- Suppression des restrictions d'usage commercial et des mentions de double
+  licence dans les notices actuelles. Les licences et attributions propres aux
+  composants tiers restent conservées.
+- Synchronisation des notices distribuées avec les extensions IDE, les
+  installations CMake et les instantanés Colab.
+
 État de développement au **2026-12-12**, après la version 3.7.0. Les résultats
 historiques des versions ci-dessous ne constituent pas une revalidation des
 nouveaux chemins matériels. Les commandes et limites actuelles sont regroupées

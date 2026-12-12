@@ -1327,6 +1327,11 @@ install(FILES appimage/mimir.desktop
     DESTINATION ${CMAKE_INSTALL_DATADIR}/applications COMPONENT Runtime)
 install(FILES assets/viz/mimir.svg
     DESTINATION ${CMAKE_INSTALL_DATADIR}/icons/hicolor/scalable/apps COMPONENT Runtime)
+install(FILES LICENSE COPYRIGHT
+    DESTINATION ${CMAKE_INSTALL_DATADIR}/licenses/mimir COMPONENT Runtime)
+install(DIRECTORY docs/licenses/
+    DESTINATION ${CMAKE_INSTALL_DATADIR}/licenses/mimir/third-party COMPONENT Runtime
+    FILES_MATCHING PATTERN "*.txt")
 
 # Installer les scripts Lua
 install(DIRECTORY scripts/

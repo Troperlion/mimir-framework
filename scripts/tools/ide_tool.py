@@ -37,12 +37,14 @@ def package_mpk():
     for ext, mime in {'json': 'application/json', 'js': 'text/javascript', 'md': 'text/markdown', 'xml': 'text/xml', 'vsixmanifest': 'text/xml'}.items():
         ET.SubElement(content, 'Default', {'Extension': ext, 'ContentType': mime})
     ET.SubElement(content, 'Override', {'PartName': '/extension/LICENSE', 'ContentType': 'text/plain'})
+    ET.SubElement(content, 'Override', {'PartName': '/extension/COPYRIGHT', 'ContentType': 'text/plain'})
     output = folder / 'dist' / f"{pkg['name']}-{pkg['version']}.vsix"
     output.parent.mkdir(exist_ok=True)
     with zipfile.ZipFile(output, 'w', zipfile.ZIP_DEFLATED) as archive:
         archive.writestr('extension.vsixmanifest', ET.tostring(manifest, encoding='utf-8', xml_declaration=True))
         archive.writestr('[Content_Types].xml', ET.tostring(content, encoding='utf-8', xml_declaration=True))
         archive.write(ROOT / 'LICENSE', 'extension/LICENSE')
+        archive.write(ROOT / 'COPYRIGHT', 'extension/COPYRIGHT')
         for file in sorted(folder.rglob('*')):
             if file.is_file() and not any(part in {'dist', 'node_modules', '.git', '__pycache__'} for part in file.relative_to(folder).parts) and file.suffix not in {'.vsix', '.py'}:
                 archive.write(file, 'extension/' + file.relative_to(folder).as_posix())

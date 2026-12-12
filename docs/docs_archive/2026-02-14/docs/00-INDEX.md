@@ -1,5 +1,9 @@
 # 📚 Mímir Framework - Documentation Complète
 
+> Archive historique. Les mentions de double licence de cette page ne décrivent
+> pas la licence actuelle. Consulter la [licence actuelle](../../../../LICENSE)
+> et la [notice du projet](../../../../COPYRIGHT).
+
 **Version:** 2.3.0  
 **Licence:** GPL-2.0 (Open Source) / Commercial (avec licence)  
 **Date:** Décembre 2025

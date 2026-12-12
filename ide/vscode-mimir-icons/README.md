@@ -101,8 +101,9 @@ rsvg-convert ide/vscode-mimir-icons/preview.svg -o ide/vscode-mimir-icons/previe
 ```
 
 Les glyphes et la planche sont générés par `generate_icons.py`. Les associations
-sont dans `build_theme.py`. Les ressources Mímir suivent la licence du dépôt,
-recopiée dans le VSIX sous `LICENSE.mimir.txt`. La licence du thème d'origine
+sont dans `build_theme.py`. Les ressources Mímir suivent la GPL-2.0-only du dépôt,
+recopiée dans le VSIX sous `LICENSE.mimir.txt`, avec la notice du projet dans
+`COPYRIGHT.mimir.txt`. La licence du thème d'origine
 est conservée séparément sous `LICENSE.material.txt`.
 
 Format : [VS Code — File Icon Theme](https://code.visualstudio.com/api/extension-guides/file-icon-theme).
