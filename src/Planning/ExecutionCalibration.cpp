@@ -220,10 +220,12 @@ Ranking rank(const RuntimeRoute& candidates,const Layer& layer,
         return result;
     }
     if (!consumeMeasurement()) {
+        // Deferring timing is not evidence that CPU is faster. Preserve the
+        // configured native-device priority, just as ordinary untuned dispatch
+        // does, with the remaining runtimes available on execution failure.
+        // Dynamic dataset contexts otherwise run almost entirely on CPU while
+        // only one operation per pass is allowed to acquire a measured route.
         result.route = eligible;
-        std::stable_sort(result.route.begin(), result.route.end(), [](auto* a, auto* b) {
-            return std::string(a->name()) == "CPU" && std::string(b->name()) != "CPU";
-        });
         result.ordered = true; // Deferred routes are never published as calibrated.
         return result;
     }

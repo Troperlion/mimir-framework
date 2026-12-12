@@ -560,7 +560,7 @@ TEST(MemoryLeak, MultipleForwardPasses) {
 
 ### Compilation en mode strict
 ```bash
-cd /home/brito/Documents/lab/tensor-2
+cd . # depuis la racine du depot
 mkdir -p build && cd build
 
 # Activer mode strict

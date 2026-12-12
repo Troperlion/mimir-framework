@@ -32,7 +32,7 @@ int vaeConvolutionWorkers(size_t independent,size_t work) {
 #ifdef _OPENMP
     if(omp_in_parallel())return 1;
     return int(std::max(size_t(1),std::min({independent,work/(4*1024*1024),
-        size_t(std::min(4,std::max(1,omp_get_max_threads())))})));
+        size_t(std::max(1,omp_get_max_threads()))})));
 #else
     return 1;
 #endif
@@ -47,7 +47,7 @@ int vaeMatmulWorkers(size_t rows,size_t columns,size_t reduction){
     const size_t maximum=std::numeric_limits<size_t>::max();
     size_t work=rows>maximum/columns?maximum:rows*columns;
     work=work>maximum/reduction?maximum:work*reduction;
-    const int count=int(std::max(size_t(1),std::min({rows,work/grain,size_t(std::min(4,std::max(1,omp_get_max_threads())))})));
+    const int count=int(std::max(size_t(1),std::min({rows,work/grain,size_t(std::max(1,omp_get_max_threads()))})));
     return count;
 #else
     return 1;

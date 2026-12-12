@@ -111,9 +111,11 @@ struct BreakoutWorld {
 
 struct BreakoutPolicy {
     inline static constexpr const char* contract="bricks50_kinematics12_actions3_v1";
-    std::unique_ptr<Model> model;
-    Optimizer optimizer;
-    explicit BreakoutPolicy(unsigned seed){
+    std::shared_ptr<Model> model;
+    Optimizer localOptimizer;
+    Optimizer& optimizer;
+    explicit BreakoutPolicy(unsigned seed):optimizer(sharedArcade?sharedArcade->optimizer:localOptimizer){
+        if(sharedArcade){model=sharedArcade->model;return;}
         model=std::make_unique<Model>();model->setName("breakout_live_dqn_v1");
         model->modelConfig={{"type","arcade_breakout_dqn"},{"input_dim",BreakoutWorld::inputs},{"output_dim",3},{"breakout_contract",contract},{"grad_clip_norm",5.f}};
         const int widths[]={BreakoutWorld::inputs,96,64,3};std::string previous="__input__";
@@ -123,9 +125,9 @@ struct BreakoutPolicy {
         model->allocateParams();model->initializeWeights("xavier",seed);optimizer.type=OptimizerType::ADAM;optimizer.decay_strategy=LRDecayStrategy::NONE;
     }
     std::vector<float> forward(const std::vector<float>& x,bool training=false){require(!x.empty() && x.size()%BreakoutWorld::inputs==0,"Observation casse-brique invalide");
-        auto y=model->forwardPass(x,training);require(y.size()==x.size()/BreakoutWorld::inputs*3,"Sortie casse-brique invalide");for(float v:y)require(std::isfinite(v),"Q casse-brique non fini");return y;}
+        auto y=arcadeForward(*model,Game::Breakout,SharedTask::Action,x,BreakoutWorld::inputs,3,training);require(y.size()==x.size()/BreakoutWorld::inputs*3,"Sortie casse-brique invalide");for(float v:y)require(std::isfinite(v),"Q casse-brique non fini");return y;}
     uint64_t fingerprint()const{return boardFingerprint(*model);}
-    void copyFrom(const BreakoutPolicy& other){auto& dst=model->getMutableLayers();const auto& src=other.model->getLayers();
+    void copyFrom(const BreakoutPolicy& other){if(isSharedModel(*model))return;auto& dst=model->getMutableLayers();const auto& src=other.model->getLayers();
         for(size_t i=0;i<dst.size();++i)if(dst[i].getWeightsSize())std::copy_n(src[i].getWeights(),src[i].getWeightsSize(),dst[i].getWeights());}
 };
 struct BreakoutExperience {std::vector<float> before,after;int action=1;float reward=0;bool done=false;};
@@ -164,7 +166,7 @@ struct BreakoutSession {
         for(size_t i=0;i<batch;++i){const auto& e=*samples[i];auto start=choose.begin()+i*3;const size_t action=std::max_element(start,start+3)-start;
             const float targetValue=e.reward+(e.done?0.f:.99f*future[i*3+action]);const size_t index=i*3+e.action;const float difference=prediction[index]-targetValue;
             gradient[index]=std::clamp(difference,-1.f,1.f)/batch;loss+=(std::abs(difference)<1?.5f*difference*difference:std::abs(difference)-.5f)/batch;}
-        require(std::isfinite(loss),"Perte casse-brique non finie");online.model->backwardPass(gradient);online.model->optimizerStep(online.optimizer,.0007f);
+        require(std::isfinite(loss),"Perte casse-brique non finie");arcadeBackward(*online.model,SharedTask::Action,gradient);arcadeStep(*online.model,online.optimizer,Game::Breakout,SharedTask::Action,.0007f);
         if(++updates%100==0)target.copyFrom(online);
         emaLoss=updates==1?loss:.95f*emaLoss+.05f*loss;losses.push_back(emaLoss);if(losses.size()>100)losses.pop_front();}
     void step(){if(world.done)return;preview();lastAction=int(std::max_element(scores.begin(),scores.end())-scores.begin());exploring=false;
@@ -177,7 +179,7 @@ struct BreakoutSession {
         if(world.done){++completed;retryWait=0;}}
     void advance(float dt){if(paused)return;if(world.done){if(!human){retryWait+=dt;if(retryWait>=.6f*std::min(1.f,60.f/rate))retry();}return;}
         accumulator+=dt;int budget=0;while(accumulator>=1/rate && !world.done && budget++<32){accumulator-=1/rate;step();}}
-    json report()const{return {{"game","BREAKOUT"},{"method","trial_and_error_Double_DQN"},{"steps",totalSteps},{"updates",updates},{"attempts",attempts},{"completed",completed},{"best",best},
+    json report()const{return {{"game","BREAKOUT"},{"method",sharedArcade?"shared_multigame_bootstrap_Q":"trial_and_error_Double_DQN"},{"steps",totalSteps},{"updates",updates},{"attempts",attempts},{"completed",completed},{"best",best},
         {"score",world.score},{"lives",world.lives},{"remaining",world.remaining},{"paused",paused},{"human",human},{"loaded",loaded},{"loss",loss},{"epsilon",epsilon()},{"rate",rate},
         {"initial_fingerprint",initialFingerprint},{"fingerprint",online.fingerprint()},{"has_decision",hasDecision},{"last_action",lastAction},{"human_choices",style.observations},
         {"q",q},{"scores",scores},{"last_reward",lastReward},{"world",world.state()}};}

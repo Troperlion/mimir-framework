@@ -26,10 +26,10 @@ inline void drawSnake(sf::RenderTarget& t,const sf::Font& font,const SnakeSessio
     boardBox(t,640,490,232,42,{26,45,64},cyan);boardText(t,font,s.paused?"ESPACE : DÉMARRER / REPRENDRE":"ESPACE : PAUSE",651,504,11,cyan);
     boardBox(t,640,544,232,42,{28,40,58});boardText(t,font,s.human?"TAB : AUTO-APPRENTISSAGE IA":"TAB : JOUER AU CLAVIER",651,558,11);
     boardBox(t,640,598,232,42,{30,34,57},violet);boardText(t,font,"S : UN PAS D’APPRENTISSAGE",651,612,11,violet);
-    boardText(t,font,"R : nouvel essai, mêmes poids",640,665,11);boardText(t,font,"N : nouveau modèle aléatoire",640,690,11,gold);
+    boardText(t,font,"R : nouvel essai, mêmes poids",640,665,11);boardText(t,font,"N : modèle commun neuf pour tous",640,690,11,gold);
     boardText(t,font,s.loaded?"Essais et apprentissage repris":"Départ neuf, sans préentraînement",640,725,11,{145,166,197});
     boardBox(t,912,126,336,630,{16,24,43});boardText(t,font,"RÉFLEXION DU MODÈLE MÍMIR",930,145,17,cyan);
-    boardText(t,font,"Double DQN · replay · récompenses",930,179,12,{145,166,197});
+    boardText(t,font,"Q commun · replay · récompenses",930,179,12,{145,166,197});
     boardText(t,font,"Anticipation : 4 coups, pomme visible.",930,201,11,{145,166,197});
     const char* labels[]={"TOURNER À GAUCHE","TOUT DROIT","TOURNER À DROITE"};const auto obs=s.decisionObservation.empty()?s.world.observe():s.decisionObservation;const int danger[]={2,0,1};
     const int proposed=int(std::max_element(s.scores.begin(),s.scores.end())-s.scores.begin());
@@ -49,6 +49,6 @@ inline void drawSnake(sf::RenderTarget& t,const sf::Font& font,const SnakeSessio
     if(s.world.done || s.paused){boardBox(t,110,331,414,113,{12,20,38,240},s.paused?violet:red);
         boardText(t,font,s.paused?"PAUSE":s.world.won?"GRILLE REMPLIE":"ÉCHEC → NOUVEL ESSAI",132,347,23,s.paused?violet:red);
         boardText(t,font,s.paused?"ESPACE pour regarder l’apprentissage":s.human?"R pour recommencer, sans oublier":"Le modèle conserve ce qu’il vient d’apprendre.",132,395,12);}
-    boardText(t,font,"F1–F9 : jeux    ESPACE : live/pause    S : un pas    TAB : humain/IA    FLÈCHES : jouer    R : réessayer    N : poids neufs",34,782,12,{145,166,197});
+    boardText(t,font,"F1–F10 : jeux    ESPACE : live/pause    S : un pas    TAB : humain/IA    FLÈCHES : jouer    R : réessayer    N : poids neufs",34,782,12,{145,166,197});
 }
 } // namespace arcade

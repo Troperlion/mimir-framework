@@ -7,6 +7,8 @@
     "base_channels": 16,
     "discriminator_channels": 16,
     "content_weight": 10.0,
-    "discriminator_lr": 0.001
+    "discriminator_lr": 0.001,
+    "real_label": 0.9,
+    "grad_clip_norm": 5.0
   }
 }

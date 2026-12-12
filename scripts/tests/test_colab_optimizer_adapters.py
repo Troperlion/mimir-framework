@@ -1,12 +1,14 @@
-"""Check three optimizer updates, reset and allocation against NumPy on CPU.
+"""Eight-step CPU parity for all 63 optimizer/loss pairs plus reset/allocation.
 
-Run with each framework environment's Python; unavailable adapters are skipped.
+One subprocess per installed framework avoids repeatedly importing runtimes.
 """
 import importlib.util
+import os
 from pathlib import Path
 import subprocess
 import sys
 import unittest
+
 
 class OptimizerAdapters(unittest.TestCase):
     def test_installed_frameworks(self):
@@ -14,32 +16,47 @@ class OptimizerAdapters(unittest.TestCase):
         installed=[f for f,m in [('pytorch','torch'),('tensorflow','tensorflow'),('jax','jax')] if importlib.util.find_spec(m)]
         if not installed:self.skipTest('no competitor installed')
         for framework in installed:
-            for name in ('sgd','adam','adamw'):
-                with self.subTest(framework=framework,optimizer=name):
-                    result=subprocess.run([sys.executable,__file__,'--worker',framework,name],capture_output=True,text=True,timeout=120)
-                    self.assertEqual(result.returncode,0,result.stdout+'\n'+result.stderr)
+            with self.subTest(framework=framework):
+                env=dict(os.environ,CUDA_VISIBLE_DEVICES='',OMP_NUM_THREADS='1')
+                result=subprocess.run([sys.executable,__file__,'--worker',framework],capture_output=True,text=True,timeout=300,env=env)
+                self.assertEqual(result.returncode,0,result.stdout+'\n'+result.stderr)
+                self.assertIn('63 optimizer/loss pairs: eight-step reference + reset OK',result.stdout)
 
-if __name__=='__main__' and '--worker' in sys.argv:
-    import sys,importlib.util
-    from pathlib import Path
+
+def check_framework(framework):
     import numpy as np
     root=Path(__file__).resolve().parents[2]
-    spec=importlib.util.spec_from_file_location('worker',root/'scripts/benchmarks/colab_real_worker.py');worker=importlib.util.module_from_spec(spec);spec.loader.exec_module(worker)
-    f,name=sys.argv[2:];r=np.random.default_rng(11);h=4
+    sys.path.insert(0,str(root/'scripts/benchmarks'))
+    import colab_real_worker as worker
+    from colab_real_math import OPTIMIZERS,RECON_LOSSES,loss_and_gradient,optimizer_update
+    r=np.random.default_rng(11);h=4
     p=[r.normal(0,.04,shape).astype('float32') for shape in [(h,784),(h,),(10,h),(10,)]]
     x=r.normal(0,.1,(2,784)).astype('float32');y=np.eye(10,dtype='float32')[[1,4]]
-    a=worker.make_adapter(f,'cpu',dict(hidden=h,lr=.01,optimizer=name,weight_decay=.01 if name=='adamw' else 0.),p)
-    m=[np.zeros_like(t,dtype='float64') for t in p];v=[t.copy() for t in m];gold=[t.astype('float64') for t in p]
-    for t in range(1,4):
-     z=x@gold[0].T+gold[1];act=np.maximum(z,0);out=act@gold[2].T+gold[3];delta=2*(out-y)/20;dh=delta@gold[2]*(z>0)
-     grads=[dh.T@x,dh.sum(0),delta.T@act,delta.sum(0)]
-     for i,g in enumerate(grads):
-      m[i]=.9*m[i]+.1*g;v[i]=.999*v[i]+.001*g*g
-      gold[i]=gold[i]*(1-.01*(.01 if name=='adamw' else 0.))-.01*(g if name=='sgd' else (m[i]/(1-.9**t))/(np.sqrt(v[i]/(1-.999**t))+1e-8))
-     a.train(x,y)
-     for actual,expected in zip(a.parameters(),gold):np.testing.assert_allclose(actual,expected,atol=3e-5,rtol=4e-4)
-    a.reset();a.train(x,y);once=a.parameters();a.train(x,y);a.reset();a.train(x,y)
-    for actual,expected in zip(a.parameters(),once):np.testing.assert_allclose(actual,expected,atol=1e-7,rtol=1e-6)
-    print(f,name,'three-step reference + reset + allocation OK',a.allocation())
-elif __name__=='__main__':
-    unittest.main()
+    for name in OPTIMIZERS:
+        for loss in RECON_LOSSES:
+            config=dict(hidden=h,lr=.2 if name=='sgd' else .0001 if name=='lion' else .001,optimizer=name,recon_loss=loss,weight_decay=.01 if name in ('adamw','lion','lamb') else 0.,
+                        huber_delta=.1,charbonnier_eps=.003,gaussian_nll_sigma=.7,adafactor_relative_step=True)
+            adapter=worker.make_adapter(framework,'cpu',config,p)
+            gold=[v.astype('float64') for v in p];state=None
+            for step in range(1,9):
+                z=x@gold[0].T+gold[1];act=np.maximum(z,0);out=act@gold[2].T+gold[3]
+                if loss=='bce':out=1/(1+np.exp(-out))
+                expected_loss,delta=loss_and_gradient(out,y,config)
+                if loss=='bce':delta=delta*out*(1-out)
+                dh=delta@gold[2]*(z>0)
+                grads=[dh.T@x,dh.sum(0),delta.T@act,delta.sum(0)]
+                gold,state=optimizer_update(gold,grads,state,config,step)
+                actual_loss,prediction=adapter.train(x,y,True)
+                np.testing.assert_allclose(actual_loss,expected_loss,atol=3e-6,rtol=4e-4,err_msg=f'{framework}/{name}/{loss}/{step} loss')
+                np.testing.assert_allclose(prediction,out,atol=3e-5,rtol=4e-4,err_msg=f'{framework}/{name}/{loss}/{step} prediction')
+                for actual,expected in zip(adapter.parameters(),gold):
+                    np.testing.assert_allclose(actual,expected,atol=3e-5,rtol=4e-4,err_msg=f'{framework}/{name}/{loss}/{step} parameters')
+            adapter.reset();adapter.train(x,y);once=adapter.parameters();adapter.train(x,y);adapter.reset();adapter.train(x,y)
+            for actual,expected in zip(adapter.parameters(),once):np.testing.assert_allclose(actual,expected,atol=1e-7,rtol=1e-6)
+            print(framework,name,loss,'OK')
+    print(framework,'63 optimizer/loss pairs: eight-step reference + reset OK',adapter.allocation())
+
+
+if __name__=='__main__' and '--worker' in sys.argv:
+    check_framework(sys.argv[-1])
+elif __name__=='__main__':unittest.main()

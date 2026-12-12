@@ -68,6 +68,8 @@ public:
         const std::vector<const Layer*>&,bool backward,bool training) const override;
     bool pointwiseFusionForward(const std::vector<const Layer*>&,const std::vector<float>&,
         std::vector<std::vector<float>>&,bool retain,bool training) override;
+    bool producerFusionForward(const std::vector<const Layer*>&,
+        const std::vector<const std::vector<float>*>&,std::vector<std::vector<float>>&,bool,bool) override;
     bool pointwiseFusionBackward(const std::vector<const Layer*>&,
         const std::vector<const std::vector<float>*>&,const std::vector<float>&,std::vector<float>&) override;
 

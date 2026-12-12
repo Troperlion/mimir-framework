@@ -6,13 +6,13 @@
 
 ## Types de ce fichier
 
-- [`<fonction main@L33>::Cleanup`](#type-l48-cleanup) — ligne 48.
+- [`<fonction main@L34>::Cleanup`](#type-l49-cleanup) — ligne 49.
 
-<a id="type-l48-cleanup"></a>
+<a id="type-l49-cleanup"></a>
 
-## `<fonction main@L33>::Cleanup`
+## `<fonction main@L34>::Cleanup`
 
-Source : [Tests/test_dataset_annotations.cpp, ligne 48](../../../Tests/test_dataset_annotations.cpp#L48).
+Source : [Tests/test_dataset_annotations.cpp, ligne 49](../../../Tests/test_dataset_annotations.cpp#L49).
 
 Ce type regroupe notamment `root`. Ses opérations déclarées comprennent `~Cleanup`. Ce type est local à une fonction ou un bloc de cette unité de compilation.
 
@@ -29,4 +29,3 @@ public:
 ```
 
 Membres directs : 1 donnée(s), 1 méthode(s).
-

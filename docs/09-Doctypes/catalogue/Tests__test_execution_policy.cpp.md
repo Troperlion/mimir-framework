@@ -41,4 +41,3 @@ public:
 ```
 
 Membres directs : 2 donnée(s), 12 méthode(s).
-

@@ -330,7 +330,7 @@ def measurement(log, case, worker_limit):
             for key in ('m', 'n', 'k'):
                 if not isinstance(row.get(key), int) or row[key] < 1:
                     raise ValueError('Invalid matrix shape')
-            if row.get('backend') not in ('scalar', 'avx2', 'vnni', 'avx512bf16', 'amx'):
+            if row.get('backend') not in ('scalar', 'fp32', 'avx2', 'vnni', 'avx512bf16', 'amx'):
                 raise ValueError('Native benchmark did not report its actual kernel backend')
             for key in (('native_us', 'expanded_fp32_us', 'fp32_over_native') if kind == 'low_precision'
                         else ('packed_us', 'expanded_fp32_us', 'fp32_over_packed')):

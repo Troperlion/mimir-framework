@@ -50,6 +50,104 @@ inchangé. L'archive doit inclure les nouveaux fichiers CPU, les helpers de
 topologie, les benchmarks et leurs tests ; la présence d'un ancien manifeste
 ne garantit pas que ces dépendances sont embarquées.
 
+## Benchmark MNIST : matrice optimiseurs et pertes
+
+Le benchmark réel utilise le même MLP FP32 `784 → 128 → ReLU → 10`, avec
+paramètres persistants, pour Mímir, PyTorch, TensorFlow/Keras et JAX. Le
+[générateur des cellules](../../scripts/colab/add_real_benchmark.py), le
+[runner natif](../../scripts/benchmarks/colab_real_model.cpp) et les
+[adaptateurs concurrents](../../scripts/benchmarks/colab_real_worker.py)
+partagent le protocole suivant :
+
+| Facteur | Valeurs |
+| --- | --- |
+| Optimiseur | `sgd`, `adam`, `adamw`, `lion`, `adafactor`, `radam`, `nadam`, `rmsprop`, `lamb` |
+| Perte | `mse`, `mae`, `huber`, `charbonnier`, `gaussian_nll`, `bce`, `ce` |
+| `REAL_SWEEP='full'` | Produit complet de 63 paires, pour chaque batch, configuration et essai. |
+| `REAL_SWEEP='coverage'` | 15 paires : chaque optimiseur avec MSE, puis Adam avec les six autres pertes. Contrôle de couverture fonctionnelle. |
+
+`REAL_PROFILE='quick'` réduit les données, le nombre d'updates et les essais ;
+il ne remplace pas le choix `full`/`coverage`. Le facteur
+`CONFIGURATION_PROFILE` multiplie encore cette matrice. La cellule affiche le
+nombre de processus avant le lancement ; conserver ces facteurs dans toute
+comparaison de durée ou de couverture.
+
+### Équations comparées
+
+Les mêmes poids initiaux, batches et évaluations sont utilisés pour une paire.
+MSE, MAE, Huber, Charbonnier, GaussianNLL et BCE sont moyennées sur tous les
+éléments du batch et des dix sorties. CE applique le softmax aux logits et
+moyenne sur les exemples. BCE ajoute une Sigmoid finale dans chaque modèle ;
+elle borne les probabilités à `[1e-7, 1-1e-7]` et son gradient est nul aux
+bornes et au-delà. MAE prend une dérivée nulle à l'erreur zéro, y compris dans
+les adaptateurs dont l'autodiff choisirait une autre convention.
+
+`REAL_LOSS_PARAMETERS` conserve les paramètres Huber, Charbonnier et l'écart
+type fixe de GaussianNLL ; cette dernière ne prédit pas une variance. Le
+chemin CE natif appelle la perte/gradient CE, le forward/backward du modèle et
+`optimizerStep` explicitement. Les autres pertes utilisent `Model::trainStep`.
+Ce cas de classification à dix classes ne constitue pas un benchmark de
+VAEText ni une modification du contrat pixel de `Model::trainStep`.
+
+Les [équations communes](../../scripts/benchmarks/colab_real_math.py) suivent
+les variantes des optimiseurs Mímir. En particulier, Adafactor utilise un
+second moment **non factorisé**, le clipping RMS, l'échelle des paramètres et
+le pas relatif configurés ; les réductions Adafactor/LAMB regroupent poids et
+biais d'une même couche Linear. Les adaptateurs emploient un optimiseur fourni
+par leur framework lorsqu'il respecte ce contrat, sinon des équations
+explicites sur les tenseurs du framework, sans aller-retour hôte pour chaque
+update. Les champs `mode` et `optimizer_implementation` indiquent ce choix : le
+tableau ne compare donc pas systématiquement les optimiseurs par défaut des
+bibliothèques.
+
+`REAL_OPTIMIZER_PARAMETERS` déclare les paramètres communs ; chaque entrée de
+`REAL_OPTIMIZERS` peut les préciser, notamment le taux et la décroissance des
+poids. Ce sont des réglages fixes partagés, sans recherche du meilleur taux
+pour chaque perte. Changer ces réglages constitue un nouveau protocole à
+conserver avec ses résultats.
+
+### Vérification avant mesure et statut de qualité
+
+La [suite](../../scripts/benchmarks/colab_real_suite.py) construit une référence
+NumPy FP64 indépendante du core natif, à partir des entrées prétraitées FP32.
+Elle vérifie prédiction, perte et sondes de paramètres du premier pas, puis
+les pertes et sondes de `REAL_VERIFICATION_STEPS` mises à jour successives sur
+le même batch. Le défaut et le minimum du notebook sont huit pas, afin de
+contrôler les états des optimiseurs et le début de la rectification RAdam.
+Les contrôles utilisent `atol=3e-5`, `rtol=4e-4` et refusent les valeurs non
+finies. Ils ne comparent pas tous les paramètres d'un entraînement complet.
+Poids et états sont réinitialisés avant le travail chronométré.
+
+L'identité du framework/backend, la paire optimiseur/perte, les options du
+planner et le nombre exact d'updates sont également vérifiés. Atteindre tôt
+`REAL_TARGET_ACCURACY` enregistre un temps observé mais n'arrête pas le travail.
+Le seuil `REAL_MIN_TEST_ACCURACY` reste obligatoire pour classer le résultat :
+
+- `ok` : contrôles numériques, travail fixé et qualité satisfaits ;
+- `quality_failed` : contrôles numériques réussis, mais seuil de qualité non
+  atteint ; les latences valides restent visibles, sans score classé ;
+- `incomplete` dans les synthèses : essais absents ou comportant d'autres
+  échecs. Les erreurs, délais et OOM restent dans les enregistrements bruts.
+
+`optimizer-loss-coverage.csv` expose la couverture par paire/essai et
+`real-pair-leaderboard.csv` conserve un classement par paire. Les graphiques
+séparent les pertes : un échec sur MAE ne supprime pas une mesure valide sur
+CE. Un classement global exige la couverture complète demandée et au moins
+deux concurrents complets ; un cas incomplet n'est jamais une latence nulle.
+
+Les tests [de matrice](../../scripts/tests/test_colab_loss_matrix.py) vérifient
+63/15 paires et la synchronisation des cellules ; les tests
+[mathématiques](../../scripts/tests/test_colab_real_math.py) contrôlent les
+dérivées par différences finies, CE et les bornes BCE.
+[OptimizerAdapters](../../scripts/tests/test_colab_optimizer_adapters.py)
+compare huit updates des 63 paires sur chaque framework CPU installé, puis le
+reset des états. Le test
+[natif optionnel](../../scripts/tests/test_colab_native_losses.py) exige
+`MIMIR_COLAB_REAL_BINARY` et vérifie séparément ces paires dans le moteur Mímir.
+Une dépendance manquante ou un test ignoré ne prouve pas sa parité. Ces tests
+CPU ne mesurent ni le débit ni la convergence CUDA/TPU ; toute nouvelle
+campagne Colab doit conserver ses propres résultats matériels.
+
 ## Accélérations CPU et diagnostics natifs
 
 Le notebook configure les accélérations selon le CPU réellement fourni par la
@@ -81,12 +179,28 @@ exact. Elle compare les réglages du planner, l'attente active/passive et l'ISA
 scalaire, sans modifier les dimensions ni la précision FP32 du classement
 commun. Le profil `full` conserve la matrice exhaustive.
 
+Le rapport `real-configuration-leaderboard.csv` conserve un classement distinct
+par configuration, avec l'ISA et la politique d'attente. Comparer ces groupes
+séparément : la variante scalaire est un contrôle diagnostique. Les contrôles
+de couverture et de qualité restent obligatoires ; un groupe incomplet n'a
+pas de score global. Le profil `quick` reste un contrôle court avec un seul
+essai, pas une preuve de convergence ni de significativité statistique.
+
+Le benchmark utilise `eps=1e-5` pour RMSprop, identique pour tous les frameworks.
+Avec les petits gradients de Charbonnier sur MNIST, `1e-8` amplifie les écarts
+FP32/FP64 sur plusieurs mises à jour. Ce réglage stabilise la vérification sans
+relâcher ses tolérances ; il ne modifie pas le défaut de l'optimiseur du core.
+Les options de fusion d'inférence et d'entraînement sont vérifiées séparément.
+
 L'inventaire produit par `mimir_cpu_info` distingue les capacités détectées et
 les kernels sélectionnables. Un flag CPUID, une extension Vulkan ou une
 bibliothèque installée ne prouve pas l'exécution d'une couche. En particulier,
-un sélecteur BF16/F16 qui retourne `scalar` pour une sonde peut conduire le
-runtime AMP à conserver son produit FP32 vectorisé après arrondi ; cela ne
-signifie pas que tout le framework calcule en scalaire.
+le sélecteur BF16/F16 retourne `fp32` lorsqu'il choisit l'expansion unique des
+opérandes suivie du produit FP32 vectorisé. L'API directe et le runtime AMP
+utilisent ce repli, au lieu de décoder les opérandes dans chaque produit
+scalaire. Le backend `scalar` reste disponible explicitement. Les GEMV AVX2
+avec une réduction d'au moins 64 éléments peuvent utiliser l'expansion directe,
+y compris avec moins de 1 024 sorties.
 
 Le champ `isa` conserve les noms du runtime natif, notamment `avx256` et
 `avx512f` ; ils correspondent aux options `CPU_ISA='avx'` et `'avx512'`.
@@ -107,6 +221,10 @@ par lots où ce chemin est plus rapide. INT4
 exige des poids déjà empaquetés avec leurs échelles ; le notebook ne quantifie
 pas automatiquement les modèles des concurrents. Les variantes réduites et
 leurs regroupements d'accumulation possèdent un contrat numérique distinct.
+En mode automatique, l'INT4 par lots décode des panneaux bornés une fois par
+groupe de lignes et utilise le GEMM FP32 vectorisé (`backend=fp32`), avec
+24 Kio de scratch par worker. Le GEMV conserve les produits directs empaquetés.
+Le JSON du diagnostic indique le backend retourné par le calcul effectif.
 Une variante non compilée ou incompatible est enregistrée comme non exécutée,
 avec sa raison, jamais comme une latence nulle.
 
@@ -183,8 +301,8 @@ processus mesuré. Il ne mesure pas la VRAM/HBM et ne participe pas à la note.
 La mesure remontée par le worker est aussi conservée pour diagnostic.
 
 Le benchmark MNIST utilise les API de modèle complètes, des poids persistants,
-une référence indépendante de la première étape, un jeu de test séparé et un
-seuil de qualité. Ses limites de temps et RSS+swap concernent l’arbre des processus
+une référence indépendante sur plusieurs mises à jour, un jeu de test séparé
+et un seuil de qualité. Ses limites de temps et RSS+swap concernent l’arbre des processus
 et sont contrôlées par `scripts/benchmarks/colab_real_suite.py`. Les métriques,
 le score et les profils MNIST restent séparés de ceux des microbenchmarks.
 

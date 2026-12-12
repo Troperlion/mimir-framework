@@ -167,4 +167,3 @@ public:
 Membres directs : 5 donnée(s), 8 méthode(s), 1 type imbriqué(s).
 
 Les types imbriqués ont leur propre entrée dans cette page lorsqu’ils possèdent une définition.
-

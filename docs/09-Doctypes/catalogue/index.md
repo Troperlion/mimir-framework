@@ -5,7 +5,7 @@
 Ce catalogue est généré depuis les sources du moteur, de ses tests et de son outillage. Il complète les [doctypes expliqués](../00-INDEX.md)
 par une entrée pour chaque définition de classe, structure et union, y compris les types privés, imbriqués et locaux.
 
-Inventaire : **698 définitions** dans **284 fichiers**, sur **598 fichiers source examinés**.
+Inventaire : **766 définitions** dans **321 fichiers**, sur **659 fichiers source examinés**.
 
 ## Comment lire une entrée
 
@@ -31,9 +31,9 @@ Les sections d’accès rendent les prototypes C++ lisibles ; les structures C c
 
 | Groupe | Définitions |
 | --- | ---: |
-| `Tests/` | 99 |
+| `Tests/` | 124 |
 | `scripts/` | 2 |
-| `src/` | 597 |
+| `src/` | 640 |
 
 ## Macros contenant des définitions de types
 

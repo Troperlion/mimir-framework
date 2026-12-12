@@ -1,0 +1,292 @@
+{
+  "width": 736,
+  "height": 1276,
+  "entities": [
+    {
+      "id": "personnage_1",
+      "skeleton": {
+        "name": "humain",
+        "points": [
+          {
+            "name": "bassin",
+            "parent": null,
+            "role": "articulation majeure",
+            "position": [
+              0.5394022,
+              0.492163
+            ]
+          },
+          {
+            "name": "torse",
+            "parent": "bassin",
+            "role": "point",
+            "position": [
+              0.5203804,
+              0.2695925
+            ]
+          },
+          {
+            "name": "cou",
+            "parent": "torse",
+            "role": "articulation majeure",
+            "position": [
+              0.5149457,
+              0.2084639
+            ]
+          },
+          {
+            "name": "tête",
+            "parent": "cou",
+            "role": "tête",
+            "position": [
+              0.5230978,
+              0.137931
+            ]
+          },
+          {
+            "name": "épaule gauche",
+            "parent": "torse",
+            "role": "articulation majeure",
+            "position": [
+              0.607337,
+              0.2554859
+            ]
+          },
+          {
+            "name": "coude gauche",
+            "parent": "épaule gauche",
+            "role": "articulation majeure",
+            "position": [
+              0.6630435,
+              0.3847962
+            ]
+          },
+          {
+            "name": "poignet gauche",
+            "parent": "coude gauche",
+            "role": "articulation majeure",
+            "position": [
+              0.7119565,
+              0.549373
+            ]
+          },
+          {
+            "name": "main gauche",
+            "parent": "poignet gauche",
+            "role": "saisie",
+            "position": [
+              0.7119565,
+              0.5775862
+            ],
+            "marker": "hand",
+            "direction": {
+              "from": [
+                0.7119565,
+                0.549373
+              ],
+              "to": [
+                0.7105978,
+                0.5932602
+              ]
+            }
+          },
+          {
+            "name": "hanche gauche",
+            "parent": "bassin",
+            "role": "articulation majeure",
+            "position": [
+              0.6059783,
+              0.4952978
+            ]
+          },
+          {
+            "name": "genou gauche",
+            "parent": "hanche gauche",
+            "role": "articulation majeure",
+            "position": [
+              0.6086957,
+              0.700627
+            ]
+          },
+          {
+            "name": "cheville gauche",
+            "parent": "genou gauche",
+            "role": "articulation majeure",
+            "position": [
+              0.611413,
+              0.8753918
+            ]
+          },
+          {
+            "name": "pied gauche",
+            "parent": "cheville gauche",
+            "role": "support",
+            "position": [
+              0.6222826,
+              0.9373041
+            ],
+            "marker": "foot",
+            "direction": {
+              "from": [
+                0.6100543,
+                0.9224138
+              ],
+              "to": [
+                0.6304348,
+                0.9451411
+              ]
+            }
+          },
+          {
+            "name": "épaule droite",
+            "parent": "torse",
+            "role": "articulation majeure",
+            "position": [
+              0.388587,
+              0.2507837
+            ]
+          },
+          {
+            "name": "coude droit",
+            "parent": "épaule droite",
+            "role": "articulation majeure",
+            "position": [
+              0.2282609,
+              0.3652038
+            ]
+          },
+          {
+            "name": "poignet droit",
+            "parent": "coude droit",
+            "role": "articulation majeure",
+            "position": [
+              0.1127717,
+              0.4474922
+            ]
+          },
+          {
+            "name": "main droite",
+            "parent": "poignet droit",
+            "role": "saisie",
+            "position": [
+              0.0747283,
+              0.4772727
+            ],
+            "marker": "hand",
+            "direction": {
+              "from": [
+                0.1127717,
+                0.4474922
+              ],
+              "to": [
+                0.0597826,
+                0.4890282
+              ]
+            }
+          },
+          {
+            "name": "hanche droite",
+            "parent": "bassin",
+            "role": "articulation majeure",
+            "position": [
+              0.4741848,
+              0.4952978
+            ]
+          },
+          {
+            "name": "genou droit",
+            "parent": "hanche droite",
+            "role": "articulation majeure",
+            "position": [
+              0.4279891,
+              0.700627
+            ]
+          },
+          {
+            "name": "cheville droite",
+            "parent": "genou droit",
+            "role": "articulation majeure",
+            "position": [
+              0.3940217,
+              0.8746082
+            ]
+          },
+          {
+            "name": "pied droit",
+            "parent": "cheville droite",
+            "role": "support",
+            "position": [
+              0.34375,
+              0.9373041
+            ],
+            "marker": "foot",
+            "direction": {
+              "from": [
+                0.40625,
+                0.927116
+              ],
+              "to": [
+                0.3138587,
+                0.9412226
+              ]
+            }
+          },
+          {
+            "name": "tête · œil gauche",
+            "parent": "tête",
+            "role": "détail facial",
+            "facial_feature": "eye_left",
+            "position": [
+              0.5692935,
+              0.1394984
+            ]
+          },
+          {
+            "name": "tête · œil droit",
+            "parent": "tête",
+            "role": "détail facial",
+            "facial_feature": "eye_right",
+            "position": [
+              0.4796196,
+              0.1355799
+            ]
+          },
+          {
+            "name": "tête · nez",
+            "parent": "tête",
+            "role": "détail facial",
+            "facial_feature": "nose",
+            "position": [
+              0.53125,
+              0.1606583
+            ]
+          },
+          {
+            "name": "tête · bouche",
+            "parent": "tête",
+            "role": "détail facial",
+            "facial_feature": "mouth",
+            "position": [
+              0.5217391,
+              0.1778997
+            ]
+          },
+          {
+            "name": "tête · oreille gauche",
+            "parent": "tête",
+            "role": "détail facial",
+            "facial_feature": "ear_left",
+            "position": null
+          },
+          {
+            "name": "tête · oreille droite",
+            "parent": "tête",
+            "role": "détail facial",
+            "facial_feature": "ear_right",
+            "position": null
+          }
+        ]
+      }
+    }
+  ]
+}

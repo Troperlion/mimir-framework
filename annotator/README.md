@@ -28,7 +28,7 @@ Les formats d’image acceptés sont JPG/JPEG, PNG, WebP, BMP, GIF, TIFF/TIF, AV
 
 ## Annoter
 
-Après ouverture, le panneau **Filesystem** reproduit la navigation du gestionnaire de dataset VS Code : dossiers, recherche, filtre par type, état d’annotation et taille. Choisir un média l’ouvre dans l’éditeur; le fil d’Ariane indique `MIMIR / DATASET / FILESYSTEM / ressource`. Les outils de tracé sont regroupés près des informations et des calques de l’image. **Annuler / Rétablir** (ou `Ctrl+Z` / `Ctrl+Y`) parcourt l’historique non sauvegardé. Les boutons de zoom, `Ctrl` + molette et les barres de défilement aident à examiner les détails. Les requêtes Ollama affichent leur progression et peuvent être annulées sans appliquer de suggestion.
+Après ouverture, le panneau **Filesystem** reproduit la navigation du gestionnaire de dataset VS Code : dossiers, recherche, filtre par type, état d’annotation et taille. Choisir un média l’ouvre dans l’éditeur; le fil d’Ariane affiche l’icône du projet suivie de `MIMIR / FILESYSTEM`, `MIMIR / CONFIGURATION` ou `MIMIR / DATASET / nom de l’item` selon la vue consultée. Les outils de tracé sont regroupés près des informations et des calques de l’image. **Annuler / Rétablir** (ou `Ctrl+Z` / `Ctrl+Y`) parcourt l’historique non sauvegardé. Les boutons de zoom, `Ctrl` + molette et les barres de défilement aident à examiner les détails. Les requêtes Ollama affichent leur progression et une animation de balayage sur l’image, avec le message « Analyse Ollama en cours… ». Les onglets Description, Entités, Relations et Contexte restent consultables à la souris et au clavier ; les champs, les outils d’édition et les changements de média restent bloqués pendant l’analyse. L’animation respecte la préférence de réduction des mouvements. La fin de la requête, une erreur ou une annulation retire l’animation et réactive les champs. Les requêtes peuvent être annulées sans appliquer de suggestion.
 
 1. Si souhaité, rédiger une phrase humaine dans la description principale (facultative). Les alternatives se saisissent une par ligne.
 2. Glisser sur une zone libre de l’image pour créer une entité et sa boîte. Renseigner sa description et son rôle. L’identifiant automatique reste éditable.
@@ -72,7 +72,7 @@ Exemples des données ajoutées aux entités :
 
 **Suppr** ou **Retour arrière**, quand le canvas a le focus, supprime uniquement la boîte sélectionnée. **Supprimer l’entité** supprime aussi ses attributs et ses relations, après confirmation. Renommer un identifiant met à jour ses références.
 
-Le statut distingue une annotation existante, une modification non sauvegardée et une annotation sauvegardée. La navigation et la fermeture avertissent en présence de modifications. Les sauvegardes sont déclenchées par les boutons ; elles ne se font pas en arrière-plan pendant la saisie.
+Le statut distingue une annotation existante, une modification non sauvegardée et une annotation sauvegardée. La navigation et la fermeture avertissent en présence de modifications. Les sauvegardes sont déclenchées par les boutons ; elles ne se font pas en arrière-plan pendant la saisie. Le préremplissage en série constitue un mode distinct : il sauvegarde chaque nouvelle proposition réussie, comme décrit dans la section [Préremplissage Ollama en série](#préremplissage-ollama-en-série).
 
 ## Fichiers et reprise
 
@@ -100,16 +100,18 @@ Mímir reconnaît ce format dans son loader natif. Si le JSON structuré est pr�
 ```sh
 node --check annotator/assets/app.js
 python3 annotator/tests/smoke.py
+python3 annotator/tests/agent-settings.py
+node annotator/tests/batch-prefill.cjs
 node annotator/tests/multimedia-browser.cjs
 ```
 
-Le test API démarre son propre serveur PHP et un faux serveur Ollama local ; le détourage OpenCV est également testé si OpenCV est disponible. Les deux tests créent uniquement des fichiers temporaires, supprimés à la fin. Ils couvrent le scan récursif, les chemins Unicode, les sauvegardes et le rechargement, les propositions de vision et de squelette, la conservation des annotations existantes, les contours libres et par points, les annotations OCR, la reprise entre sessions, les révisions concurrentes, les références et boîtes invalides, les JSON étrangers, les collisions de noms, les liens symboliques, les traversées, les jetons CSRF, les hôtes distants et la conservation des images. `PHP_BIN` permet de sélectionner un autre binaire ; `PHP_ARGS` accepte ses options supplémentaires.
+Le test API démarre son propre serveur PHP et un faux serveur Ollama local ; le détourage OpenCV est également testé si OpenCV est disponible. Les tests API et navigateur créent des fixtures temporaires. Le contrôle `agent-settings.py` utilise un faux Ollama local pour vérifier les réglages réellement transmis, le redimensionnement et la persistance dans des index isolés ; `batch-prefill.cjs` teste la file série avec des appels HTTP simulés. Ces contrôles ne mesurent pas la qualité d’un modèle Ollama installé. Ils couvrent le scan récursif, les chemins Unicode, les sauvegardes et le rechargement, les propositions de vision et de squelette, la conservation des annotations existantes, les contours libres et par points, les annotations OCR, la reprise entre sessions, les révisions concurrentes, les références et boîtes invalides, les JSON étrangers, les collisions de noms, les liens symboliques, les traversées, les jetons CSRF, les hôtes distants et la conservation des images. `PHP_BIN` permet de sélectionner un autre binaire ; `PHP_ARGS` accepte ses options supplémentaires.
 
 ## Squelettes nommés
 
 Chaque entité peut porter un squelette : **+ Squelette humain** propose 20 repères reliés : bassin, torse, cou, tête, puis épaules, coudes, poignets, mains, hanches, genoux, chevilles et pieds ; **+ Squelette personnalisé** démarre vide. Le nom du squelette et les noms des points sont libres. **Relié à** définit les segments. Utiliser **Placer**, puis cliquer sur l’image ; un point placé peut ensuite être déplacé par glissement. Les points non placés restent autorisés. Supprimer un point retire ses liaisons.
 
-**Assister le positionnement** demande au modèle de vision local de proposer les points encore vides dans la boîte du personnage. Seul un aperçu JPEG recadré autour de la boîte est envoyé, réduit à 768 px maximum ; les coordonnées reçues sont remappées sur l’image complète. Les propositions sous 60 % de confiance, hors image ou sans nom correspondant sont écartées. Les points déjà placés ne sont ni envoyés pour correction ni déplacés ; les propositions acceptées restent éditables et doivent être vérifiées avant sauvegarde. Une boîte englobante est nécessaire, et Ollama doit être actif. Aucune limite explicite `num_predict` n’est imposée à cette requête; elle reste soumise à la fenêtre de contexte Ollama et au délai HTTP de 240 secondes. En cas d’expiration, vérifiez les journaux Ollama et réessayez.
+**Assister le positionnement** demande au modèle de vision local de proposer les points encore vides dans la boîte du personnage. Seul un aperçu JPEG recadré autour de la boîte est envoyé, réduit selon les limites de [Configuration des agents](#configuration-des-agents) (1024 px par côté par défaut), en conservant les proportions ; les coordonnées reçues sont remappées sur l’image complète. Les propositions sous 60 % de confiance, hors image ou sans nom correspondant sont écartées. Les points déjà placés ne sont ni envoyés pour correction ni déplacés ; les propositions acceptées restent éditables et doivent être vérifiées avant sauvegarde. Une boîte englobante est nécessaire, et Ollama doit être actif. Aucune limite explicite `num_predict` n’est imposée à cette requête; elle reste soumise à la fenêtre de contexte Ollama et au délai HTTP configuré (240 secondes par défaut, de 10 à 600 secondes). En cas d’expiration, vérifiez les journaux Ollama et réessayez.
 
 Le JSON conserve le squelette dans `entities[].skeleton`, sans modifier les descriptions, boîtes, attributs ou relations :
 
@@ -204,13 +206,19 @@ Le texte source est affiché sans interprétation HTML. Sélectionner un passage
 
 L'audio et la vidéo disposent d'un lecteur et d'un éditeur de transcription ou description par segments `segments: [{start, end, text}]` en secondes. **+ Segment à la position courante** initialise le début ; début, fin et texte restent éditables. Les durées incohérentes sont refusées ; si `ffprobe` est disponible, la durée réelle borne les segments. Les entités, attributs et relations restent éditables pour chaque média.
 
-Le préremplissage exploite les annotations existantes du composeur (classes et boîtes), les masques associés, le texte source et, à défaut, le nom du fichier. Avec Tesseract installé dans `/usr/bin/tesseract`, les nouvelles annotations d'images reçoivent automatiquement les mots reconnus avec leur zone OCR. **Détecter et préremplir les éléments manquants** lance aussi, à la demande, le modèle de vision Ollama local `qwen3-vl:2b` par défaut, sans plafond explicite de génération. Pour limiter le coût de l'analyse, seul un aperçu JPEG ramené à 768 px maximum est envoyé au modèle ; l'image originale et les coordonnées normalisées des annotations ne sont pas modifiées. L'OCR continue à utiliser l'image originale. Le modèle propose une description française détaillée des éléments visibles, de leur apparence, posture, positions relatives, couleurs, décor, cadrage et lumière, ainsi que des entités avec boîtes, l'éclairage et la composition. S'il reconnaît avec confiance un personnage d'une œuvre ou une personnalité, il suggère aussi son nom et l'œuvre ou le contexte dans les champs d'identité ; en cas de doute, ces champs restent vides. Les annotations déjà renseignées ne sont pas remplacées. `ANNOTATOR_VISION_MODEL` permet de choisir un autre modèle, par exemple `qwen3.5:latest` ou `llava:latest`, ou `off` pour désactiver la vision. `llama3.2-vision` utilise `mllama` et peut échouer avec des versions de `llama-server` qui ne la prennent pas en charge. Installer et démarrer Ollama séparément. `ANNOTATOR_OLLAMA_URL` peut changer le port, mais doit rester une adresse de boucle locale. Les images ne sont pas envoyées à un service externe.
+Le préremplissage exploite les annotations existantes du composeur (classes et boîtes), les masques associés, le texte source et, à défaut, le nom du fichier. Avec Tesseract installé dans `/usr/bin/tesseract`, les nouvelles annotations d'images reçoivent automatiquement les mots reconnus avec leur zone OCR. **Détecter et préremplir** lance aussi, à la demande, le modèle de vision Ollama local `qwen3-vl:2b` par défaut, sans plafond explicite de génération. Pour limiter le coût de l'analyse, seul un aperçu JPEG réduit selon la [Configuration des agents](#configuration-des-agents), à 1024 px maximum par côté par défaut et en conservant les proportions, est envoyé au modèle ; l'image originale et les coordonnées normalisées des annotations ne sont pas modifiées. Cette limite est également appliquée côté serveur avant chaque envoi à Ollama, y compris sans aperçu navigateur. Avec les réglages par défaut, une image de 2040 × 2880 devient ainsi 725 × 1024 pour l’analyse. L'OCR continue à utiliser l'image originale. Le modèle propose une description française détaillée des éléments visibles, de leur apparence, posture, positions relatives, couleurs, décor, cadrage et lumière, ainsi que des entités avec boîtes, l'éclairage et la composition. S'il reconnaît avec confiance un personnage d'une œuvre ou une personnalité, il suggère aussi son nom et l'œuvre ou le contexte dans les champs d'identité ; en cas de doute, ces champs restent vides. À chaque clic, la description principale proposée remplace celle déjà renseignée. Le modèle propose aussi des attributs visuels et des relations entre les entités détectées. `ANNOTATOR_VISION_MODEL` définit le modèle initial des datasets sans réglage enregistré, par exemple `qwen3.5:latest` ou `llava:latest`, ou `off` pour désactiver initialement la vision. `llama3.2-vision` utilise `mllama` et peut échouer avec des versions de `llama-server` qui ne la prennent pas en charge. Installer et démarrer Ollama séparément. `ANNOTATOR_OLLAMA_URL` peut changer le port, mais doit rester une adresse de boucle locale. Les images ne sont pas envoyées à un service externe.
 
 Pour un personnage, les champs facultatifs **Espèce**, **Catégorie de locomotion ou appui** et **Description anatomique visible** sont dans le panneau **Identification**. Le modèle peut suggérer l’espèce reconnaissable (y compris mythologique ou fantastique), une catégorie observable comme plantigrade, digitigrade ou ongligrade, et une description anatomique explicite des seules parties visibles. Il ne doit pas déduire les parties cachées ou ambiguës. Les valeurs sont enregistrées dans `character.species`, `character.locomotion_category` et `character.anatomy` ; elles sont distinctes de l’identité reconnue (`identity`) et des annotations `stance` propres à un point de squelette. Vérifier les suggestions avant sauvegarde.
 
-Les propositions automatiques ne sont pas vérifiées. Les champs renseignés et les entités existantes ne sont pas remplacés ; les nouvelles entités qui recouvrent déjà une annotation sont ignorées. Seules les descriptions ou propriétés vides sont complétées. Rien n'est enregistré avant **Sauvegarder**. L'OCR lit les textes dans les images ; aucune transcription audio ni reconnaissance de parole n'est effectuée automatiquement.
+Les valeurs présentes dans l’éditeur sont transmises au modèle à chaque clic, **même avant sauvegarde** : description, personnage et œuvre, anatomie, entités, attributs, relations, éclairage et composition. Elles guident la nouvelle description et les propositions. Le nom du personnage et le titre de l’œuvre déjà saisis sont conservés séparément ; le modèle peut compléter un champ vide sans remplacer l’autre. Une **œuvre seule**, sans personnage nommé, peut être saisie et sauvegardée. L’appel API sans contexte d’éditeur réutilise les informations du sidecar ; un contexte explicitement vidé reste prioritaire sur ce sidecar.
 
-`/usr/bin/ffprobe` fournit durée, dimensions vidéo, fréquence et canaux audio. Tesseract, Ollama et OpenCV sont des outils locaux facultatifs ; l'absence du moteur de vision ou de l'OCR est signalée dans l'interface, et l'absence d'OpenCV désactive le détourage assisté. Les traitements locaux n'envoient pas de médias sur le réseau.
+Par défaut, la requête Ollama demande explicitement **16 384 tokens de contexte**, pour inclure l’image, les consignes, les champs saisis et la réponse structurée. Le champ **Contexte initial** de Configuration permet de régler cette valeur entre 1 024 et 65 536 tokens ; `ANNOTATOR_VISION_CONTEXT` fournit la valeur initiale lorsque le dataset n’a pas encore de réglage enregistré. Si Ollama indique le nombre de tokens d’une requête trop longue, Annotator peut refaire **un seul essai** avec un contexte plus grand, plafonné à 65 536 tokens, sans retirer les informations saisies. Un serveur qui reste limité malgré la taille demandée renvoie une erreur explicite. Une analyse refusée, indisponible ou sans nouvelle description laisse l’éditeur dans son état précédent et affiche une erreur, sans annoncer une réécriture réussie.
+
+La partie **Identification** utilise les cinq champs retournés par le modèle : personnage, œuvre, espèce, locomotion et anatomie visible. Les sections `identity` et `character`, avec leurs champs textuels, sont obligatoires dans la réponse structurée ; une section manquante ou invalide provoque une erreur explicite. Pour un personnage visible, les caractéristiques physiques discernables sont demandées même si son nom est inconnu. Les données indiscernables peuvent rester vides. Les valeurs saisies dans ces cinq champs sont conservées et les champs vides sont complétés ; le bilan indique combien ont été remplis.
+
+Les propositions automatiques ne sont pas vérifiées. **Détecter et préremplir réécrit la description principale à chaque clic**, même après une saisie manuelle ou un préremplissage précédent, et retire sa coche de vérification. Les attributs et relations proposés sont ajoutés sans doublon ; leurs références sont adaptées aux identifiants des entités conservées ou ajoutées. Les relations nouvellement ajoutées restent à vérifier. Les entités existantes conservent leurs données ; une détection qui les recouvre réutilise leur identifiant. Les autres champs de contexte ne sont complétés que s'ils sont vides. **Annuler / Rétablir** couvre aussi ce préremplissage. Pour l’image ouverte dans l’éditeur, rien n'est enregistré avant **Sauvegarder** ; le mode série décrit plus bas sauvegarde ses nouvelles propositions séparément. L'OCR lit les textes dans les images ; aucune transcription audio ni reconnaissance de parole n'est effectuée automatiquement.
+
+`/usr/bin/ffprobe` fournit durée, dimensions vidéo, fréquence et canaux audio. Tesseract, Ollama et OpenCV sont des outils locaux facultatifs ; l'absence du moteur de vision ou de l'OCR est signalée dans l'interface, et l'absence d'OpenCV désactive le détourage assisté. Les médias destinés à Ollama passent par HTTP sur la boucle locale ; aucun serveur distant n’est accepté par cette configuration.
 
 L'index garde le profil natif `annotations` / `annotated_images_v1` pour les images. Les autres médias sont catalogués séparément dans `media` / `annotated_media_v1`, avec leurs JSON et empreintes. Ce nouveau profil sert au composeur ; le loader d'entraînement natif ne le prend pas encore en charge. Le scan conserve les partitions existantes et ajoute les nouveaux fichiers à `train`.
 
@@ -303,3 +311,87 @@ La direction est une annotation **2D**, non une orientation 3D ou une détection
 Les coordonnées sont normalisées sur l’image ; `from` et `to` doivent être distincts. Le calcul de l’angle à l’écran tient compte du rapport largeur/hauteur. `marker` accepte `point`, `hand` et `foot` ; les noms et les rôles restent éditables indépendamment.
 
 Tests : `node annotator/tests/skeleton-direction.cjs`, `node annotator/tests/skeleton-stance.cjs`, tests de géométrie existants, smoke HTTP (sauvegarde/relecture et rejet des directions ou types d’appui invalides), Chrome (deux clics, poignées, translation, annulation, masquage, choix par membre et rechargement).
+
+## Configuration des agents
+
+L’onglet **Configuration**, dans la navigation principale à côté de **Fichiers**
+et **Annotation**, fonctionne aussi avant l’ouverture d’un dataset.
+
+Il permet de piloter les agents de vision/préremplissage, d’OCR et de
+positionnement du squelette. Vision et positionnement partagent le modèle
+Ollama choisi ; l’OCR utilise Tesseract. Chaque agent peut être activé séparément.
+Avec la vision désactivée, la détection peut encore ajouter les zones OCR et
+conserve la description existante.
+
+Les champs **Adresse Ollama**, **Modèle**, **Contexte initial**, **Délai maximal**
+et **Température** alimentent les prochaines requêtes.
+
+| Réglage | Valeur initiale par défaut | Limites |
+| --- | --- | --- |
+| Contexte | 16 384 tokens | Entier de 1 024 à 65 536 |
+| Délai HTTP | 240 secondes | Entier de 10 à 600 |
+| Température | 0,1 | Nombre de 0 à 2 |
+| Hauteur d’aperçu | 1 024 pixels | Entier de 1 à 1 024 ; largeur plafonnée à 1 024 |
+| Prompt système | Consignes affichées dans l’éditeur | Au plus 65 536 octets UTF-8 |
+
+Le modèle se sélectionne
+dans la liste des modèles installés renvoyée par Ollama (`GET /api/tags`).
+**Actualiser les modèles Ollama** recharge cette liste, notamment après un
+changement d’adresse. Si Ollama est indisponible, le réglage actuel reste affiché
+et un message explique l’échec du chargement.
+
+Le champ **Hauteur maximale des images pour Ollama (pixels)** accepte un entier
+entre 1 et 1024 (1024 par défaut). Le redimensionnement conserve les proportions,
+sans agrandir les petites images ; la largeur reste plafonnée à 1024 pixels.
+Avec une hauteur de 512, une image de 2040 × 2880 devient 363 × 512. Cette valeur
+s’applique aux aperçus de détection et aux recadrages de pose, ainsi qu’aux appels
+sans aperçu navigateur. Les originaux et les coordonnées normalisées sont conservés. Les boîtes retournées par Ollama sont conservées en coordonnées normalisées `[0,1]`, puis projetées sur les dimensions réelles de l’image originale lors de l’affichage. Elles ne restent donc pas aux dimensions de l’aperçu réduit.
+
+**Appliquer les réglages** enregistre tous les paramètres dans
+`dataset.index.json`, sous `annotator.agent_settings`. Ils sont restaurés à la
+réouverture du dataset, y compris dans une nouvelle session. Chaque dataset
+conserve ses propres réglages ; les profils et les partitions de l’index sont
+préservés. Avant d’ouvrir un dataset, les réglages restent uniquement en session.
+**Recharger les réglages** affiche les valeurs enregistrées. Les variables
+d’environnement servent de valeurs initiales aux datasets sans configuration.
+
+La configuration utilise la même protection locale et CSRF que les autres API.
+Les adresses de services distants, les réglages inconnus et les valeurs hors
+limites sont refusés. Elle n’est pas enregistrée dans les annotations des médias.
+
+Le champ **Prompt système du préremplissage** affiche les consignes complètes
+utilisées par défaut. Elles sont modifiables et enregistrées avec les autres
+paramètres dans l’index. Le texte effectivement enregistré est transmis dans
+`system`, séparément du contexte saisi dans l’éditeur et de l’image. Un prompt
+personnalisé est aussi utilisé pour l’assistance de pose ; les consignes par défaut
+du préremplissage ne remplacent pas celles de la pose. Un champ vide utilise le
+prompt système défini par le modèle.
+
+### Préremplissage Ollama en série
+
+Après ouverture du dataset, cliquer sur **Lister les éléments non annotés**,
+choisir le **Nombre d’images par lancement**, puis **Préremplir avec Ollama en série**.
+La liste couvre le dossier ouvert et ses sous-dossiers ; seuls les médias image
+sont envoyés au modèle de vision configuré. Les requêtes se succèdent une par une.
+Chaque suggestion réussie est sauvegardée immédiatement dans son JSON, avec
+`quality.caption_verified=false`, et reste à vérifier dans l’éditeur.
+Les JSON existants et l’image courante si elle contient des modifications non
+sauvegardées sont ignorés. Une erreur sur une image est affichée et la série
+continue. **Arrêter après cette image** termine et sauvegarde l’image en cours ;
+**Annuler la requête** interrompt la requête active et arrête la série.
+La page doit rester ouverte pendant le traitement. Après interruption, relister
+les éléments permet de lancer une nouvelle série sans reprendre les JSON déjà
+sauvegardés. Les annotations concurrentes sont protégées par le contrôle de révision.
+
+Vérification de la file : `node annotator/tests/batch-prefill.cjs`.
+
+
+### Portée des vérifications
+
+Les commandes ci-dessus permettent de reproduire les contrôles sur des médias
+synthétiques et des répertoires temporaires. Les tests de navigateur nécessitent
+un Chrome/Chromium disponible ; les tests API lancent leurs services PHP et
+Ollama simulé sur la boucle locale. Une réussite de ces fixtures ne remplace ni
+un essai du modèle de vision choisi, ni la vérification humaine des suggestions.
+Ces tests n'exploitent pas un dataset utilisateur et ne mesurent pas la qualité
+d'annotation sur des données réelles.

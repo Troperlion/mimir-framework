@@ -1,608 +1,394 @@
-# Mímir Arcade — neuf jeux et apprentissage visible
-
-
-Neuf jeux dans la **même fenêtre**, avec leurs modèles natifs Mímir et leurs évaluations affichées :
-
-- **Neon Catch** : attraper les étoiles et éviter les météorites.
-- **Neon Rally** : déplacer une raquette, anticiper les rebonds et renvoyer la balle.
-- **Échecs**, **Go 9 × 9**, **Dames 10 × 10** : apprentissage pendant les parties visibles, sans préentraînement, en auto-jeu, contre vous ou contre Ollama.
-
-- **Snake** : apprentissage en direct par essais, échecs et nouvelles tentatives.
-- **Pac-Man** : labyrinthe original, pastilles, super-pastilles et trois fantômes.
-- **Locomotion** : bipède, quadrupède, apode, hexapode, octopode, décapode ou myriapode ; atteindre la case rouge en 45 secondes.
-- **Casse-brique** : déplacer la raquette, faire rebondir la balle et détruire les 50 briques avant de perdre trois vies.
-
-Les jeux conservent leurs apprentissages séparément. Snake, Pac-Man et le casse-brique apprennent aussi de vos commandes en mode humain.
-
-Les boutons en haut et **F1 / F2 / F3 / F4 / F5 / F6 / F7 / F8 / F9** changent de jeu sans ouvrir une autre fenêtre.
-Chaque partie conserve sa position, son score, sa pause et son mode IA/clavier
-lors du changement. Seul le jeu affiché avance. Les checkpoints et les reprises
-des jeux sont séparés. Chaque adversaire personnel part de poids aléatoires par
-défaut et peut reprendre votre apprentissage explicite avec `--resume-player`.
-
-```sh
-./examples/arcade/run.sh                # Catch ; F2 ouvre Rally
-./examples/arcade/run.sh --game rally   # Commencer directement par Rally
-```
-
-## Échecs, Go et Dames : apprendre devant vous
-
-**Aucun préentraînement pour ces trois jeux.** Par défaut, aucun fichier de poids
-n’est chargé. À l’ouverture, une première IA **A** est initialisée aléatoirement,
-puis une IA **B** reçoit une copie de ses poids. Elles ont donc la même
-architecture et les mêmes valeurs initiales, avec des modèles, des gradients
-et des états Adam séparés. Les deux démarrent **en pause, avec zéro mise à jour**.
-La simple ouverture ou la pause n’entraîne aucune IA. Leur apprentissage reste
-en mémoire lorsque vous changez de jeu et peut être repris explicitement avec
-`--resume-player`.
-
-```sh
-./examples/arcade/run.sh --game chess     # F3
-./examples/arcade/run.sh --game go        # F4
-./examples/arcade/run.sh --game draughts  # F5
-```
-
-- **Espace** : lancer la confrontation **IA A contre IA B** et les gradients en
-  direct, ou mettre en pause.
-- **S** : jouer un seul coup et apprendre sa conséquence, même en pause.
-- **+ / −** : régler la vitesse de 0,5 à 20 coups par seconde.
-- **Tab** : jouer le premier côté contre le modèle, ou revenir à l'auto-jeu.
-- **O** : activer/désactiver le duel contre Ollama local ; Mímir joue le camp
-  initial (Blanc aux échecs/dames, Noir au Go). Les coups Ollama sont demandés
-  en arrière-plan.
-- Au tour humain : cliquer une pièce puis une destination surlignée ; au Go,
-  cliquer une intersection. **P** passe au Go. Une promotion humaine devient
-  automatiquement une dame aux échecs ; le modèle peut choisir les quatre promotions.
-- **R** : nouvelle partie en conservant les deux IA et leurs apprentissages.
-- **N** : nouvelle paire de modèles, compteurs remis à zéro, en pause.
-
-Le panneau central identifie les couleurs de **A** et **B**, le modèle au trait,
-les **mises à jour réelles d’Adam de chaque IA**, leurs pertes et les résultats
-de leurs confrontations. Le panneau de droite affiche les coups légaux évalués
-pour l’IA au trait, la valeur de la suite, le bonus de matériel et la perte du
-modèle ayant joué. Au départ, un quart des coups IA sont exploratoires ; ce choix
-est indiqué. Seul le jeu affiché avance et apprend.
-
-Chaque réseau de valeur est un graphe natif `1208 → 48 → 24 → 1`,
-Linear/ReLU/Tanh, initialisé avec Xavier. Les entrées encodent les pièces des deux
-camps du point de vue du joueur au trait et quelques informations de règle.
-Après un coup d’auto-jeu, **seule l’IA qui vient de jouer** met à jour ses poids.
-Sa cible TD utilise la valeur de l’autre IA à la position suivante, avec signe
-inversé et actualisation 0,99, un bonus de variation de matériel de 0,025 et une
-perte quadratique. L’anticipation des réponses utilise aussi le modèle du camp
-concerné à chaque demi-coup.
-
-À la fin d’une partie, chaque IA apprend le résultat final sur ses propres
-positions réellement jouées : +1 si elle gagne, −1 si elle perd, 0 pour une nulle.
-Les choix exploratoires et les mises à jour indépendantes permettent aux modèles
-de diverger et d’essayer d’autres suites de coups. Ils ne recopient pas leurs
-poids l’un dans l’autre après chaque tour. Les couleurs alternent après les
-parties d’auto-jeu achevées pour que chaque IA joue les deux camps ; une partie
-interrompue avec R conserve l’affectation des couleurs.
-
-Avec **O**, le réseau de valeur Mímir joue contre le modèle Ollama local. Pour
-chaque tour d'Ollama, Arcade envoie la position et la liste complète des coups
-légaux ; le modèle ne choisit qu'un index dans cette liste, que l'application
-valide avant de jouer. Les coups et le résultat final des deux camps entraînent
-le même réseau Mímir, avec son état Adam habituel. La requête tourne en arrière-plan ;
-une erreur Ollama est affichée et met la partie en pause au lieu de bloquer la fenêtre.
-Le modèle par défaut est `qwen3.5:latest`. Configurez `MIMIR_ARCADE_OLLAMA_MODEL`
-pour en choisir un autre, et `MIMIR_ARCADE_OLLAMA_PORT` si Ollama écoute sur un
-autre port. La connexion reste limitée à `127.0.0.1`; aucun service distant
-n'est contacté. Le mode, le modèle et les poids appris sont conservés dans le
-profil personnel.
-
-Ce sont de vrais gradients natifs, sans ouvertures apprises, Stockfish, moteur Go,
-dataset ou réseau externe. Les débuts sont donc faibles ; l’exploration et une
-baisse de perte ne prouvent pas à elles seules une amélioration de la force de jeu.
-
-Avec **Tab**, le mode humain reste un duel contre l’IA principale A. Les coups
-de ce duel entraînent uniquement A ; le profil personnel reçoit uniquement vos
-choix humains. Si le mode change en cours de partie, les positions d’auto-jeu déjà
-jouées restent attribuées à leur IA pour l’apprentissage du résultat final.
-Au premier lancement de l’auto-jeu après un apprentissage humain,
-B reçoit les poids actuels de A. Après cette première synchronisation, revenir à
-l’auto-jeu conserve les deux apprentissages indépendants.
-
-Les options `--train`, `--evaluate` et `--resume` sont refusées pour ces plateaux :
-l'apprentissage se fait uniquement dans la fenêtre. Les tests exécutent quelques
-coups temporaires sans conserver de poids ; ils ne fournissent aucun modèle appris.
-
-### Tous les jeux : apprendre de vous et tenter de vous battre
-
-```sh
-./examples/arcade/run.sh --manual
-# F1 Catch · F2 Rally · F3 Échecs · F4 Go · F5 Dames · F6 Snake · F7 Pac-Man · F8 Locomotion · F9 Casse-brique
-# Aux plateaux : Espace démarre la partie ; vous jouez le premier côté.
-```
-
-Le modèle de vos préférences apprend **uniquement vos actions humaines** : clics
-sur les plateaux et choix gauche/attendre/droite au clavier dans les jeux d'action.
-Les coups de l'IA, de l'auto-jeu et la touche S ne sont jamais des étiquettes
-humaines. Un modèle de préférences distinct est conservé pour chaque jeu. Les profils ne se
-mélangent pas entre jeux ou entre dossiers de joueurs.
-
-**Échecs, Go, Dames.** Le réseau de choix `24 → 32 → 1` est appris en ligne par
-entropie croisée sur les coups légaux, avec Adam et les 256 derniers choix humains.
-Ses caractéristiques décrivent notamment les positions, déplacements, promotions,
-prises, matériel ou voisinage des pierres ; le Go inclut explicitement la passe.
-Il estime vos ripostes à chaque coup envisagé de l'IA. Jusqu'à huit réponses les
-plus probables sont évaluées avec le réseau de valeur, puis pondérées pour
-ajuster le classement des coups. Ce budget borne le coût de calcul au Go.
-L'adaptation monte avec les observations, jusqu'à 75 %. Le réseau de valeur
-apprend toujours les victoires, défaites et positions effectivement rencontrées.
-Un compteur de victoires **Vous / IA** ne compte que les parties dont tous les
-coups du premier côté ont réellement été choisis par vous.
-
-**Catch et Rally.** Comme ce sont des jeux de score, le défi se joue en deux tours :
-vous jouez d'abord, puis l'IA repart de **la même graine et du même état initial**
-pour tenter de faire mieux. Les trajectoires ultérieures peuvent dépendre des
-coups, notamment les rebonds et nouveaux services de Rally. L'IA a son propre
-réseau de valeurs Double DQN, initialement aléatoire, qui apprend de vos transitions
-état/action/récompense puis de sa propre tentative. Un réseau de choix apprend
-vos commandes et contribue au classement des actions projetées. L'apprentissage
-IA reçoit aussi **+2 si elle bat votre score, −2 si elle perd**, zéro si égalité.
-Les expériences sont limitées à 4 096, les cibles sont resynchronisées toutes les
-25 mises à jour, et les gradients s'appliquent pendant les parties affichées.
-La démonstration préentraînée reste un mode séparé, sans mettre à jour ses poids.
-
-Dans Catch/Rally, **Tab** alterne défi personnel et démonstration ; **R** relance
-un défi sans effacer les poids. Après votre tour, le passage au tour IA est
-automatique ; le résultat compare les deux scores et attend R pour le défi suivant.
-Un tour annulé avec Tab ou R n'est pas annoncé comme gagné ou perdu.
-
-L'interface affiche les observations humaines, mises à jour, scores personnels,
-réponses anticipées et ajustements de classement. Les probabilités de choix ne
-sont pas une certitude, et quelques exemples ne garantissent pas une IA plus forte.
-
-### Profils locaux et reprise
-
-Les sauvegardes sont automatiques après vos coups sur les plateaux, périodiquement
-pendant l’auto-jeu, en fin de partie et à la fermeture. Les plateaux sauvegardent
-les deux réseaux de valeur et leurs états Adam, même sans coup humain observé.
-Les positions, trajectoires réellement jouées, RNG, couleurs et compteurs de
-confrontation sont conservés avec le profil personnel. Catch/Rally conservent
-aussi le replay et la cible DQN.
-Le pointeur `latest.json` est publié après une sauvegarde complète ; deux générations
-sont conservées. Le chargement ne lance aucun apprentissage hors partie.
-
-```sh
-# Reprendre vos propres apprentissages dans tous les jeux visités.
-./examples/arcade/run.sh --manual --resume-player
-# Séparer les profils de plusieurs joueurs (un sous-dossier par jeu).
-./examples/arcade/run.sh --manual --resume-player --player-profile /tmp/mon-profil
-```
-
-Le dossier par défaut est `artifacts/player-profiles/`, avec des sous-dossiers
-`neon-catch-v2`, `neon-rally-v1`, `chess-live`, `go-live`, `draughts-live`, `snake-live`,
-`pacman-live` et `breakout-live`. La locomotion utilise un sous-dossier distinct
-par morphologie et signature de squelette, décrit dans sa section.
-Sans `--resume-player`, les adversaires personnels démarrent toujours neufs.
-Avec cette option, un profil existant est repris ; un jeu sans profil reste neuf.
-Les anciens profils à un seul réseau restent reconnus, y compris les profils de
-dames historiques. Leur réseau et leur profil humain sont repris ; le second
-réseau reçoit les mêmes poids, avec un nouvel état Adam, et une nouvelle partie
-commence. Les nouveaux snapshots de plateau reprennent aussi la position et
-l’historique des règles, les trajectoires et les deux apprentissages. Comme
-Snake, Pac-Man, la locomotion et le casse-brique, leur reprise démarre en pause.
-`--manual` permet de reprendre en mode humain.
-**N** réinitialise les modèles et le profil actif. Les snapshots de récupération
-encore retenus ne constituent pas une suppression complète des anciennes données.
-Aucun profil personnel pré-appris n'est fourni.
-
-[Profil et réponse anticipée](artifacts/preview-player-style.png) ·
-[Défi personnel Catch/Rally](artifacts/preview-personal-challenge.png).
-
-Les tests natifs vérifient les cinq modèles, la séparation des jeux, l'influence
-sur les décisions, l'objectif battre votre score et les reprises. Les tests
-`all_personal_ui_smoke.py` et `player_style_ui_smoke.py` utilisent uniquement des
-profils temporaires, supprimés ensuite, et vérifient les vrais contrôles humains.
-
-### Règles des variantes de l'arcade
-
-- **Échecs 8 × 8** : coups respectant l'échec au roi, roque, prise en passant,
-  quatre promotions, mat et pat. Nulles automatiques à trois répétitions,
-  100 demi-coups sans pion ni capture, matériel manifestement insuffisant
-  (roi seul ou roi + une pièce mineure contre roi), ou limite de 400 demi-coups.
-  Les procédures de réclamation et toutes les positions mortes des tournois
-  ne sont pas reproduites.
-- **Go 9 × 9** : captures de groupes sans libertés, suicide interdit,
-  superko positionnel, deux passes pour terminer, score de surface avec komi 7,5.
-  Les groupes morts doivent être capturés avant de passer : il n'y a pas de
-  négociation ou de marquage des pierres mortes. À 360 coups, le score de surface
-  clôt la partie automatiquement.
-- **Dames 10 × 10** : vingt pions par camp, prises avant et arrière, prise du
-  maximum de pièces obligatoire, rafles, dames volantes, promotion après la
-  fin du coup. Les pièces prises bloquent encore les trajectoires jusqu'à la
-  fin de la rafle. Nulles à trois répétitions, 50 demi-coups de dames sans
-  capture ni mouvement de pion, ou limite de 400 demi-coups.
-
-La vérification native comprend le perft d'échecs **20 / 400 / 8 902**, le mat,
-le roque attaqué, la prise en passant, les promotions, les rafles maximales,
-les dames volantes, le ko, le suicide et le komi. Le test graphique vérifie
-l'initialisation à zéro, les gradients visibles des trois jeux, le reset des
-poids et un coup humain e2–e4 :
-
-```sh
-./examples/arcade/run.sh --self-test
-python3 examples/arcade/tests/board_ui_smoke.py  # Session graphique X11
-python3 examples/arcade/tests/ollama_opponent_ui_smoke.py  # X11 + serveur Ollama local simulé
-```
-
-[Aperçu de l'apprentissage visible](artifacts/preview-boards-live.png).
-
-## Snake — « try and retries »
-
-```sh
-./examples/arcade/run.sh --game snake
-```
-
-**F6** ouvre Snake dans la même fenêtre. Le modèle commence neuf et en pause.
-**Espace** lance les essais ; après chaque collision ou boucle sans nourriture,
-le serpent est recréé et **le même modèle garde ses poids et ses expériences**.
-**+ / −** règle la vitesse de 2 à 200 pas par seconde. Les délais de nouvelle
-tentative raccourcissent avec l'accélération pour permettre davantage d'essais.
-**S** exécute un pas, **R** recommence sans oublier, **N** remet le modèle à zéro.
-**Tab** passe au clavier : les flèches contrôlent la direction, sans demi-tour
-immédiat. Au clavier, une défaite attend R ; en mode IA, les reprises sont automatiques.
-
-Le terrain fait 12 × 12 cases. Manger allonge le serpent ; heurter un mur ou le
-corps termine l'essai. Entrer dans la case libérée par la queue est autorisé
-si la nourriture n'impose pas une croissance. Remplir toute la grille gagne
-l'essai. Une limite sans nourriture empêche les boucles infinies.
-
-### Apprentissage réel par essais et erreurs
-
-Le réseau natif Mímir `37 → 96 → 64 → 3` évalue **gauche, tout droit ou droite**,
-relativement à la tête. Les observations décrivent les dangers adjacents, la
-direction, la nourriture, le corps, les distances et le temps sans nourriture.
-Les indications de danger ne masquent pas les actions : le modèle peut se tromper,
-recevoir la pénalité et apprendre. Aucun joueur expert, chemin programmé ou modèle
-pré-entraîné ne choisit les actions. Hors exploration, la réflexion compare les
-suites simulées sur quatre coups à partir de ces valeurs apprises.
-
-- Nourriture : **+5** ; grille remplie : **+10**.
-- Collision : **−5** ; boucle sans nourriture : **−2**.
-- Pas : −0,01, plus 0,03 fois le rapprochement de la nourriture.
-- Après un record humain complet, l'IA reçoit aussi +2 / −2 / 0 en fin d'essai
-  selon qu'elle dépasse, manque ou égale ce record. Les essais mixtes humain/IA
-  ne sont pas comptés comme des records d'un seul joueur.
-
-C'est un **Double DQN** à replay de 16 384 transitions, lots de 64, perte de Huber,
-Adam à 0,0007 et actualisation 0,97. Les gradients commencent après 64 pas, puis
-s'appliquent tous les deux pas. La cible est synchronisée toutes les 50 mises à jour.
-L'exploration aléatoire descend de 90 % à 5 % sur 20 000 pas. Le panneau montre
-les vrais scores Q, le choix exploratoire ou estimé, le dernier retour, les
-essais terminés, le record et la perte TD. Une baisse de perte ne garantit pas
-à elle seule une hausse du score : observer aussi les pommes et les échecs.
-
-Le mode humain alimente un modèle de commandes distinct et les transitions DQN.
-Le mode IA apprend de ses propres conséquences, sans enregistrer ses choix comme
-s'ils venaient du joueur. Par défaut, tout l'apprentissage s'effectue dans la
-fenêtre, à partir de poids aléatoires ; `--train` hors fenêtre est refusé.
-
-### Reprise de Snake
-
-```sh
-./examples/arcade/run.sh --game snake --resume-player
-```
-
-Les fichiers locaux de `artifacts/player-profiles/snake-live/` conservent le
-serpent, la nourriture, les RNG, les deux réseaux Q, Adam, les expériences,
-l'exploration, les records et les essais. Une sauvegarde complète est publiée
-après chaque fin d'essai et à la fermeture ; deux générations sont retenues.
-La reprise démarre en pause. Sans `--resume-player`, une nouvelle session reste
-neuve. Aucun poids de test n'est fourni comme apprentissage initial.
-
-Les tests natifs vérifient murs, corps, queue mobile, faim, croissance, grille
-remplie, conservation des poids entre essais, vrais gradients et continuation
-identique après rechargement d'Adam/replay/RNG. Le test graphique utilise un dossier
-temporaire :
-
-```sh
-python3 examples/arcade/tests/snake_ui_smoke.py
-```
-
-[Aperçu des essais visibles](artifacts/preview-snake-trials.png).
-
-## Neon Rally (démonstration et règles)
-
-La balle rebondit sur les côtés et le haut du terrain. La raquette se déplace
-avec les flèches ou A/D ; **Tab** bascule vers l'IA, **Espace** met en pause,
-**R** relance la partie du jeu affiché. L'objectif est **15 renvois** avant de
-perdre les **trois vies**. Un renvoi rapporte 10 points et augmente la vitesse ;
-une balle perdue coûte une vie et 15 points. La partie est aussi limitée à
-800 pas de simulation.
-
-Rally utilise un réseau Mímir distinct `37 → 96 → 64 → 3`, soit 10 051 paramètres.
-Treize entrées décrivent la raquette, la position et la vitesse de la balle,
-les vies, le temps, les renvois et les écarts relatifs ; les autres sont à zéro.
-La position d'arrivée estimée par rebonds est une entrée calculée à partir de
-la balle visible, pas un futur tirage. Double DQN apprend par les récompenses :
-+1 par renvoi, −2 par balle perdue, −0,001 par pas et un petit signal de progression
-vers le point d'arrivée visible (0,03 fois la réduction de distance).
-
-Le même panneau de réflexion compare gauche/attendre/droite sur trois pas,
-en utilisant les rebonds connus puis la valeur Q apprise. Une projection qui
-perd la balle s'arrête : elle ne tire pas le service suivant. Les repères 1/2/3
-montrent la trajectoire projetée de la balle. Les poids restent gelés en jeu.
-
-Entraînement local réalisé : **180 000 interactions**, **44 873 mises à jour**,
-environ **67,9 secondes**, graine 7319. Le checkpoint choisi sur 40 parties de
-validation est celui du pas 30 000. Sur **200 autres graines de test** :
-
-| Pilote Rally | Renvois réussis | Parties gagnées | Score moyen |
-|---|---:|---:|---:|
-| Réseau entraîné + projection | 3 000 / 3 000 | 200 / 200 | 150 |
-| Réseau entraîné seul | 3 000 / 3 000 | 200 / 200 | 150 |
-| Actions aléatoires | 233 / 833 | 0 / 200 | −33,35 |
-| Réseau non entraîné | 158 / 758 | 0 / 200 | −37,1 |
-
-Ces résultats concernent les règles actuelles et ces graines. Les parties
-aléatoires se terminent plus tôt, donc le nombre d'échanges observés diffère.
-[Rapport Rally](artifacts/neon-rally-v1/evaluation.json) ·
-[Aperçu de la même interface avec Rally](artifacts/preview-rally.png).
-
-```sh
-# Un autre dossier permet de conserver le modèle fourni.
-./examples/arcade/run.sh --game rally --train --steps 180000 --out /tmp/rally-run
-./examples/arcade/run.sh --game rally --evaluate
-# Reprendre un run existant, avec son jeu et sa graine d'origine :
-./examples/arcade/run.sh --game rally --train --resume --steps 200000
-python3 examples/arcade/tests/verify_rally.py
-```
-
-Les artefacts Rally sont dans `artifacts/neon-rally-v1/`. Le replay, l'optimiseur,
-les positions, les vitesses et les états aléatoires sont sauvegardés comme pour
-Catch. Le test natif couvre aussi les rebonds, le renvoi, la victoire, l'absence
-de service futur dans la projection et la reprise déterministe Rally.
-Le test graphique `tests/ui_smoke.py` vérifie F1/F2, les boutons de sélection,
-la conservation des pauses, le maintien d'une fenêtre unique et le gel des deux modèles.
-
-## Neon Catch v2
-
-Déplacer un vaisseau sur cinq voies pour attraper les étoiles et éviter les
-météorites. La v2 ajoute **trois objets simultanés**, une dérive latérale avec
-rebonds, des bonus boucliers, des combos, trois vies et 45 objets par secteur.
-Les durées de chute raccourcissent pendant la partie. Des objets peuvent arriver
-ensemble sur des voies différentes : certaines étoiles doivent être sacrifiées.
-Le même simulateur sert au clavier, à l'apprentissage et à la projection.
-
-## Lancer le jeu
-
-Depuis la racine du dépôt :
+# Mímir Arcade — dix jeux, un modèle commun
+
+Les dix jeux utilisent **le même modèle natif Mímir et le même état Adam**.
+Jouer ou entraîner un jeu modifie les poids utilisés par tous les autres, y
+compris les deux camps des plateaux et les préférences apprises de vos commandes.
+Il n'y a pas de politique de démonstration séparée et figée.
+
+| Touche | Jeu | Option CLI |
+| --- | --- | --- |
+| F1 | Neon Catch | `--game catch` |
+| F2 | Neon Rally | `--game rally` |
+| F3 | Échecs | `--game chess` |
+| F4 | Go 9 × 9 | `--game go` |
+| F5 | Dames 10 × 10, prises facultatives | `--game draughts` |
+| F6 | Snake | `--game snake` |
+| F7 | Pac-Man | `--game pacman` |
+| F8 | Marche / locomotion | `--game locomotion` ou `--morph biped` |
+| F9 | Casse-brique | `--game breakout` |
+| F10 | Reversi | `--game reversi` |
+
+Les boutons en haut changent de jeu dans la même fenêtre. Chaque partie garde
+sa position, son score, sa pause et son mode humain/IA lorsque vous changez de
+jeu. Seul le jeu affiché avance ; ses mises à jour changent immédiatement le
+modèle utilisé par les parties en attente. Ouvrir un autre jeu ou changer de
+morphologie ne recrée pas les poids.
 
 ```sh
 ./examples/arcade/run.sh
+./examples/arcade/run.sh --game reversi
+./examples/arcade/run.sh --game draughts --manual
 ```
 
-[Aperçu de la vraie fenêtre et du panneau de réflexion](artifacts/preview-v2.png).
+Le lanceur compile `build-evolution/bin/mimir_arcade`, utilise le runtime CPU et
+limite OpenMP à un fil. `MIMIR_ARCADE_BUILD_DIR` choisit un autre dossier de
+compilation ; `--font CHEMIN.ttf` choisit la police.
 
-Le lanceur compile `build-evolution/bin/mimir_arcade` et charge le modèle entraîné
-localement dans `examples/arcade/artifacts/neon-catch-v2/policy/`.
+## Compilation statique Linux
 
-- **Tab** : basculer entre IA et clavier.
-- **← →** ou **A/D** : déplacer le vaisseau au clavier.
-- **Espace** : pause ; le panneau de réflexion reste lisible.
-- **R** : nouvelle partie ; **Échap** : quitter.
-- Les boutons à droite du terrain changent de pilote et relancent une partie.
-- `--manual` permet de jouer sans checkpoint ; `--font CHEMIN.ttf` choisit une police.
+Le lanceur accepte `--static`, `--headless`, `--build-only` et `--build-help`.
+Les options de jeu restent transmises à Arcade ; `--` termine les options du
+lanceur. Les variantes utilisent des dossiers distincts pour ne pas mélanger
+leurs caches CMake.
 
-Les étoiles rapportent de 12 à 20 points selon le combo. Une étoile manquée ou
-un impact sans protection casse le combo. Une météorite coûte une vie et
-15 points, sauf si elle consomme un bouclier. Un bonus violet ajoute un bouclier
-(jusqu'à deux) et 3 points. La partie termine après les 45 objets ou à zéro vie.
+```sh
+# Entraînement, évaluation et tests natifs, sans dépendance SFML.
+./examples/arcade/run.sh --static --headless --build-only
+./build-evolution-static-headless/bin/mimir_arcade --help
+OMP_NUM_THREADS=1 MIMIR_RUNTIME_AUTOTUNE=0 ./build-evolution-static-headless/bin/mimir_arcade --self-test
 
-## Réflexion affichée et réellement utilisée
+# Interface graphique : nécessite les archives statiques de SFML 3 ET de ses
+# dépendances système (OpenGL, X11, FreeType, etc.).
+./examples/arcade/run.sh --static --build-only
+```
 
-Le panneau **Réflexion du pilote** présente les trois actions candidates et :
+La variante sans interface compile le même modèle Mímir, l'entraînement
+Catch/Rally, l'évaluation et les tests des dix jeux. Elle ne propose pas de jeu
+interactif. Elle utilise `mimir_core_static`, sans GPU, Viz ni FFmpeg. Lua et
+SQLite doivent être disponibles en archives `.a`. Le lancement graphique
+habituel reste `./examples/arcade/run.sh`.
 
-- leur valeur **Q** directement produite par le réseau natif ;
-- leur **score de projection**, qui détermine l'action jouée ;
-- la décomposition entre retour simulé sur les objets visibles et valeur future
-  estimée par le réseau ;
-- les étoiles, dégâts et boucliers consommés sur la trajectoire candidate ;
-- le choix retenu et l'écart entre les deux meilleurs scores.
+`--static` impose `-static` au lien : la compilation échoue si une dépendance
+n'existe qu'en bibliothèque partagée. Installer SFML partagé ne suffit pas.
+Le compilateur peut signaler l'utilisation de `dlopen` par SQLite ; les
+extensions chargées dynamiquement restent soumises aux contraintes de glibc.
+Les polices et sauvegardes sont toujours des fichiers externes.
 
-Le pilote développe toutes les suites d'actions de longueur trois : jusqu'à
-**39 transitions simulées et 27 feuilles**. Le réseau Mímir évalue les feuilles
-en un lot. Pour chaque première action, le meilleur chemin est conservé :
+### Cible x86_64 sans OS
+
+Le port autonome utilise le même Arcade et le cœur Mímir natif, avec un
+framebuffer logiciel, un runtime x86_64 et des sauvegardes sur disque IDE.
+Les sorties BIOS, UEFI et Multiboot2 sont construites ensemble :
+
+```sh
+./examples/arcade/run.sh --baremetal --build-only
+./examples/arcade/run.sh --baremetal --firmware bios
+./examples/arcade/run.sh --baremetal --firmware uefi
+```
+
+Voir [les prérequis, formats, contrôles et limites matérielles](baremetal/README.md).
+
+Les trois modes de construction répondent à des usages différents :
+
+| Mode | Programme obtenu | Exécution |
+| --- | --- | --- |
+| Habituel | Arcade avec SFML et les dix jeux | OS hôte avec affichage graphique |
+| `--static --headless` | Entraînement Catch/Rally, évaluation et tests natifs | Linux, sans fenêtre |
+| `--baremetal` | Arcade avec rendu logiciel, runtime et images d'amorçage | PC de référence x86_64, BIOS/UEFI ou chargeur Multiboot2 |
+
+Le [constructeur firmware général](../../firmware/README.md) lancé par
+`config.sh` produit la CLI Mímir et ses BSP ; le lanceur Arcade ci-dessus
+construit l'application des jeux. La présence d'un fichier `.bin` ou d'un
+processeur x86_64 ne suffit pas à valider un démarrage sur un PC physique.
+
+## Modèle et apprentissage communs
+
+`SharedArcadeModel` est un graphe natif **1221 → 96 → 64 → 123**, avec deux
+activations ReLU et une initialisation Xavier au premier lancement. Ses entrées
+regroupent jusqu'à 1208 valeurs d'observation, dix indicateurs de jeu et trois
+indicateurs de tâche : valeurs d'action, valeur de position et préférence humaine.
+Chaque adaptateur conserve les observations et actions de son simulateur ; les
+places inutilisées sont remplies de zéros.
+
+Les 123 sorties comprennent 121 valeurs d'action, une valeur de position
+transformée par tanh et un score de préférence. Les préférences sont normalisées
+sur les choix disponibles. Toutes les tâches entraînent les couches communes
+et **un unique optimiseur Adam**. Les vues en ligne, cible, adversaire et style
+référencent ce même objet : elles ne possèdent ni poids distincts ni cible retardée
+resynchronisée périodiquement.
+
+Les objectifs restent adaptés au jeu : valeurs Q et perte de Huber sur les
+transitions des jeux d'action, valeur TD et résultat final pour les plateaux,
+entropie croisée sur les commandes réellement choisies par vous. Les replays,
+RNG et compteurs de partie restent propres aux jeux. Un choix de l'IA n'est
+jamais enregistré comme une commande humaine.
+
+C'est un apprentissage multitâche effectif par gradients. Partager les paramètres
+peut aussi faire interférer les jeux : le partage, les pertes et les compteurs
+ne démontrent pas à eux seuls une meilleure force de jeu. Aucun poids de test
+ou modèle expert préentraîné n'est fourni comme apprentissage initial.
+
+## Commandes et persistance
+
+- **Espace** : suspendre ou reprendre le jeu affiché.
+- **S**, sur les plateaux, Snake, Pac-Man, Marche et Casse-brique : une décision
+  avec apprentissage, même en pause.
+- **Tab** : mode humain/IA ; sur Catch et Rally, défi personnel/auto-jeu.
+  La locomotion reste autonome et ignore Tab.
+- **R** : nouvelle partie ou nouvel essai du jeu affiché, poids communs conservés.
+- **N**, depuis n'importe quel jeu : réinitialiser **les poids et Adam pour tous
+  les jeux**, puis mettre toutes les sessions déjà ouvertes en pause. Les scores,
+  positions et replays locaux sont conservés ; N ne supprime pas les expériences.
+- **Échap** : quitter.
+
+### Poids communs et état des parties
+
+Le dossier par défaut est `examples/arcade/artifacts/player-profiles/`.
+`--player-profile DOSSIER` choisit un autre ensemble de poids et de parties.
+
+```text
+player-profiles/
+└── shared-v1/
+    ├── model/                          # poids communs + Adam, une seule copie
+    └── games/
+        ├── neon-catch-v2/
+        ├── neon-rally-v1/
+        ├── chess-live/
+        ├── go-live/
+        ├── draughts-live/
+        ├── snake-live/
+        ├── pacman-live/
+        ├── breakout-live/
+        ├── reversi-live/
+        └── articulated-annotor-v3/<morphologie>/<signature>/
+```
+
+Le modèle de `shared-v1/model` est **chargé automatiquement**, même sans
+`--resume-player`. En l'absence de checkpoint commun, il démarre aléatoire.
+Les poids acquis persistent donc entre lancements et entre jeux. Changer
+seulement `--out` ne crée pas un nouveau modèle commun ; pour une expérience
+sans apprentissage antérieur, choisissez un nouveau `--player-profile`.
+
+`--resume-player` reprend en plus les états des parties : plateau ou monde,
+replay, RNG, compteurs, exploration et données de choix humains. Les sessions
+reprises attendent votre reprise en pause. Sans cette option, une nouvelle partie
+utilise tout de même les derniers poids communs.
+
+```sh
+# Poids communs automatiquement repris, nouvelle partie de Snake.
+./examples/arcade/run.sh --game snake
+# Poids communs et partie de Snake repris.
+./examples/arcade/run.sh --game snake --resume-player
+# Autre profil, commun à tous les jeux ouverts avec ce dossier.
+./examples/arcade/run.sh --game chess --player-profile /tmp/mon-profil
+```
+
+La fenêtre sauvegarde le modèle commun après 32 mises à jour supplémentaires
+et à la fermeture. Les états des jeux sont aussi publiés périodiquement, en fin
+d'essai ou de partie et à la fermeture après activité. Ils référencent le modèle
+commun sans recopier ses poids. `latest.json` n'est publié qu'après une génération
+complète ; deux générations sont retenues. Une coupure peut perdre ce qui s'est
+passé depuis la dernière sauvegarde.
+
+Les anciens checkpoints individuels restent sur disque. Leurs architectures et
+contrats ne sont pas ceux du modèle commun : ils ne sont ni chargés ni fusionnés.
+Les profils `shared-v1` sont isolés de ces anciens fichiers.
+
+## Plateaux : Échecs, Go, Dames et Reversi
+
+Les quatre plateaux démarrent en pause. **Espace** lance l'auto-jeu des deux camps,
+**S** joue un coup et **+ / −** règle la vitesse de 0,5 à 20 coups par seconde.
+**Tab** permet de jouer le premier camp contre Mímir : blancs aux échecs et aux
+dames, noirs au Go et à Reversi. Cliquez une pièce puis une destination ; au Go
+et à Reversi, cliquez directement la case ou intersection. Une promotion humaine
+aux échecs devient une dame ; l'IA peut choisir les quatre promotions.
+**P** passe au Go et à Reversi lorsque ce choix est légal.
+
+Les rôles A et B désignent les camps et leurs statistiques de coups ; ils
+utilisent le même réseau et Adam. Les coups réels alimentent l'apprentissage TD :
+valeur de la position suivante avec signe inversé, actualisation 0,99 et bonus de
+variation de matériel de 0,025. À la fin, les positions réellement jouées
+apprennent le résultat +1 / −1 / 0. Les couleurs alternent après les parties
+d'auto-jeu achevées ; R conserve l'affectation en cas de partie interrompue.
+Les compteurs par rôle décrivent l'origine des exemples, pas des modèles séparés.
+
+L'encodeur de plateau fournit 1208 valeurs : pièces vues depuis le joueur au
+trait et compteurs des règles. La recherche compare les réponses adverses,
+approfondit sélectivement jusqu'à trois demi-coups, puis évalue avec la tâche de
+valeur commune. Elle n'entraîne pas sur les positions simulées. L'exploration
+décroît de 25 % vers 4 % en auto-jeu et reste à 2 % contre vous.
+
+La tâche de préférence apprend vos choix sur les coups disponibles avec les
+256 exemples humains récents. Ses 24 caractéristiques décrivent positions,
+déplacements, promotions, prises, matériel, voisinage ou passe. Ses réponses
+anticipées pondèrent l'analyse ; la fiabilité est mesurée avant mise à jour par
+un score de Brier face à une distribution uniforme. Cette estimation n'est pas
+une certitude sur votre prochain coup.
+
+### Règles des variantes
+
+- **Échecs 8 × 8** : échec au roi, roque, prise en passant, quatre promotions,
+  mat et pat. Nulles à trois répétitions, 100 demi-coups sans pion ni capture,
+  matériel manifestement insuffisant ou limite de 400 demi-coups. Toutes les
+  positions mortes et procédures de réclamation de tournoi ne sont pas reproduites.
+- **Go 9 × 9** : captures de groupes sans libertés, suicide interdit, superko
+  positionnel, deux passes pour terminer, score de surface avec komi 7,5.
+  Les groupes morts doivent être capturés avant les passes ; il n'y a pas de
+  marquage négocié des pierres mortes. Limite de 360 coups.
+- **Dames 10 × 10** : vingt pions par camp, captures avant et arrière, dames
+  volantes et promotion en fin de coup. **Les prises sont facultatives** : un
+  déplacement simple est possible même si un ou plusieurs pions peuvent être
+  mangés. Vous pouvez choisir une prise plus courte ou arrêter une rafle à
+  n'importe quel atterrissage. Un oubli n'enlève aucun pion par pénalité et ne
+  bloque pas votre tour. Les pièces sautées bloquent encore les trajectoires
+  pendant la rafle choisie ; seuls les pions effectivement pris sont retirés.
+  Nulles à trois répétitions, 50 demi-coups de dames sans capture ni mouvement
+  de pion, ou limite de 400 demi-coups. C'est une variante permissive, sans prise
+  maximale imposée.
+- **Reversi 8 × 8** : quatre disques au centre, noirs en premier. Toute pose
+  doit retourner au moins un disque adverse encadré dans l'une des huit
+  directions ; tous les alignements encadrés sont retournés. Les points indiquent
+  les poses possibles. Sans pose possible, la passe est obligatoire. Lorsque
+  les deux camps ne peuvent plus jouer, la majorité de disques gagne ; égalité
+  possible, même s'il reste des cases vides.
+
+### Duel avec Ollama local
+
+**O** active ou désactive le duel sur un plateau. Mímir garde le camp initial ;
+les coups d'Ollama sont demandés en arrière-plan à partir de la position et de
+la liste exhaustive des coups légaux. Arcade vérifie l'index choisi avant de
+jouer. Les transitions et résultats de ce duel entraînent le modèle commun.
+Une erreur affichée met la partie en pause sans bloquer la fenêtre.
+
+Le modèle Ollama par défaut est `qwen3.5:latest`. Les variables
+`MIMIR_ARCADE_OLLAMA_MODEL` et `MIMIR_ARCADE_OLLAMA_PORT` choisissent le modèle et
+le port ; la connexion est limitée à `127.0.0.1`. Ce service n'intervient que
+dans le duel demandé. Les autres modes utilisent le réseau natif Mímir.
+
+## Neon Catch — F1
+
+Déplacez un vaisseau sur cinq voies pour attraper les étoiles et éviter les
+météorites. Trois objets peuvent être présents simultanément, avec dérive
+latérale et rebonds. Un secteur contient 45 objets ; la chute accélère pendant
+la partie. Des objets peuvent arriver ensemble sur des voies différentes.
+
+Les étoiles rapportent de 12 à 20 points selon le combo ; une étoile manquée ou
+un impact sans protection le casse. Une météorite coûte une vie et 15 points,
+sauf si elle consomme un bouclier. Un bonus violet ajoute un bouclier, jusqu'à
+deux, et 3 points. La partie se termine après 45 objets ou à zéro vie.
+
+**← / →** ou **A / D** dirigent le vaisseau en mode humain. **Tab** alterne
+l'auto-jeu et le défi personnel : vous jouez d'abord, puis Mímir recommence avec
+la même graine et le même état initial pour tenter de dépasser votre score.
+Les expériences de ces deux tours entraînent le modèle commun ; la fin du tour
+IA ajoute +2 / −2 / 0 selon la comparaison des scores. Le mode auto-jeu apprend
+lui aussi des transitions exécutées, sans politique préentraînée séparée.
+
+La projection examine trois coups, jusqu'à 39 transitions et 27 feuilles,
+ou quatre coups en défi personnel. Elle suit uniquement les objets visibles :
+la création d'objets est désactivée dans les projections et les tirages futurs
+restent inconnus. Le score affiché combine retours simulés et valeur Q commune :
 
 ```text
 score = r0 + 0,97 × r1 + 0,97² × r2 + 0,97³ × max Q(état projeté)
 ```
 
-La simulation suit les positions, les rebonds, les boucliers et les collisions
-connus. **La création de nouveaux objets est désactivée dans les projections** :
-le pilote ne lit ni les futurs tirages ni l'état aléatoire du jeu. Les effets
-de ces objets inconnus ne sont donc pas simulés sur cet horizon court.
-La partie réelle n'avance pas et les poids restent gelés pendant la réflexion.
+Les repères sur le terrain montrent le chemin retenu. En mode humain, ce chemin
+reste une proposition ; la commande exécutée est la vôtre. La réflexion ne change
+ni la partie ni les poids. Seules les actions réellement jouées entraînent.
 
-Les repères 1/2/3 sur le terrain indiquent les positions envisagées sur le chemin
-retenu. Le bas du panneau conserve quatre actions et leurs récompenses réellement
-observées. En mode clavier, le panneau montre une **proposition IA**, tandis que
-l'action exécutée reste celle du joueur. En pause, le calcul est suspendu.
+## Neon Rally — F2
 
-Ces nombres sont des estimations de retours et des projections de physique,
-pas des probabilités de réussite. Le modèle est un réseau de valeurs ; aucun
-modèle de langage ne rédige d'explication. Le détail des trois chemins et de
-leurs scores est aussi présent dans la ligne `ARCADE_PLAY_COMPLETE` à la fermeture.
+La balle rebondit sur les côtés et le haut du terrain. La raquette se dirige avec
+**← / →** ou **A / D** en mode humain. L'objectif est 15 renvois avant de perdre
+trois vies, avec une limite de 800 pas. Un renvoi rapporte 10 points et accélère
+la balle ; une balle perdue coûte une vie et 15 points.
 
-## Démonstration Catch : entraînement et résultats mesurés
+L'adaptateur fournit 37 valeurs, dont treize décrivent raquette, balle, vitesse,
+vies, temps et écarts relatifs. La position d'arrivée estimée vient des rebonds
+visibles, pas d'un futur service. Les retours d'apprentissage comprennent +1 par
+renvoi, −2 par balle perdue, −0,001 par pas et un signal de rapprochement de
+0,03 fois la réduction de distance.
 
-Le modèle natif **37 → 96 → 64 → 3** a **10 051 paramètres**. Les entrées sont
-les états visibles : position du vaisseau, vies, boucliers, combo, progression,
-délai avant apparition et trois objets (présence, position, temps restant,
-dérive, phase du rebond, type et distance horizontale). Il n'utilise pas les pixels.
+Catch et Rally partagent le même défi en deux tours et la même tâche Q commune.
+Ils conservent jusqu'à 4096 transitions de défi ; l'apprentissage peut commencer
+après huit expériences et s'applique tous les quatre pas. La recherche utilise
+les rebonds connus, puis les valeurs apprises ; les futurs services restent
+inconnus. Les anciens résultats mesurés avec des réseaux propres à chaque jeu
+ne décrivent pas les performances de ce modèle commun.
 
-Il apprend par **Double DQN**, sans démonstrateur : mémoire de 40 000 transitions,
-lots de 64, perte de Huber, Adam à 0,0007, actualisation 0,97 et réseau cible
-synchronisé toutes les 500 mises à jour. L'exploration descend de 1 à 0,08 sur
-120 000 interactions. Les couches Linear/ReLU, le backward et Adam sont ceux
-de Mímir C++17. Le lanceur utilise un thread CPU et désactive les runtimes GPU.
+### Entraîner ou évaluer sans fenêtre
 
-Récompenses : étoile +1 + 0,12 × combo, étoile manquée −0,35, dégât de météorite
-−2, météorite évitée +0,15, blocage par bouclier −0,1, bonus capturé +0,3,
-et −0,002 par pas. La projection est ajoutée au moment de jouer : la politique
-DQN et le réseau cible sont appris à partir des actions explorées et des
-récompenses du jeu, sans cibles fournies par le planificateur.
-
-Run réalisé : **180 000 interactions**, **44 873 mises à jour**, graine 7319,
-environ **66,2 secondes** pour la boucle et ses évaluations sur cette machine.
-La sélection utilise le score du réseau seul sur 40 parties de validation ;
-le checkpoint retenu est celui de l'interaction 150 000.
-
-Comparaison sur **200 graines de test communes**, différentes de la validation :
-
-| Pilote | Étoiles attrapées | Secteurs terminés | Score moyen |
-|---|---:|---:|---:|
-| Réseau entraîné + projection | 93,9 % | 100 % | 477,94 |
-| Réseau entraîné seul | 83,4 % | 94,5 % | 369,22 |
-| Actions aléatoires | 19,9 % | 63 % | 33,37 |
-| Réseau non entraîné | 16,3 % | 70,5 % | 26,05 |
-
-Le pilote avec projection attrape 5 109 étoiles sur 5 442, évite 2 654 météorites
-et bloque cinq autres impacts avec ses boucliers : **aucun dégât aux vies**.
-Une partie perdue s'arrête tôt, donc les pilotes ne rencontrent pas toujours le
-même nombre d'objets. Le score moyen et le taux de secteurs terminés complètent
-les taux de capture. Ces résultats concernent ce jeu et cette liste de graines.
-[Rapport détaillé local](artifacts/neon-catch-v2/evaluation.json).
-
-## Reproduire et reprendre
+Ces modes sont disponibles uniquement pour Catch et Rally. Ils utilisent le
+même `--player-profile` et le même modèle commun que les parties visibles.
 
 ```sh
-# Un autre --out permet de conserver le modèle fourni.
-./examples/arcade/run.sh --train --steps 180000 --seed 7319 --out /tmp/neon-run
-./examples/arcade/run.sh --evaluate
-./examples/arcade/run.sh --self-test
-python3 examples/arcade/tests/verify_trained.py
+./examples/arcade/run.sh --game catch --train --steps 180000 \
+  --out /tmp/catch-run --player-profile /tmp/arcade-commun
+./examples/arcade/run.sh --game catch --train --resume --steps 200000 \
+  --out /tmp/catch-run --player-profile /tmp/arcade-commun
+./examples/arcade/run.sh --game rally --train --steps 180000 \
+  --out /tmp/rally-run --player-profile /tmp/arcade-commun
+./examples/arcade/run.sh --game rally --evaluate --player-profile /tmp/arcade-commun
 ```
 
-La validation utilise 40 graines à partir de 1 000 000. Les graines
-d'entraînement sont inférieures à 900 000. Le test utilise 200 graines à partir
-de 2 000 000. Les résultats de test n'interviennent pas dans la sélection du
-checkpoint. L'évaluation distingue le réseau seul du pilote avec projection.
+L'entraînement utilise un replay de 40000 transitions, des lots de 64 et commence
+après 512 expériences, puis tous les quatre pas. L'état de ce run est conservé
+sous `--out/shared-training` ; les poids et Adam restent sous le profil commun.
+`--steps` est le total visé. Les sauvegardes se font toutes les 10000 interactions
+et à la fin ; `--resume` reprend ce run sans créer un autre modèle. Il refuse un
+run existant sans reprise explicite.
 
-Dans le dossier du run : `policy/` contient le checkpoint RawFolder sélectionné,
-`selection.json` sa validation, `evaluation.json` les comparaisons finales et
-`training.csv` la progression. `resume/step_…/` conserve les poids en ligne et
-cible, Adam, le replay, les trois objets, les vies, les bonus et les RNG.
-`latest.json` n'est publié qu'après une sauvegarde complète.
+`--evaluate` exige un checkpoint commun existant. Il compare réseau avec
+projection, réseau seul et hasard sur 200 graines de test ; il n'applique aucun
+gradient et vérifie que les poids restent inchangés. Cette évaluation figée ne
+rend pas l'auto-jeu visible figé. Les autres jeux refusent `--train`, `--evaluate`
+et `--resume` : ils apprennent dans la fenêtre.
+
+## Snake — F6
 
 ```sh
-./examples/arcade/run.sh --train --resume --steps 200000 --seed 7319
+./examples/arcade/run.sh --game snake
+./examples/arcade/run.sh --game snake --manual
 ```
 
-`--steps` est le total visé. La sauvegarde a lieu toutes les 10 000 interactions
-et à la fin : une interruption peut perdre les interactions depuis la dernière
-sauvegarde. Les artefacts sont locaux, ignorés par Git. Le run refuse un
-écrasement implicite. Les checkpoints v1 sont conservés dans leur ancien dossier
-et sont **refusés par la v2**, dont les règles et les entrées ont changé.
+Terrain 12 × 12, croissance à chaque pomme ; mur ou corps termine l'essai.
+Entrer dans la case libérée par la queue est autorisé si le serpent ne grandit
+pas. Remplir la grille gagne ; une limite sans nourriture interrompt les boucles.
 
-## Vérifications et capture
+Le jeu démarre en pause. **Espace** lance les essais, **S** exécute un pas,
+**Tab** permet de jouer avec les flèches sans demi-tour immédiat et **+ / −**
+règle la vitesse de 2 à 200 pas/s. L'IA réessaie automatiquement après un échec ;
+en mode humain, R relance. Le modèle commun et le replay restent acquis.
 
-Le test natif couvre les collisions, la dérive, les vies, les boucliers, les
-combos, la reprise déterministe d'Adam/replay/RNG et le gel en évaluation. Pour la
-réflexion, il vérifie les 39 transitions, la décomposition numérique des scores,
-l'action gagnante et l'indépendance vis-à-vis du RNG futur. Le test Python
-recharge le modèle dans un nouveau processus et rejoue le test tenu à part.
+Les 37 observations décrivent dangers, direction, nourriture, corps, distances
+et faim. La tâche d'action estime gauche/tout droit/droite relativement à la
+tête. Les dangers ne masquent pas les actions : le modèle peut se tromper.
+La réflexion simule quatre coups et s'arrête à la pomme connue sans révéler la
+suivante. Récompenses : pomme +5, grille remplie +10, collision −5, faim −2,
+coût par pas −0,01 et signal de rapprochement. Un record humain complet ajoute
++2 / −2 / 0 à l'IA en fin d'essai selon la comparaison des scores.
 
-```sh
-# Depuis une session graphique X11 :
-python3 examples/arcade/tests/ui_smoke.py
-./examples/arcade/run.sh --frames 180 --screenshot /tmp/neon-catch-v2.png
-```
+Le replay conserve 16384 transitions ; lots de 64, perte de Huber, Adam à 0,0007,
+actualisation 0,97. Les gradients commencent après 64 pas, puis tous les deux
+pas. L'exploration décroît de 90 % à 5 % sur 20000 pas. Le mode humain fournit
+aussi des transitions Q et des choix à la tâche de préférence commune.
 
-Le test UI envoie Tab/Espace/R uniquement à sa propre fenêtre, vérifie les
-scores de réflexion exposés et enregistre une capture. Les contrôles visuels
-utilisent les mêmes scores que l'argmax du pilote.
-`MIMIR_ARCADE_BUILD_DIR` permet un autre dossier de compilation.
-
-## Anticipation des coups
-
-Catch et Rally comparent les suites sur trois coups (quatre en défi personnel)
-avec leur physique visible et une estimation finale par le réseau Mímir.
-Snake utilise quatre coups : il
-projette les mouvements du corps, les collisions et la pomme visible, puis évalue
-les positions avec son réseau. La projection s'arrête après cette pomme sans
-consulter le générateur aléatoire ni révéler la suivante.
-
-Échecs, Go et Dames comparent chaque coup légal à toutes les réponses adverses
-légales (deux demi-coups), puis approfondissent sélectivement jusqu’à trois
-demi-coups et évaluent le cas le plus défavorable avec le réseau.
-Le profil humain peut ensuite ajuster cette estimation selon les réponses apprises.
-Le contexte inclut les positions et les compteurs de partie des règles existantes.
-Les simulations ne modifient ni la partie ni les poids ; seuls les coups réellement
-joués alimentent l'apprentissage. L'exploration aléatoire reste active : une action
-d'exploration peut donc différer de la meilleure projection affichée.
-
-### Difficulté et adaptation tactique
-
-Les plateaux cherchent les réponses adverses légales et approfondissent les quatre
-propositions les mieux évaluées jusqu'à trois demi-coups. La recherche sélective
-examine une continuation après la réponse jugée la plus dangereuse et, contre un
-humain connu, après sa réponse la plus probable. Ce budget limité ne garantit pas
-la découverte de toutes les combinaisons.
-
-Le modèle de choix apprend les décisions humaines récentes et rejoue des exemples
-plus anciens. Sa fiabilité est mesurée **avant** la mise à jour par le score de
-Brier comparé à une distribution uniforme. La fiabilité et la concentration des
-probabilités modulent l'adaptation ; toutes les réponses légales participent à
-l'estimation personnelle. Le supplément d'exploitation est plafonné à 0,25 dans
-l'échelle des valeurs du jeu. Il ne constitue pas une garantie contre les pièges.
-
-En duel de plateau contre vous, l'exploration passe à 2 %. En auto-jeu, elle décroît
-de 25 % vers 4 % avec les coups appris par chaque IA. Les profils sauvegardent la fiabilité ; les
-anciens profils restent lisibles et commencent avec une fiabilité neutre.
-Les défis Catch/Rally et Snake approfondissent leur anticipation à quatre coups ;
-leur adaptation aux préférences humaines est aussi pondérée par la fiabilité.
-Ces jeux de score apprennent à dépasser votre résultat ; ils n'ont pas d'adversaire
-qui joue alternativement sur leur terrain, contrairement aux jeux de plateau.
-
-## Pac-Man — labyrinthe et apprentissage live
+## Pac-Man — F7
 
 ```sh
 ./examples/arcade/run.sh --game pacman
-# Jouer au clavier :
 ./examples/arcade/run.sh --game pacman --manual
-# Reprendre le modèle et la partie :
-./examples/arcade/run.sh --game pacman --resume-player
 ```
 
-**F7** ou le bouton **F7 PACMAN** ouvre ce jeu dans la fenêtre de l'arcade.
-Le labyrinthe de 15 × 15 et les graphismes sont créés pour cet exemple.
-Ramassez toutes les pastilles pour gagner. Vous disposez de trois vies. Une
-super-pastille rend les fantômes vulnérables pendant 30 pas ; un fantôme mangé
-revient au centre et reste temporairement inactif. Les fantômes se déplacent un
-pas sur deux et alternent poursuite et patrouille ; l'un vise devant vous.
+Labyrinthe original de 15 × 15, pastilles, super-pastilles et trois fantômes.
+Ramassez toutes les pastilles avec trois vies. Une super-pastille rend les
+fantômes vulnérables pendant 30 pas ; un fantôme mangé revient au centre et
+reste temporairement inactif. Les fantômes avancent un pas sur deux et alternent
+poursuite et patrouille ; l'un vise devant vous.
 
-Le jeu démarre neuf et en pause : **Espace** lance/arrête, **Tab** alterne clavier
-et IA, les **flèches** préparent le prochain virage possible, **S** joue un pas,
-**R** recommence en gardant les poids, **N** crée un nouveau modèle aléatoire et
-**+ / −** règle la vitesse. Après une défaite ou une victoire, l'IA réessaie ; en
-mode humain, utilisez R. La limite de 180 pas sans pastille ou 2 000 pas par essai
-empêche une partie bloquée de tourner indéfiniment.
+Le jeu démarre en pause. **Espace**, **S**, **Tab**, les flèches et **+ / −**
+contrôlent le déroulement ; R relance. L'IA réessaie après la fin ; le mode humain
+attend R. La faim à 180 pas sans pastille ou la limite de 2000 pas termine l'essai.
 
-Le modèle natif Mímir `697 → 64 → 32 → 4` reçoit les murs, pastilles, fantômes,
-position, direction, vies et compteurs. Il apprend par Double DQN, replay et Adam
-sur les actions réellement exécutées (y compris vos commandes), sans joueur expert
-ni poids préentraînés. Les quatre directions sont évaluées par une projection de
-trois coups de la physique déterministe visible. L'exploration décroît de 80 % à
-4 % en 25 000 pas. Récompenses : pastille +1, super-pastille +2, fantôme +5,
-vie perdue −8, victoire +15, ainsi que de petits coûts de temps/mur et un signal de
-progression vers les pastilles. Le modèle doit apprendre ; sa réussite n'est pas garantie.
+L'adaptateur fournit 697 valeurs au réseau commun : murs, pastilles, fantômes,
+position, direction, vies et compteurs. Les quatre directions sont évaluées
+avec une projection de trois coups et un objectif TD Q sur les actions réelles,
+y compris les commandes humaines. L'exploration décroît de 80 % à 4 % en
+25000 pas. Récompenses : pastille +1, super-pastille +2, fantôme +5, vie perdue −8,
+victoire +15, coûts de temps/mur et signal de progression vers les pastilles.
 
-Les sauvegardes restent séparées dans `artifacts/player-profiles/pacman-live` :
-poids en ligne/cibles, optimiseur, replay, RNG et partie. Elles sont enregistrées
-en fin d'essai et à la fermeture après un coup. `--player-profile DOSSIER` permet
-un emplacement distinct ; `--resume-player` reprend explicitement en pause.
-
-Validation : `python3 examples/arcade/tests/verify_boards.py` inclut les règles,
-les gradients et la reprise déterministe de Pac-Man. Depuis une session X11,
-`python3 examples/arcade/tests/pacman_ui_smoke.py` vérifie la fenêtre, F7, les
-commandes, l'apprentissage, le reset et la reprise avec des profils temporaires.
-
-## Locomotion autonome — apprendre à utiliser un squelette
+## Marche — F8
 
 ```sh
 ./examples/arcade/run.sh --morph biped
@@ -610,24 +396,16 @@ commandes, l'apprentissage, le reset et la reprise avec des profils temporaires.
 ./examples/arcade/run.sh --morph apode --resume-player
 ```
 
-**F8 MARCHE** est un environnement d'apprentissage autonome. Le modèle Mímir
-commande les moteurs articulaires et apprend par essais et erreurs à atteindre
-une case rouge aléatoire en **45 secondes de simulation**, puis à s'y stabiliser
-pendant 0,6 seconde. Le nouveau modèle commence aléatoire et apprend dès
-l'ouverture ; sa capacité à marcher ou à atteindre la cible n'est pas garantie.
+Le modèle commun commande les moteurs articulaires pour atteindre une case
+rouge aléatoire en **45 secondes de simulation**, puis s'y stabiliser pendant
+0,6 seconde. L'apprentissage démarre dès l'ouverture du jeu. Aucun pilotage
+humain n'intervient : les touches de jambes, les flèches et Tab sont ignorées ;
+`--manual` est refusé pour la locomotion. La capacité à marcher ou atteindre
+la cible n'est pas garantie par les mises à jour.
 
-Il n'y a **aucun pilotage humain** dans ce jeu. Les touches de jambes, les flèches
-et Tab sont ignorées ; `--manual` est refusé pour la locomotion. Les autres jeux
-conservent leurs modes humains.
-
-| Supervision | Effet |
-| --- | --- |
-| Espace | Suspendre / reprendre l'apprentissage |
-| S | Une décision du modèle, avec physique et apprentissage |
-| R | Nouvel essai et nouvelle cible, poids conservés |
-| N | Nouveau modèle aléatoire, en pause |
-| M / boutons de morphologie | Choisir le squelette |
-| + / − | Vitesse de simulation et des essais |
+**Espace** suspend/reprend, **S** donne une décision, **R** relance avec une
+nouvelle cible, **M** ou les boutons changent la morphologie et **+ / −** règle
+la vitesse. Comme partout, N réinitialise les poids communs de tous les jeux.
 
 ### Squelettes et moteurs
 
@@ -646,13 +424,13 @@ Les identifiants CLI sont `biped`, `quadruped`, `apode`, `hexapod`, `octopod`,
 
 Le squelette reprend la structure Annotor : `name`, `points` avec `name`,
 `parent`, `role`, `position`, et les éventuelles `edges`. Le bipède chargé par
-défaut provient de `examples/personnage_exemple.json` : 20 points physiques,
+défaut provient de `examples/arcade/assets/biped.json` : 20 points physiques,
 19 os, 18 contraintes angulaires dont 15 moteurs. Le bassin, le torse, le cou,
 la tête, les épaules, les coudes, les poignets, les mains, les hanches, les genoux,
 les chevilles et les pieds sont présents.
 
 ```sh
-./examples/arcade/run.sh --skeleton examples/personnage_exemple.json
+./examples/arcade/run.sh --skeleton examples/arcade/assets/biped.json
 ./examples/arcade/run.sh --skeleton mon_annotation.json --skeleton-entity personnage_1
 ```
 
@@ -712,101 +490,82 @@ biomécanique validé. Le solveur conserve une tolérance de 0,5 mm pour les lon
 pour les butées. Un calcul qui ne converge pas termine l'essai sur la dernière
 pose valide.
 
-### Apprentissage et reprise
+### Apprentissage et état de locomotion
 
-Le réseau natif Mímir `448 → 64 → 32 → 121` apprend par Double DQN, replay et
-Adam. Les observations comprennent les positions/vitesses des nœuds, angles,
-vitesses articulaires, couples, limites, contacts, cible et temps. Le nombre
-d'actions actives dépend du squelette : une relaxation globale et trois réglages
-par articulation. Les sorties des moteurs absents sont masquées pour la décision,
-l'exploration et la cible d'apprentissage. Le modèle apprend à anticiper les
-récompenses futures via ses valeurs Q ; aucun contrôleur expert ne fournit de
-marche ni de démonstrations.
+Les 448 observations décrivent positions/vitesses des nœuds, angles, vitesses
+articulaires, couples, limites, contacts, cible et temps. Les sorties actives
+sont une relaxation globale et trois réglages par articulation ; les moteurs
+absents sont masqués dans les décisions, l'exploration et la cible TD.
+Aucun contrôleur expert ni démonstration ne fournit la marche.
 
-Chaque morphologie et chaque définition de squelette conservent leur modèle et
-leur replay. La signature inclut la structure, les proportions et les contraintes. Les nouveaux profils sont
-isolés dans `artifacts/player-profiles/articulated-annotor-v3/<morphologie>/<signature>` (ou sous
-`--player-profile`). Les anciens profils des pieds pilotés restent sur disque,
-mais leurs actions et observations ne sont pas compatibles avec les moteurs
-articulaires. Ils ne sont pas chargés par cette version.
+Les sept morphologies et tous les squelettes utilisent les mêmes poids communs
+et Adam. Leur replay et leur monde restent distincts sous
+`shared-v1/games/articulated-annotor-v3/<morphologie>/<signature>/`.
+La signature inclut structure, proportions et contraintes. `--resume-player`
+reprend en pause les nœuds, vitesses, couples, cible, chrono, RNG et replay ; le
+squelette doit correspondre aux longueurs, butées et moteurs enregistrés.
+Le fichier Annotor d'origine reste inchangé.
 
-`--resume-player` reprend explicitement en pause : squelette, nœuds, vitesses,
-couples, cible, chrono, RNG, replay, poids et optimiseurs. Le squelette sauvegardé
-doit correspondre aux longueurs, butées et moteurs du squelette courant. Les
-sauvegardes ont lieu en fin d'essai et à la fermeture après une décision.
-
-Validation : `python3 examples/arcade/tests/verify_boards.py` couvre les sept
-squelettes, les contraintes sous couples aléatoires, l'absence de poussée externe
-par les moteurs en l'air, les masques d'actions, les gradients et la reprise exacte.
-`python3 examples/arcade/tests/locomotion_ui_smoke.py` vérifie la fenêtre,
-l'apprentissage autonome, l'absence de pilotage au clavier et la reprise avec des
-profils temporaires. Ces tests ne démontrent pas qu'un réseau entraîné a appris
-une marche réussie.
-
-Les tests Annotor incluent l'exemple fourni : noms et parents, bras et mains,
-rapports de dimensions, rôles, positions nulles et directions conservées,
-sélection d'entité, validation du graphe, gradients natifs et reprise exacte.
-Le test de fenêtre vérifie aussi le bipède Annotor utilisé par défaut.
-
-## Casse-brique — raquette, rebonds et apprentissage live
+## Casse-brique — F9
 
 ```sh
 ./examples/arcade/run.sh --game breakout
 ./examples/arcade/run.sh --game breakout --manual
 ```
 
-**F9** ou le bouton **BRIQUES** ouvre ce jeu dans la même fenêtre. Il démarre
-neuf et en pause. Le terrain contient cinq rangées de dix briques et trois vies.
-La balle rebondit sur les murs, les briques restantes et la raquette ; une balle
-perdue retire une vie et provoque un nouveau service. Détruire les 50 briques
-gagne la partie. Le score d'une brique vaut de 10 à 50 points selon sa rangée.
+Cinq rangées de dix briques et trois vies. La balle rebondit sur murs, briques
+et raquette ; une balle perdue retire une vie et provoque un nouveau service.
+Détruire les 50 briques gagne. Chaque brique rapporte 10 à 50 points selon sa
+rangée. Le jeu démarre en pause ; **Espace**, **S**, **Tab** et **+ / −**
+contrôlent l'essai. En mode humain, **← / →**, **A / D** ou la souris dirigent
+la raquette. R recommence avec poids et expériences conservés.
 
-- **Espace** : démarrer ou mettre en pause ; **S** : avancer d'un pas en pause.
-- **Tab** : alterner joueur humain et IA ; **← / →** ou **A / D** : déplacer la
-  raquette en mode humain. La souris peut aussi indiquer sa destination sur le terrain.
-- **+ / −** : régler la vitesse de simulation.
-- **R** : nouvelle partie avec les mêmes poids et expériences.
-- **N** : nouveau modèle aléatoire et compteurs remis à zéro, en pause.
+Les 62 observations décrivent les 50 briques et douze informations de partie.
+La tâche d'action commune estime gauche/attendre/droite. Replay de 8192
+expériences, lots de 32, Huber, Adam à 0,0007 et actualisation 0,99 ; premier
+gradient au pas 32, puis tous les quatre pas. L'exploration diminue de 90 % à
+5 % en 50000 pas. Vos commandes alimentent aussi les transitions et la tâche
+de préférence commune ; les actions IA ne sont pas étiquetées humaines.
 
-Le réseau natif Mímir `62 → 96 → 64 → 3` lit les 50 briques et 12 informations
-sur la partie. Il estime les valeurs **gauche / attendre / droite**, avec deux
-couches ReLU et une initialisation Xavier. Le Double DQN apprend des transitions
-réellement jouées : replay de 8 192 expériences, lots de 32, perte de Huber et
-Adam à 0,0007, actualisation 0,99. Les mises à jour commencent au pas 32 puis
-s'effectuent tous les quatre pas ; la cible est copiée toutes les 100 mises à jour.
-L'exploration diminue de 90 % à 5 % sur 50 000 pas.
+Les récompenses valent +0,4 par brique, +0,12 par renvoi, −2 par vie perdue,
++5 pour la victoire et −0,0005 par pas. Limite à 18000 pas ou 6000 pas sans
+brique détruite. L'IA recommence automatiquement après la fin d'un essai.
 
-Les récompenses valent +0,4 par brique, +0,12 par renvoi de raquette, −2 par vie
-perdue et +5 pour la victoire, avec un coût de −0,0005 par pas. Un essai est borné
-à 18 000 pas, ou 6 000 pas sans brique détruite. L'IA recommence automatiquement
-après la fin d'un essai et conserve son apprentissage. Aucun contrôleur expert,
-réseau externe ou poids préentraîné ne choisit ses mouvements. Le panneau affiche
-les vraies mises à jour, les valeurs Q et la perte TD ; ces mesures ne garantissent
-pas qu'un modèle débutant réussira à vider le terrain.
-
-Vos commandes en mode humain alimentent aussi les transitions et le modèle
-de choix personnel. Les actions de l'IA ne sont pas étiquetées comme vos actions.
-Les profils des autres jeux restent séparés.
+## Vérifications et capture
 
 ```sh
-./examples/arcade/run.sh --game breakout --resume-player
-./examples/arcade/run.sh --game breakout --resume-player --player-profile /tmp/mon-profil
+./examples/arcade/run.sh --self-test
+python3 examples/arcade/tests/verify_boards.py
+# Depuis une session graphique X11 :
+python3 examples/arcade/tests/shared_model_ui_smoke.py
+python3 examples/arcade/tests/reversi_ui_smoke.py
+./examples/arcade/run.sh --game reversi --frames 90 --screenshot /tmp/reversi.png
 ```
 
-La reprise est explicite et démarre en pause. Les snapshots de
-`artifacts/player-profiles/breakout-live/` conservent les briques, la balle, la
-raquette, les vies, les scores, les réseaux, Adam, le replay et les RNG.
-Les sauvegardes sont publiées en fin d'essai et à la fermeture après un pas ;
-deux générations sont retenues. Sans `--resume-player`, le modèle démarre neuf.
-Changer de jeu conserve la partie en mémoire ; seul le jeu affiché avance.
-Les options d'entraînement hors fenêtre sont refusées pour ce jeu.
+La suite native exécute d'abord les tests historiques avec leurs réseaux isolés
+pour vérifier les règles et mécanismes propres aux jeux. Elle exécute ensuite
+`sharedModelTests()` dans le mode commun : identité du modèle et d'Adam pour les
+dix jeux, les camps/cibles/styles, vrais gradients par jeu, changement des
+prédictions de Rally après apprentissage de Catch et continuation exacte d'Adam
+après sauvegarde/reprise. L'ouverture de nouveaux jeux et des sept morphologies
+après entraînement doit conserver l'apprentissage commun.
 
-```sh
-python3 examples/arcade/tests/verify_breakout.py
-python3 examples/arcade/tests/breakout_ui_smoke.py  # Session graphique X11
-```
+Les règles testées comprennent le perft d'échecs 20 / 400 / 8902, le ko et le
+komi au Go, les prises omises, rafles partielles et prises courtes aux dames,
+le perft Reversi jusqu'à 1396 positions à cinq coups, les huit directions,
+les passes forcées, la victoire et l'égalité. Les tests de physique couvrent
+Snake, Pac-Man, Casse-brique, les contraintes articulaires, les moteurs et
+l'import Annotor sans modification de sa source.
 
-Le premier test couvre les collisions, les vies, les briques, les gradients
-natifs et la reprise déterministe. Le second contrôle F9 et le bouton de menu,
-les commandes humaines, les poids neufs, l'apprentissage visible, R, N et la
-reprise dans une vraie fenêtre. Ses profils et captures restent temporaires.
+Le test de fenêtre commun utilise un profil temporaire et vérifie les sélecteurs,
+l'apprentissage partagé, la sauvegarde et la reprise. Les anciens scripts UI
+visant des modèles indépendants restent des références de leurs contrats
+historiques ; `shared_model_ui_smoke.py` est la vérification du comportement
+commun actuel. Le test Reversi ajoute la sélection F10, le retournement par une
+action humaine, les deux rôles et la reprise de partie.
+
+Ces commandes décrivent les vérifications disponibles : leur présence dans la
+documentation ne remplace pas leur exécution sur le binaire et le backend à
+publier. Les assertions portent sur les règles, les gradients et la persistance ;
+elles ne mesurent pas un niveau de jeu expert. Les vérifications X11 et QEMU
+restent distinctes d'un essai sur matériel physique.

@@ -1,5 +1,6 @@
 #pragma once
 #include <cstdint>
+#include "OutputEpilogue.hpp"
 #include <limits>
 #include <stdexcept>
 #include <vector>
@@ -54,15 +55,17 @@ inline void forward(const std::vector<float>& x,std::vector<float>& y,const floa
     const int ow=(w+2*pad-dilation*(kernel-1)-1)/stride+1;
     if(oh<=0||ow<=0) throw std::invalid_argument("Conv2d: invalid output dimensions");
     const int spatial=oh*ow,k=in_c*kernel*kernel,tile=tile_size(k,out_c,spatial);
+    auto* epilogue=CpuOutputEpilogue::prepare(size_t(out_c)*spatial);
     // CHW 1x1 is already a matrix: no im2col, temporary rows or layout copy.
     // The planner compares this variant against the packed reference; shape
     // eligibility is mathematical, not a size-based performance preference.
     if(kernel==1 && stride==1 && pad==0 && (Mimir::Planning::ExecutionPolicy::vaeCpuOptimizations() || Mimir::Planning::ExecutionPolicy::cpuChoice().algorithm==Mimir::Planning::ExecutionPolicy::CpuAlgorithm::PointwiseConvolution)) {
         y.resize(static_cast<size_t>(out_c)*spatial);
         multiply(y.data(),weights,x.data(),out_c,spatial,in_c,false);
-        if(bias) for(int c=0;c<out_c;++c) {
+        if(bias || epilogue) for(int c=0;c<out_c;++c) {
             float* row=y.data()+static_cast<size_t>(c)*spatial;
-            for(int i=0;i<spatial;++i) row[i]+=bias[c];
+            if(bias)for(int i=0;i<spatial;++i)row[i]+=bias[c];
+            CpuOutputEpilogue::finishSpan(epilogue,size_t(c)*spatial,row,spatial);
         }
         return;
     }
@@ -81,6 +84,8 @@ inline void forward(const std::vector<float>& x,std::vector<float>& y,const floa
         multiply(rows,col,weights,count,out_c,k,true);
         for(int r=0;r<count;++r) for(int c=0;c<out_c;++c)
             y[static_cast<size_t>(c)*spatial+start+r]=rows[static_cast<size_t>(r)*out_c+c]+(bias?bias[c]:0.0f);
+        if(epilogue)for(int c=0;c<out_c;++c)
+            CpuOutputEpilogue::finishSpan(epilogue,size_t(c)*spatial+start,y.data()+size_t(c)*spatial+start,count);
     };
     // Parallelize independent spatial tiles once per convolution. Each thread
     // owns its scratch; GEMMs inside the team remain serial and ordered.
@@ -174,6 +179,8 @@ inline void transposeForward(const std::vector<float>& input, std::vector<float>
             }
         }
     }
+    if(auto* epilogue=CpuOutputEpilogue::prepare(output.size()))
+        CpuOutputEpilogue::finishSpan(epilogue,0,output.data(),output.size());
 }
 
 inline void backward(const std::vector<float>& x,const std::vector<float>& go,std::vector<float>& dx,Layer& layer,

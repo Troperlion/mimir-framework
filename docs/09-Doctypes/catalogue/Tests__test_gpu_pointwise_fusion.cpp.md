@@ -6,13 +6,13 @@
 
 ## Types de ce fichier
 
-- [`<fonction packing@L96>::BoundedDevice`](#type-l97-boundeddevice) — ligne 97.
+- [`<fonction packing@L122>::BoundedDevice`](#type-l123-boundeddevice) — ligne 123.
 
-<a id="type-l97-boundeddevice"></a>
+<a id="type-l123-boundeddevice"></a>
 
-## `<fonction packing@L96>::BoundedDevice`
+## `<fonction packing@L122>::BoundedDevice`
 
-Source : [Tests/test_gpu_pointwise_fusion.cpp, ligne 97](../../../Tests/test_gpu_pointwise_fusion.cpp#L97).
+Source : [Tests/test_gpu_pointwise_fusion.cpp, ligne 123](../../../Tests/test_gpu_pointwise_fusion.cpp#L123).
 
 Ce type regroupe notamment `calls`. Ses opérations déclarées comprennent `maxAllocationBytes`, `run`. Ses bases déclarées sont `PortableStaging::Device`. Ce type est local à une fonction ou un bloc de cette unité de compilation.
 
@@ -30,4 +30,3 @@ public:
 ```
 
 Membres directs : 1 donnée(s), 2 méthode(s).
-

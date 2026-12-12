@@ -98,4 +98,3 @@ private:
 ```
 
 Membres directs : 13 donnée(s), 32 méthode(s).
-

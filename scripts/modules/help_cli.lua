@@ -117,9 +117,15 @@ local function infer_options(path)
       for key in aliases:gmatch('"([%w%-%_]+)"') do add_option(set,key) end
     end
   end
+  if data:find("Annotations.policy",1,true) then
+    for _,key in ipairs({"annotations","annotation-relations","annotation-masks","annotation-skeletons","annotation-tracks"}) do
+      add_option(set,key)
+    end
+  end
   local out = {}
   for k, _ in pairs(set) do
-    out[#out + 1] = "--" .. k
+    out[#out + 1] = k=="item-type" and data:find("Annotations.item_type",1,true)
+      and "--item-type {all | annoted | no-annoted | described} (description non vide avec described, y compris en validation)" or "--" .. k
   end
   table.sort(out)
   return out

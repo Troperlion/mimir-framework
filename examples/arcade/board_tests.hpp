@@ -4,7 +4,7 @@ namespace arcade {
 inline void boardTests() {
     require(validOllamaModelName("qwen3.5:latest") && !validOllamaModelName("model with spaces"),
         "Nom de modèle Ollama invalide accepté");
-    for(Game game:{Game::Chess,Game::Go,Game::Draughts}) {
+    for(Game game:{Game::Chess,Game::Go,Game::Draughts,Game::Reversi}) {
         Board position(game);const auto moves=position.legal();
         const auto prompt=ollamaBoardPrompt(position,moves,{});
         require(!moves.empty() && prompt.find(gameTitle(game))!=std::string::npos &&
@@ -12,6 +12,33 @@ inline void boardTests() {
             "Prompt Ollama incomplet pour un jeu de plateau");
         if(game==Game::Go)require(prompt.find("Passer")!=std::string::npos,"Passe légale de Go absente du prompt Ollama");
     }
+    Board reversi(Game::Reversi);
+    require(reversi.n==8 && reversi.side==1 && reversi.legal().size()==4,"Ouverture Reversi incorrecte");
+    auto reversiPerft=[&](auto&& self,const Board& b,int depth)->uint64_t {
+        if(!depth)return 1;
+        uint64_t count=0;for(const auto& m:b.legal())count+=self(self,b.after(m),depth-1);return count;
+    };
+    require(reversiPerft(reversiPerft,reversi,2)==12 && reversiPerft(reversiPerft,reversi,3)==56 && reversiPerft(reversiPerft,reversi,4)==244 && reversiPerft(reversiPerft,reversi,5)==1396,"Reversi perft incorrect");
+    const auto opening=reversi.after(reversi.legal().front());
+    require(std::count(opening.cells.begin(),opening.cells.end(),1)==4 && std::count(opening.cells.begin(),opening.cells.end(),-1)==1,"Disque Reversi non retourne");
+    BoardMove invalidPass;invalidPass.pass=true;bool refused=false;
+    try{reversi.after(invalidPass);}catch(const std::exception&){refused=true;}require(refused,"Passe Reversi libre autorisee");
+    Board rays(Game::Reversi);rays.cells.assign(64,0);
+    for(int dy=-1;dy<=1;++dy)for(int dx=-1;dx<=1;++dx)if(dx || dy){rays.cells[(3+dy)*8+3+dx]=-1;rays.cells[(3+2*dy)*8+3+2*dx]=1;}
+    require(rays.reversiFlips(27).size()==8,"Retournements Reversi dans les huit directions incomplets");
+    BoardMove center;center.to=27;auto flipped=rays.after(center);
+    require(std::count(flipped.cells.begin(),flipped.cells.end(),-1)==0,"Retournements multiples Reversi incomplets");
+    Board forced(Game::Reversi);forced.cells.assign(64,1);forced.cells[0]=0;forced.cells[1]=-1;forced.side=-1;
+    require(forced.legal().size()==1 && forced.legal().front().pass,"Passe forcee Reversi absente");
+    forced=forced.after(forced.legal().front());require(!forced.done && forced.side==1 && forced.legal().front().to==0,"Passe Reversi termine prematurement la partie");
+    forced=forced.after(forced.legal().front());require(forced.done && forced.winner==1 && forced.legal().empty(),"Victoire Reversi incorrecte");
+    Board tied(Game::Reversi);for(int i=0;i<64;++i)tied.cells[i]=i<32?1:-1;
+    tied=tied.after(invalidPass);require(tied.done && tied.winner==0,"Egalite Reversi incorrecte");
+    Board blocked(Game::Reversi);blocked.cells.assign(64,1);blocked.cells[0]=0;
+    blocked=blocked.after(invalidPass);require(blocked.done && blocked.winner==1,"Fin Reversi avec case vide non detectee");
+    BoardSession endReversi(Game::Reversi,91);endReversi.board=Board(Game::Reversi);endReversi.board.cells.assign(64,1);endReversi.board.cells[0]=0;endReversi.board.cells[1]=-1;endReversi.refresh();endReversi.step();
+    require(endReversi.board.done && endReversi.episodes==1 && endReversi.totalUpdates()>0,"Resultat final Reversi non appris");
+    std::cout<<"REVERSI_TEST_OK perft_1396 eight_directions forced_pass majority draw blocked_empty terminal_learning\n";
     Board chess(Game::Chess);
     auto perft=[&](auto&& self,const Board& b,int depth)->uint64_t {
         if(!depth)return 1;
@@ -30,10 +57,16 @@ inline void boardTests() {
     int promotions=0;for(const auto& m:promotion.legal())if(m.from==8 && m.to==0)++promotions;require(promotions==4,"Sous-promotions manquantes");
     Board checkers(Game::Draughts);require(std::count(checkers.cells.begin(),checkers.cells.end(),1)==20 && checkers.legal().size()==9,"Plateau dames initial incorrect");
     checkers.cells.assign(100,0);checkers.cells[61]=1;checkers.cells[52]=-1;checkers.cells[34]=-1;checkers.cells[67]=1;checkers.cells[58]=-1;
-    for(const auto& m:checkers.legal()){require(m.captured.size()==2 && m.from==61,"Prise maximale non obligatoire");auto next=checkers.after(m);require(next.cells[52]==0 && next.cells[34]==0,"Rafle non appliquee");}
-    require(!checkers.legal().empty(),"Rafle absente");
+    bool skipped=false,partial=false,full=false,shorter=false;
+    for(const auto& m:checkers.legal()){
+        if(m.from==61 && m.to==50 && m.captured.empty()){auto next=checkers.after(m);require(next.cells[52]==-1 && next.cells[34]==-1 && next.cells[58]==-1 && next.side==-1,"Prise omise retire un pion ou bloque le tour");skipped=true;}
+        if(m.from==61 && m.to==43 && m.captured.size()==1){auto next=checkers.after(m);require(next.cells[52]==0 && next.cells[34]==-1 && next.cells[43]==1 && next.side==-1,"Arret volontaire de rafle incorrect");partial=true;}
+        if(m.from==61 && m.to==25 && m.captured.size()==2){auto next=checkers.after(m);require(next.cells[52]==0 && next.cells[34]==0 && next.cells[25]==1,"Rafle complete incorrecte");full=true;}
+        if(m.from==67 && m.to==49 && m.captured.size()==1)shorter=true;
+    }
+    require(skipped && partial && full && shorter,"Les dames imposent encore une prise, sa continuation ou la prise maximale");
     checkers.cells.assign(100,0);checkers.cells[54]=1;checkers.cells[65]=-1;
-    require(checkers.legal().size()==1 && checkers.legal()[0].to==76,"Capture arriere manquante");
+    found=false;for(const auto& m:checkers.legal())if(m.to==76 && m.captured==std::vector<int>{65})found=true;require(found,"Capture arriere manquante");
     checkers.cells.assign(100,0);checkers.cells[81]=2;checkers.cells[63]=-1;
     found=false;for(const auto& m:checkers.legal())if(m.to==36)found=true;require(found,"Dame volante absente");
     Board go(Game::Go);go.cells[2*9+2]=-1;go.cells[3*9+1]=-1;go.cells[3*9+3]=-1;go.cells[4*9+2]=-1;
@@ -44,7 +77,7 @@ inline void boardTests() {
     require(!suicide.goPlace(4*9+4),"Suicide Go autorise");
     Board empty(Game::Go);BoardMove pass;pass.pass=true;empty=empty.after(pass);empty=empty.after(pass);
     require(empty.done && empty.winner==-1 && empty.goScore()==-7.5,"Passes/komi incorrects");
-    for(Game game:{Game::Chess,Game::Go,Game::Draughts}){
+    for(Game game:{Game::Chess,Game::Go,Game::Draughts,Game::Reversi}){
         BoardSession live(game,123);const auto start=live.network.initialFingerprint;
         require(live.network.updates==0 && live.network.currentFingerprint==start,"Modele preentraine");
         live.advance(20);require(live.network.updates==0,"Apprentissage cache en pause");
@@ -86,6 +119,6 @@ inline void boardTests() {
     personal.savePlayer(folder);personal.savePlayer(folder);size_t snapshots=0;for(const auto& entry:fs::directory_iterator(folder/"snapshots"))if(entry.is_directory())++snapshots;
     require(snapshots==2,"Retention du profil non bornee");
     std::cout<<"PLAYER_STYLE_TEST_OK conditional_choices learned_predictions policy_influence human_only exact_Adam_resume bounded_snapshots\n";
-    std::cout<<"BOARD_TEST_OK chess_perft_8902 mate castle en_passant promotions draughts_max_capture flying_king go_ko_suicide_area fresh_models real_live_gradients terminal_outcome_learning\n";
+    std::cout<<"BOARD_TEST_OK chess_perft_8902 mate castle en_passant promotions draughts_optional_capture partial_chain shorter_capture flying_king go_ko_suicide_area fresh_models real_live_gradients terminal_outcome_learning\n";
 }
 } // namespace arcade

@@ -14,13 +14,17 @@ inline void drawBoardUI(sf::RenderTarget& target,const sf::Font& font,const Boar
     const auto& b=session.board;const float cell=500.f/b.n;
     boardText(target,font,"MÍMIR  /  ARCADE LAB  /  APPRENTISSAGE LIVE",34,19,12,{74,238,224});
     boardText(target,font,gameTitle(b.game),32,40,34);
-    boardText(target,font,b.game==Game::Chess?"Roque · Prise en passant · Promotion · Mat":b.game==Game::Go?"Surface 9 × 9 · Captures · Superko · Komi 7,5":"Dames 10 × 10 · Prise maximale · Dames volantes",34,88,14,{145,166,197});
+    boardText(target,font,b.game==Game::Reversi?"8 × 8 · Retournements · Passe forcée · Majorité de disques":b.game==Game::Chess?"Roque · Prise en passant · Promotion · Mat":b.game==Game::Go?"Surface 9 × 9 · Captures · Superko · Komi 7,5":"Dames 10 × 10 · Prises facultatives · Rafle au choix",34,88,14,{145,166,197});
     boardBox(target,32,126,570,630,{16,27,45});
     for(int y=0;y<b.n;++y)for(int x=0;x<b.n;++x) {
         const int p=y*b.n+x;float px=58+x*cell,py=146+y*cell;
-        sf::Color bg=b.game==Game::Go?sf::Color{183,143,87}:(x+y)%2?sf::Color{45,71,92}:sf::Color{181,196,199};
+        sf::Color bg=b.game==Game::Reversi?sf::Color{28,112,77}:b.game==Game::Go?sf::Color{183,143,87}:(x+y)%2?sf::Color{45,71,92}:sf::Color{181,196,199};
         boardBox(target,px,py,cell,cell,bg,b.game==Game::Go?bg:sf::Color{42,59,83});
         if(session.selected==p)boardBox(target,px+2,py+2,cell-4,cell-4,{165,139,52,140},{255,208,100});
+    }
+    if(b.game==Game::Reversi){
+        for(const auto& c:session.candidates)if(!c.move.pass){sf::CircleShape dot(5);dot.setOrigin({5,5});dot.setPosition({58+(c.move.to%8+.5f)*cell,146+(c.move.to/8+.5f)*cell});dot.setFillColor({110,204,157});target.draw(dot);}
+        boardText(target,font,"Noirs : "+std::to_string(std::count(b.cells.begin(),b.cells.end(),1))+"   Blancs : "+std::to_string(std::count(b.cells.begin(),b.cells.end(),-1)),58,670,11);
     }
     if(b.game==Game::Go){for(int i=0;i<b.n;++i){
         boardBox(target,58+cell*.5f,146+(i+.5f)*cell,cell*(b.n-1),1,{46,38,24},{46,38,24});
@@ -31,7 +35,7 @@ inline void drawBoardUI(sf::RenderTarget& target,const sf::Font& font,const Boar
             sf::Text glyph(font,sf::String::fromUtf8((piece>0?white: black)[std::abs(piece)],(piece>0?white: black)[std::abs(piece)]+std::char_traits<char>::length((piece>0?white: black)[std::abs(piece)])),unsigned(cell*.78f));
             glyph.setPosition({x-cell*.34f,y-cell*.53f});glyph.setFillColor(piece>0?sf::Color{250,247,222}:sf::Color{17,26,43});glyph.setOutlineColor(piece>0?sf::Color{32,43,55}:sf::Color{165,184,199});glyph.setOutlineThickness(1);target.draw(glyph);
         }else {sf::CircleShape stone(cell*.34f);stone.setOrigin({cell*.34f,cell*.34f});stone.setPosition({x,y});
-            stone.setFillColor(b.game==Game::Go?(piece>0?sf::Color{20,24,30}:sf::Color{241,239,220}):(piece>0?sf::Color{74,238,224}:sf::Color{255,105,128}));
+            stone.setFillColor((b.game==Game::Go || b.game==Game::Reversi)?(piece>0?sf::Color{20,24,30}:sf::Color{241,239,220}):(piece>0?sf::Color{74,238,224}:sf::Color{255,105,128}));
             stone.setOutlineColor({20,32,46});stone.setOutlineThickness(2);target.draw(stone);
             if(b.game==Game::Draughts && std::abs(piece)==2)boardText(target,font,"D",x-9,y-14,20,{16,29,40});
         }
@@ -75,7 +79,7 @@ inline void drawBoardUI(sf::RenderTarget& target,const sf::Font& font,const Boar
         boardText(target,font,session.network.currentFingerprint==session.network.initialFingerprint?"Poids : initiaux":"Poids : modifiés par les parties",640,399,12,{162,139,255});
     }else{
         const std::string active=session.actorIndex()==0?"IA A":"IA B";
-        boardText(target,font,"IA A contre IA B",640,177,16,{74,238,224});
+        boardText(target,font,"Mímir commun · deux camps",640,177,16,{74,238,224});
         boardText(target,font,"A : "+b.colorName(session.primarySide)+" · B : "+b.colorName(-session.primarySide),640,205,12);
         boardText(target,font,b.done?"Partie terminée":"Au trait : "+active,640,229,12,{145,166,197});
         boardText(target,font,"A · mises à jour   "+std::to_string(session.network.updates),640,263,14,{74,238,224});
@@ -83,15 +87,15 @@ inline void drawBoardUI(sf::RenderTarget& target,const sf::Font& font,const Boar
         boardText(target,font,"Coups "+std::to_string(session.totalMoves)+" · parties "+std::to_string(session.selfplayGames),640,316,12);
         boardText(target,font,"Victoires A "+std::to_string(session.selfplayWins[0])+" · B "+std::to_string(session.selfplayWins[1])+" · nuls "+std::to_string(session.selfplayDraws),640,341,12,{255,208,100});
         boardText(target,font,"Perte A "+boardNumber(session.network.emaLoss)+" · B "+boardNumber(session.opponent.emaLoss),640,368,12,{255,208,100});
-        boardText(target,font,session.network.currentFingerprint==session.opponent.currentFingerprint?"Poids identiques · modèles séparés":"Poids distincts · modèles séparés",640,399,11,{162,139,255});
+        boardText(target,font,"Un modèle et un optimiseur pour tous",640,399,11,{162,139,255});
     }
     boardText(target,font,"Vitesse    "+boardNumber(session.rate,0)+" coups / s",640,432,14);
     boardText(target,font,"+ / − : régler la vitesse",640,458,11,{145,166,197});
     boardBox(target,640,490,232,42,{26,45,64},{74,238,224});boardText(target,font,session.paused?"ESPACE : DÉMARRER / REPRENDRE":"ESPACE : METTRE EN PAUSE",651,503,11,{74,238,224});
     boardBox(target,640,544,232,42,{28,40,58});boardText(target,font,session.human?"TAB : REVENIR À L’AUTO-JEU":"TAB : JOUER CONTRE MÍMIR",651,557,11);
-    boardBox(target,640,598,232,42,{30,34,57},{162,139,255});boardText(target,font,b.game==Game::Go?"P : PASSER · O : DUEL OLLAMA":"O : DUEL OLLAMA · S : UN COUP",651,611,10,{162,139,255});
-    boardText(target,font,session.human?"R : nouvelle partie, mêmes poids":"R : rejouer, les deux IA conservées",640,667,11);
-    boardText(target,font,session.human?"N : nouveaux modèles et profil":"N : nouvelle paire aléatoire",640,691,11,{255,208,100});
+    boardBox(target,640,598,232,42,{30,34,57},{162,139,255});boardText(target,font,(b.game==Game::Go || b.game==Game::Reversi)?"P : PASSER · O : DUEL OLLAMA":"O : DUEL OLLAMA · S : UN COUP",651,611,10,{162,139,255});
+    boardText(target,font,session.human?"R : nouvelle partie, mêmes poids":"R : rejouer, modèle commun conservé",640,667,11);
+    boardText(target,font,"N : modèle commun neuf · tous les jeux",640,691,11,{255,208,100});
     boardText(target,font,(session.human?std::string("Exploration IA : "):session.actorIndex()==0?"Exploration A : ":"Exploration B : ")+boardNumber(session.explorationRate()*100,1)+" %",640,724,11,{145,166,197});
     boardBox(target,912,126,336,630,{16,24,43});
     const bool personal=session.human && session.style;
@@ -110,9 +114,9 @@ inline void drawBoardUI(sf::RenderTarget& target,const sf::Font& font,const Boar
     if(session.losses.size()>1){float max=.001f;for(float v:session.losses)max=std::max(max,v);sf::VertexArray plot(sf::PrimitiveType::LineStrip,session.losses.size());
         for(size_t i=0;i<session.losses.size();++i){plot[i].position={935+290.f*i/(session.losses.size()-1),655-45*session.losses[i]/max};plot[i].color={74,238,224};}target.draw(plot);
     }
-    boardText(target,font,personal?"Anticipé : "+session.anticipatedReply:session.ollamaOpponent?"Ollama joue uniquement un coup légal.":"Chaque IA apprend ses propres positions.",930,682,11,{145,166,197});
+    boardText(target,font,personal?"Anticipé : "+session.anticipatedReply:session.ollamaOpponent?"Ollama joue uniquement un coup légal.":"Chaque camp entraîne le modèle commun.",930,682,11,{145,166,197});
     boardText(target,font,personal?"Fiabilité adverse : "+boardNumber(session.style->predictionSkill,2):"Résultat final : victoire +1 · défaite −1 · nul 0.",930,708,11,{145,166,197});
     boardText(target,font,personal?"Choix anticipés justes : "+std::to_string(session.style->correctBeforeUpdate)+" / "+std::to_string(session.style->observations):"L’exploration ne garantit pas la force de jeu.",930,728,11,{145,166,197});
-    boardText(target,font,"F1–F9 : jeux    ESPACE : live/pause    S : un coup    TAB : humain    O : duel Ollama    R : partie    N : poids neufs",34,782,11,{145,166,197});
+    boardText(target,font,"F1–F10 : jeux    ESPACE : live/pause    S : un coup    TAB : humain    O : duel Ollama    R : partie    N : poids neufs",34,782,11,{145,166,197});
 }
 } // namespace arcade

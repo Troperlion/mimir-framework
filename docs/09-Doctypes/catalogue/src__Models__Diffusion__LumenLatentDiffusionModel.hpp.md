@@ -6,21 +6,21 @@
 
 ## Types de ce fichier
 
-- [`LumenLatentDiffusionModel`](#type-l11-lumenlatentdiffusionmodel) — ligne 11.
-- [`LumenLatentDiffusionModel::Config`](#type-l13-config) — ligne 13.
-- [`LumenLatentDiffusionModel::GeneratedImage`](#type-l64-generatedimage) — ligne 64.
-- [`LumenLatentDiffusionModel::TrainStats`](#type-l71-trainstats) — ligne 71.
-- [`LumenLatentDiffusionModel::VaeCalibrationStats`](#type-l94-vaecalibrationstats) — ligne 94.
-- [`LumenLatentDiffusionModel::DiffusionExample`](#type-l154-diffusionexample) — ligne 154.
-- [`LumenLatentDiffusionModel::VaeSkipBinding`](#type-l168-vaeskipbinding) — ligne 168.
+- [`LumenLatentDiffusionModel`](#type-l12-lumenlatentdiffusionmodel) — ligne 12.
+- [`LumenLatentDiffusionModel::Config`](#type-l14-config) — ligne 14.
+- [`LumenLatentDiffusionModel::GeneratedImage`](#type-l72-generatedimage) — ligne 72.
+- [`LumenLatentDiffusionModel::TrainStats`](#type-l79-trainstats) — ligne 79.
+- [`LumenLatentDiffusionModel::VaeCalibrationStats`](#type-l111-vaecalibrationstats) — ligne 111.
+- [`LumenLatentDiffusionModel::DiffusionExample`](#type-l184-diffusionexample) — ligne 184.
+- [`LumenLatentDiffusionModel::VaeSkipBinding`](#type-l198-vaeskipbinding) — ligne 198.
 
-<a id="type-l11-lumenlatentdiffusionmodel"></a>
+<a id="type-l12-lumenlatentdiffusionmodel"></a>
 
 ## `LumenLatentDiffusionModel`
 
-Source : [src/Models/Diffusion/LumenLatentDiffusionModel.hpp, ligne 11](../../../src/Models/Diffusion/LumenLatentDiffusionModel.hpp#L11).
+Source : [src/Models/Diffusion/LumenLatentDiffusionModel.hpp, ligne 12](../../../src/Models/Diffusion/LumenLatentDiffusionModel.hpp#L12).
 
-Ce type regroupe notamment `cfg_`, `vae_encoder_`, `vae_decoder_`, `vae_encoder_output_`, `vae_skip_bindings_`, `vae_encoder_skips_`, `vae_calibration_items_`. Ses opérations déclarées comprennent `LumenLatentDiffusionModel`, `skipConnectionControl`, `buildFromConfig`, `getConfig`, `trainStep`, `forwardPassNamedView`, `generate`. Ses bases déclarées sont `public Model`.
+Ce type regroupe notamment `encoder_usage_ms_`, `cfg_`, `vae_encoder_`, `vae_decoder_`, `vae_encoder_output_`, `vae_skip_bindings_`, `vae_encoder_skips_`. Ses opérations déclarées comprennent `LumenLatentDiffusionModel`, `skipConnectionControl`, `buildFromConfig`, `getConfig`, `componentUsage`, `componentUsageDetails`, `trainStep`. Ses bases déclarées sont `public Model`.
 
 Nature : `class`, définition nommée.
 
@@ -37,16 +37,21 @@ public:
     std::shared_ptr<SkipConnectionControl> skipConnectionControl() override;
     void buildFromConfig(const Config& cfg);
     const Config& getConfig() const;
+    MimirViz::ComponentUsages componentUsage() const override;
+    MimirViz::ComponentUsages componentUsageDetails() const override;
+    double encoder_usage_ms_=0, decoder_usage_ms_=0;
     std::optional<TrainStepResult> trainStep(const TrainStepRequest& request) override;
     const std::vector<float>& forwardPassNamedView( const std::unordered_map<std::string,std::vector<float>>& float_inputs, const std::unordered_map<std::string,std::vector<int>>& int_inputs, bool training = true) override;
-    GeneratedImage generate(const std::string& prompt, int seed, int sample_steps = 30, float guidance_scale = 5.0f, const std::function<void(int, int)>& progress = {});
-    TrainStats trainDiffusionStep(const std::vector<unsigned char>& rgb_image, const std::string& prompt, unsigned int seed, Optimizer& optimizer, float learning_rate, const json* annotation = nullptr, float bbox_loss_weight = 1.0f, bool drop_conditioning = false);
-    TrainStats validateDiffusionStep(const std::vector<unsigned char>& image, const std::string& prompt, unsigned int seed, const json* annotation = nullptr, float bbox_loss_weight = 1.0f);
+    GeneratedImage generate(const std::string& prompt, int seed, int sample_steps = 30, float guidance_scale = 5.0f, const std::function<void(int, int)>& progress = {}, const Mimir::Sampling::Options* sampling = nullptr);
+    GeneratedImage generate(const std::string& prompt, int seed, const Mimir::Sampling::Options& sampling, float guidance = 5.f, const std::function<void(int,int)>& progress = {});
+    TrainStats trainDiffusionStep(const std::vector<unsigned char>& rgb_image, const std::string& prompt, unsigned int seed, Optimizer& optimizer, float learning_rate, const json* annotation = nullptr, float bbox_loss_weight = 1.0f, bool drop_conditioning = false, const std::vector<unsigned char>* mask = nullptr, bool text_only = false);
+    TrainStats validateDiffusionStep(const std::vector<unsigned char>& image, const std::string& prompt, unsigned int seed, const json* annotation = nullptr, float bbox_loss_weight = 1.0f, const std::vector<unsigned char>* mask = nullptr);
     void beginVaeCalibration();
     VaeCalibrationStats addVaeCalibrationImage( const std::vector<unsigned char>& rgb_image);
     VaeCalibrationStats finishVaeCalibration();
     bool InitVizTips() override;
     bool UpdateVizTips(const Layer& layer, VizFrame& frame) override;
+    bool UpdateVizTips(const Layer& layer, VizFrame& frame, const std::vector<float>& output) override;
     static void buildInto(Model& model, const Config& cfg);
 protected:
     void addDiffusionVizTips(const std::vector<float>& generated_image, const std::vector<unsigned char>& original_image);
@@ -58,7 +63,7 @@ private:
     DiffusionExample prepareExample(const std::vector<unsigned char>& pixels, unsigned int seed);
     std::vector<int> promptIds(const std::string& prompt) const;
     std::vector<int> conditionedPromptIds(const std::string& prompt, const json* annotation) const;
-    std::vector<float> timestepEmbedding(int timestep, int dim) const;
+    std::vector<float> timestepEmbedding(double timestep, int dim) const;
     std::vector<float> encodeImageUncalibrated(const std::vector<float>& image);
     void appendReconstructionGraph();
     Config cfg_;
@@ -75,15 +80,15 @@ private:
 };
 ```
 
-Membres directs : 10 donnée(s), 25 méthode(s), 6 type imbriqué(s).
+Membres directs : 11 donnée(s), 29 méthode(s), 6 type imbriqué(s).
 
 Les types imbriqués ont leur propre entrée dans cette page lorsqu’ils possèdent une définition.
 
-<a id="type-l13-config"></a>
+<a id="type-l14-config"></a>
 
 ## `LumenLatentDiffusionModel::Config`
 
-Source : [src/Models/Diffusion/LumenLatentDiffusionModel.hpp, ligne 13](../../../src/Models/Diffusion/LumenLatentDiffusionModel.hpp#L13).
+Source : [src/Models/Diffusion/LumenLatentDiffusionModel.hpp, ligne 14](../../../src/Models/Diffusion/LumenLatentDiffusionModel.hpp#L14).
 
 Ce type regroupe notamment `seed`, `image_w`, `image_h`, `image_c`, `latent_w`, `latent_h`, `latent_c`.
 
@@ -125,10 +130,15 @@ public:
     std::string vae_checkpoint;
     std::string text_vae_checkpoint;
     std::string text_t5_checkpoint;
+    std::string text_causal_checkpoint;
+    bool text_causal_trainable = false;
+    bool reflection = true;
     int patch_size = 4;
     int hidden_size = 384;
     int depth = 8;
     float mlp_ratio = 4.0f;
+    float residual_gate_init = 0.1f;
+    std::string prediction_type = "epsilon";
     int vocab_size = 32000;
     int text_seq_len = 77;
     bool dynamic_text_seq_len = true;
@@ -140,16 +150,18 @@ public:
     int preview_timestep = 50;
     float kl_beta = 0.0f;
     int kl_warmup_steps = 0;
+    std::string sampler = "ddim";
+    std::string scheduler = "normal";
 };
 ```
 
-Membres directs : 46 donnée(s).
+Membres directs : 53 donnée(s).
 
-<a id="type-l64-generatedimage"></a>
+<a id="type-l72-generatedimage"></a>
 
 ## `LumenLatentDiffusionModel::GeneratedImage`
 
-Source : [src/Models/Diffusion/LumenLatentDiffusionModel.hpp, ligne 64](../../../src/Models/Diffusion/LumenLatentDiffusionModel.hpp#L64).
+Source : [src/Models/Diffusion/LumenLatentDiffusionModel.hpp, ligne 72](../../../src/Models/Diffusion/LumenLatentDiffusionModel.hpp#L72).
 
 Ce type regroupe notamment `pixels`, `w`, `h`, `channels`.
 
@@ -169,13 +181,13 @@ public:
 
 Membres directs : 4 donnée(s).
 
-<a id="type-l71-trainstats"></a>
+<a id="type-l79-trainstats"></a>
 
 ## `LumenLatentDiffusionModel::TrainStats`
 
-Source : [src/Models/Diffusion/LumenLatentDiffusionModel.hpp, ligne 71](../../../src/Models/Diffusion/LumenLatentDiffusionModel.hpp#L71).
+Source : [src/Models/Diffusion/LumenLatentDiffusionModel.hpp, ligne 79](../../../src/Models/Diffusion/LumenLatentDiffusionModel.hpp#L79).
 
-Ce type regroupe notamment `loss`, `mse`, `mse_unweighted`, `bbox_count`, `skeleton_region_count`, `relation_count`, `relation_loss`.
+Ce type regroupe notamment `loss`, `mse`, `mse_unweighted`, `epsilon_zero_mse`, `epsilon_rms`, `epsilon_cosine`, `bbox_count`.
 
 Nature : `struct`, définition nommée.
 
@@ -187,7 +199,12 @@ public:
     float loss = 0.0f;
     float mse = 0.0f;
     float mse_unweighted = 0.0f;
+    float epsilon_zero_mse = 0.0f;
+    float epsilon_rms = 0.0f;
+    float epsilon_cosine = 0.0f;
     size_t bbox_count = 0;
+    size_t context_tokens = 0;
+    size_t mask_pixels = 0;
     size_t skeleton_region_count = 0;
     size_t relation_count = 0;
     float relation_loss = 0.0f;
@@ -196,6 +213,10 @@ public:
     float kl_beta_effective = 0.0f;
     float grad_norm = 0.0f;
     float grad_max_abs = 0.0f;
+    bool text_only_conditioning = false;
+    bool has_text_description = false;
+    float text_reconstruction_mae = 0.0f;
+    float text_reconstruction_mse = 0.0f;
     float reconstruction_mae = 0.0f;
     float reconstruction_mse = 0.0f;
     float wasserstein = 0.0f;
@@ -207,13 +228,13 @@ public:
 };
 ```
 
-Membres directs : 20 donnée(s).
+Membres directs : 29 donnée(s).
 
-<a id="type-l94-vaecalibrationstats"></a>
+<a id="type-l111-vaecalibrationstats"></a>
 
 ## `LumenLatentDiffusionModel::VaeCalibrationStats`
 
-Source : [src/Models/Diffusion/LumenLatentDiffusionModel.hpp, ligne 94](../../../src/Models/Diffusion/LumenLatentDiffusionModel.hpp#L94).
+Source : [src/Models/Diffusion/LumenLatentDiffusionModel.hpp, ligne 111](../../../src/Models/Diffusion/LumenLatentDiffusionModel.hpp#L111).
 
 Ce type regroupe notamment `items`, `values`, `shift`, `scale`.
 
@@ -233,11 +254,11 @@ public:
 
 Membres directs : 4 donnée(s).
 
-<a id="type-l154-diffusionexample"></a>
+<a id="type-l184-diffusionexample"></a>
 
 ## `LumenLatentDiffusionModel::DiffusionExample`
 
-Source : [src/Models/Diffusion/LumenLatentDiffusionModel.hpp, ligne 154](../../../src/Models/Diffusion/LumenLatentDiffusionModel.hpp#L154).
+Source : [src/Models/Diffusion/LumenLatentDiffusionModel.hpp, ligne 184](../../../src/Models/Diffusion/LumenLatentDiffusionModel.hpp#L184).
 
 Ce type regroupe notamment `noisy`, `timestep`.
 
@@ -255,11 +276,11 @@ public:
 
 Membres directs : 2 donnée(s).
 
-<a id="type-l168-vaeskipbinding"></a>
+<a id="type-l198-vaeskipbinding"></a>
 
 ## `LumenLatentDiffusionModel::VaeSkipBinding`
 
-Source : [src/Models/Diffusion/LumenLatentDiffusionModel.hpp, ligne 168](../../../src/Models/Diffusion/LumenLatentDiffusionModel.hpp#L168).
+Source : [src/Models/Diffusion/LumenLatentDiffusionModel.hpp, ligne 198](../../../src/Models/Diffusion/LumenLatentDiffusionModel.hpp#L198).
 
 Ce type regroupe notamment `decoder_input`, `encoder_output`, `values`.
 
@@ -277,4 +298,3 @@ public:
 ```
 
 Membres directs : 3 donnée(s).
-

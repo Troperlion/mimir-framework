@@ -17,6 +17,112 @@ plateformes prises en charge par le projet. Qt et GTK tournent dans un processus
 séparé pour que leur boucle GUI s’exécute sur le thread principal, tandis que
 l’entraînement et le thread Viz restent dans Mímir.
 
+## Icône et état des validations
+
+Le [SVG canonique](../../assets/viz/mimir.svg) est la source de l'icône Mímir :
+icônes de fenêtre SFML, Qt et GTK, splash et logo permanent du panneau Metrics,
+ainsi que petit logo en couleurs dans l'en-tête Htop. Le terminal utilise un
+raster de 12×12 pixels, soit six lignes de demi-blocs ANSI en couleurs 24 bits,
+dans un en-tête compact incluant les progressions. À partir de 60 colonnes,
+l'icône accompagne le texte ; les terminaux plus étroits conservent l'en-tête
+texte. L'icône AppImage reprend également ce SVG.
+
+La vue Htop principale résume les charges par composant (forward, backward,
+RAM) et affiche les diagnostics MSE, KL, beta effectif, Wasserstein, entropie,
+moments, cohérence spatiale et temporelle, même en présence de métriques propres
+au modèle. Les barres d'époque, de batch, des diagnostics et des charges restent
+présentes ; les valeurs signées sont affichées à côté des barres d'amplitude.
+Le pied de page et les ressources restent visibles dans la disposition normale.
+Sous 30 colonnes ou 12 lignes, une vue minimale affiche le titre, la loss, le
+batch et une demande d'agrandir le terminal.
+
+La touche **M** ouvre la vue complète des métriques, incluant paramètres de
+l'optimiseur, signaux du modèle et détails `component_usage_detail/` de chaque
+bloc. Haut/Bas fait défiler les lignes ; PgUp/PgDn change de page et Home/End
+rejoint le début ou la fin. Les clés longues sont repliées sur plusieurs lignes
+pour conserver leur nom complet et leur valeur. **M** ou **Échap** revient à la
+vue principale. Consulter cette vue ne modifie aucun paramètre d'entraînement.
+
+Sous Linux, les fenêtres utilisent l'identité de bureau `mimir` et le SVG
+canonique pour être reconnues par le dock, y compris les hôtes Qt/GTK. Pour un
+lancement depuis un checkout, le [script d'installation](../../scripts/tools/install_mimir_desktop.py),
+appelé avec `python3 scripts/tools/install_mimir_desktop.py`, enregistre l'entrée
+`mimir.desktop` et son icône sous `~/.local/share`. L'option
+`--dry-run` affiche les fichiers prévus ; `--prefix` et `--executable` permettent
+un autre emplacement. Le script préserve les entrées personnalisées existantes.
+
+Le build régénère les rasters avec `rsvg-convert` et Python quand ces outils
+sont disponibles. Un cache généré est fourni pour les autres environnements ;
+son empreinte est vérifiée contre le SVG. Aucun convertisseur n'est lancé
+pendant l'entraînement.
+
+Le bandeau en haut de Metrics affiche l'état réel de la validation : en cours
+avec progression, récompense avec `validation-reward.png`, ou pénalité avec
+`validation-penalty.png`. La dernière décision reste visible après la reprise
+de l'entraînement et est effacée au début de la validation suivante. Les états
+de référence, de surveillance ou de plateau restent neutres : ils ne signifient
+pas qu'une pénalité a été appliquée. Les assets sont recherchés depuis le dépôt,
+le répertoire de l'exécutable ou `share/mimir/viz`, même si le lancement se fait
+depuis un autre dossier.
+
+## Observation de l'exécution
+
+Activer les captures Viz conserve le même graphe, les mêmes fusions, placements
+et règles de réutilisation des buffers. Les aperçus lisent les sorties déjà
+produites. Lorsqu'un noyau fusionné n'expose que sa sortie finale, Viz ne lance
+pas les nœuds intermédiaires pour obtenir une vignette. Les tips restent capturés
+sur les valeurs disponibles pendant l'exécution normale. La préparation des
+aperçus consomme du temps hôte ; elle ne justifie aucune modification du calcul.
+Les comparaisons oracle et bruitées de Lumen font partie du passage de validation
+avec ou sans affichage.
+
+Le graphe du planner est publié après le forward terminé. `kernel_fused`
+indique les nœuds exécutés par un noyau fusionné. Le compteur « kernel » utilise
+`kernel_fusion_count`, nombre d'appels natifs fusionnés observés, distinct des
+groupes logiques imbriqués du planner. Les séquences
+FP32 `Linear → activation` placées sur CPU utilisent un épilogue natif par tuiles,
+y compris sans calibration de latence ; avec calibration, la décision mesurée
+reste prioritaire. Les sorties nécessaires au backward et aux tips sont conservées.
+
+La ligne mémoire distingue le pic estimé du plan des octets de buffers réellement
+réutilisés pendant le passage. En entraînement, les allocations de snapshots du
+backward sont recyclées entre les pas, après expiration du graphe précédent.
+Cela ne réduit pas artificiellement les durées de vie requises par le backward.
+Le premier passage ou une nouvelle taille nécessitant une allocation peut encore
+avoir un compteur nul. Les champs JSON `buffer_reuse_count` et
+`buffer_reuse_bytes` exposent ces réutilisations observées ; `buffer_reuse_saved`
+reste l'estimation des économies entre tenseurs du plan.
+
+## Charge des modèles composés
+
+Le panneau des métriques affiche deux barres par composant : part du temps
+FWD/BWD mesuré avec sa durée en millisecondes, puis part de la mémoire CPU
+attribuée avec sa valeur en Mio. Lumen distingue son encodeur texte, le DiT et
+les parties encodeur/décodeur du VAEConv. Les noms de graphes préfixés permettent
+également de distinguer les composants des autres modèles ; un modèle peut
+préciser `model_config.component_prefixes` sous la forme `{ "label": "prefix/" }`.
+
+Un clic sur le nom ou sur l'une des barres déplie l'arborescence du composant.
+Les blocs possédant des sous-blocs affichent `[+]` / `[-]` ; cliquer leur ligne ou
+leurs barres les déplie ou les replie. Les durées et la mémoire des enfants sont
+agrégées depuis les couches mesurées, et leurs pourcentages sont relatifs au
+parent. Les totaux du modèle restent inchangés. Chaque composant garde son propre
+état de dépliage pendant les mises à jour ; le panneau s'allonge et reste défilable.
+Les préfixes de nommage communs sont masqués pour arriver directement aux blocs.
+
+Pour Lumen, les barres et `PERF` décrivent le même passage d'entraînement ;
+les validations conservent leurs métriques préfixées `last_validation_` sans
+remplacer ces barres. Les temps sont des durées hôte des couches et des appels aux codecs, incluant
+les transferts et la préparation effectués pendant ces appels. Ils ne mesurent
+pas l'occupation matérielle d'un GPU. La préparation des vignettes dans la boucle
+principale est retranchée du temps des composants. Les fusions sont attribuées au composant
+du premier nœud exécuté ; les étapes DDIM accumulent leurs mesures dans la
+génération courante. La mémoire comptabilise les poids heap chargés, les copies
+de poids et les buffers CPU détenus par les graphes (activations, snapshots et
+gradients). Les blocs de poids partagés ne sont comptés qu'une fois. Cette
+mesure exclut RSS, VRAM, poids paginés/compressés, scratch et états de
+l'optimiseur ; la ligne mémoire globale reste affichée séparément.
+
 ## Compiler
 
 Depuis la racine du dépôt, choisir **une** valeur :
@@ -204,6 +310,33 @@ coût de rendu et de transport sans déplacer le calcul du modèle dans la GUI.
 
 ## Vérification reproductible
 
+Les tests CTest suivants vérifient les assets, le terminal et les mesures sans
+remplacer un contrôle du bureau ou du backend graphique choisi :
+
+| Test | Portée |
+| --- | --- |
+| `VizTest.BrandAssets` | Pixels et empreinte du SVG, logo ANSI et recherche des assets depuis un autre répertoire |
+| `VizTest.HtopBrand` | Présence du logo et des indicateurs d'entraînement dans la sortie du terminal |
+| `VizTest.HtopLayout`, `VizTest.HtopMetricsInput` | Disposition dans un pseudo-terminal, vue complète des métriques et défilement au clavier |
+| `MetricsTest.ComponentUsage`, `MetricsTest.ComponentUsageTree` | Attribution des temps et de la mémoire, agrégation des blocs et conservation des totaux |
+| `VizTest.ComponentUsageBars` | Dépliage et repliage de l'arbre de composants dans la Viz |
+| `VizTest.DesktopIdentity` | Propriétés X11 `WM_CLASS`, identifiant de l'application et icône canonique |
+
+Par exemple, dans un dossier configuré avec `MIMIR_ENABLE_TESTS=ON` et
+`BUILD_TESTING=ON`, après compilation des cibles concernées :
+
+```bash
+ctest --test-dir build-qt --output-on-failure \
+  -R '^(VizTest\.(BrandAssets|HtopBrand|HtopLayout|HtopMetricsInput)|MetricsTest\.(ComponentUsage|ComponentUsageTree))$'
+```
+
+`VizTest.DesktopIdentity` est disponible lorsque l'intégration X11 est compilée ;
+il nécessite un affichage X11 accessible, éventuellement Xvfb. Les tests qui
+retournent le code 77 sont signalés comme ignorés lorsque leur environnement est
+indisponible. Une réussite ne vérifie pas l'association réelle au dock de chaque
+compositeur, ni le rendu Qt/GTK/Web à elle seule. Exécuter les contrôles ci-dessous
+sur chaque backend distribué avant d'en annoncer la validation.
+
 Une cible graphique explicite évite d’ajouter une dépendance à un écran aux tests
 CTest habituels :
 
@@ -252,3 +385,27 @@ Le fonctionnement des panneaux et du monitoring est décrit dans
 information et les raccourcis regroupés. Les quatre interfaces partagent les
 panneaux et boutons configurables avec `Viz.configure` et la file
 `Viz.poll_events`. Voir [l'API des scènes Lua et l'éditeur VAEConv](../03-API-Reference/15-Viz-Htop.md#scènes-et-événements-pilotés-en-lua).
+
+## Viz indisponible après une compilation sans interface
+
+`--viz` demande l’ouverture de l’interface ; ce paramètre ne change pas le
+backend compilé. Le message `Visualizer indisponible (MIMIR_VIZ_BACKEND=NONE)`
+signale un binaire sans interface. Avec le backend par défaut SFML,
+`ENABLE_SFML=OFF` sélectionne également `NONE`, même si le cache affiche encore
+`MIMIR_VIZ_BACKEND=SFML`.
+
+Pour conserver un build graphique séparé, avec SFML 3 installé :
+
+```bash
+cmake -S . -B build-viz -DCMAKE_BUILD_TYPE=Release \
+  -DMIMIR_VIZ_BACKEND=SFML -DENABLE_SFML=ON
+cmake --build build-viz --target mimir -j 4
+MIMIR_EXECUTABLE="$PWD/build-viz/bin/mimir" ./run_mimir.sh --lua votre_script.lua -- --viz
+```
+
+Les builds secondaires placent leurs exécutables dans leur propre dossier
+`bin/`. Le préfixe `MIMIR_EXECUTABLE` choisit donc explicitement la version
+avec interface, y compris si une autre compilation alimente `./bin/mimir`.
+L’ouverture requiert un affichage local accessible. Une initialisation refusée,
+puis une nouvelle demande via `Viz.create`, doit produire une erreur normale,
+sans `std::terminate` ; le thread terminé est récupéré avant son remplacement.

@@ -33,8 +33,8 @@
     "vendored",
     "venv"
   ],
-  "scanned_source_files": 598,
-  "definition_count": 698,
+  "scanned_source_files": 659,
+  "definition_count": 766,
   "definitions": [
     {
       "id": "src/AdvancedRAMManager.hpp:104:AccessStats",
@@ -123,9 +123,9 @@
       "anchor": "type-l755-preloadtask"
     },
     {
-      "id": "src/AsyncMonitor.hpp:114:AsyncMonitor",
+      "id": "src/AsyncMonitor.hpp:115:AsyncMonitor",
       "source": "src/AsyncMonitor.hpp",
-      "line": 114,
+      "line": 115,
       "kind": "class",
       "name": "AsyncMonitor",
       "scope": [],
@@ -133,12 +133,12 @@
       "anonymous": false,
       "typedef": false,
       "page": "src__AsyncMonitor.hpp.md",
-      "anchor": "type-l114-asyncmonitor"
+      "anchor": "type-l115-asyncmonitor"
     },
     {
-      "id": "src/AsyncMonitor.hpp:118:AsyncMonitor::Metrics",
+      "id": "src/AsyncMonitor.hpp:119:AsyncMonitor::Metrics",
       "source": "src/AsyncMonitor.hpp",
-      "line": 118,
+      "line": 119,
       "kind": "struct",
       "name": "Metrics",
       "scope": [
@@ -148,12 +148,12 @@
       "anonymous": false,
       "typedef": false,
       "page": "src__AsyncMonitor.hpp.md",
-      "anchor": "type-l118-metrics"
+      "anchor": "type-l119-metrics"
     },
     {
-      "id": "src/AsyncMonitor.hpp:1047:AsyncMonitor::GraphReportJob",
+      "id": "src/AsyncMonitor.hpp:1096:AsyncMonitor::GraphReportJob",
       "source": "src/AsyncMonitor.hpp",
-      "line": 1047,
+      "line": 1096,
       "kind": "struct",
       "name": "GraphReportJob",
       "scope": [
@@ -163,12 +163,12 @@
       "anonymous": false,
       "typedef": false,
       "page": "src__AsyncMonitor.hpp.md",
-      "anchor": "type-l1047-graphreportjob"
+      "anchor": "type-l1096-graphreportjob"
     },
     {
-      "id": "src/AsyncMonitor.hpp:1231:AsyncMonitor::GraphReportProcessResult",
+      "id": "src/AsyncMonitor.hpp:1280:AsyncMonitor::GraphReportProcessResult",
       "source": "src/AsyncMonitor.hpp",
-      "line": 1231,
+      "line": 1280,
       "kind": "struct",
       "name": "GraphReportProcessResult",
       "scope": [
@@ -178,12 +178,12 @@
       "anonymous": false,
       "typedef": false,
       "page": "src__AsyncMonitor.hpp.md",
-      "anchor": "type-l1231-graphreportprocessresult"
+      "anchor": "type-l1280-graphreportprocessresult"
     },
     {
-      "id": "src/AsyncMonitor.hpp:2503:AsyncMonitor::PendingImage",
+      "id": "src/AsyncMonitor.hpp:2577:AsyncMonitor::PendingImage",
       "source": "src/AsyncMonitor.hpp",
-      "line": 2503,
+      "line": 2577,
       "kind": "struct",
       "name": "PendingImage",
       "scope": [
@@ -193,12 +193,12 @@
       "anonymous": false,
       "typedef": false,
       "page": "src__AsyncMonitor.hpp.md",
-      "anchor": "type-l2503-pendingimage"
+      "anchor": "type-l2577-pendingimage"
     },
     {
-      "id": "src/AsyncMonitor.hpp:2518:AsyncMonitor::AnnotationSnapshot",
+      "id": "src/AsyncMonitor.hpp:2592:AsyncMonitor::AnnotationSnapshot",
       "source": "src/AsyncMonitor.hpp",
-      "line": 2518,
+      "line": 2592,
       "kind": "struct",
       "name": "AnnotationSnapshot",
       "scope": [
@@ -208,12 +208,12 @@
       "anonymous": false,
       "typedef": false,
       "page": "src__AsyncMonitor.hpp.md",
-      "anchor": "type-l2518-annotationsnapshot"
+      "anchor": "type-l2592-annotationsnapshot"
     },
     {
-      "id": "src/AsyncMonitor.hpp:2522:AsyncMonitor::PendingFrame",
+      "id": "src/AsyncMonitor.hpp:2596:AsyncMonitor::PendingFrame",
       "source": "src/AsyncMonitor.hpp",
-      "line": 2522,
+      "line": 2596,
       "kind": "struct",
       "name": "PendingFrame",
       "scope": [
@@ -223,12 +223,12 @@
       "anonymous": false,
       "typedef": false,
       "page": "src__AsyncMonitor.hpp.md",
-      "anchor": "type-l2522-pendingframe"
+      "anchor": "type-l2596-pendingframe"
     },
     {
-      "id": "src/AsyncMonitor.hpp:2532:AsyncMonitor::PendingText",
+      "id": "src/AsyncMonitor.hpp:2606:AsyncMonitor::PendingText",
       "source": "src/AsyncMonitor.hpp",
-      "line": 2532,
+      "line": 2606,
       "kind": "struct",
       "name": "PendingText",
       "scope": [
@@ -238,12 +238,12 @@
       "anonymous": false,
       "typedef": false,
       "page": "src__AsyncMonitor.hpp.md",
-      "anchor": "type-l2532-pendingtext"
+      "anchor": "type-l2606-pendingtext"
     },
     {
-      "id": "src/AsyncMonitor.hpp:2540:AsyncMonitor::PendingDatasetSample",
+      "id": "src/AsyncMonitor.hpp:2614:AsyncMonitor::PendingDatasetSample",
       "source": "src/AsyncMonitor.hpp",
-      "line": 2540,
+      "line": 2614,
       "kind": "struct",
       "name": "PendingDatasetSample",
       "scope": [
@@ -253,12 +253,12 @@
       "anonymous": false,
       "typedef": false,
       "page": "src__AsyncMonitor.hpp.md",
-      "anchor": "type-l2540-pendingdatasetsample"
+      "anchor": "type-l2614-pendingdatasetsample"
     },
     {
-      "id": "src/AsyncMonitor.hpp:2550:AsyncMonitor::PendingDetections",
+      "id": "src/AsyncMonitor.hpp:2624:AsyncMonitor::PendingDetections",
       "source": "src/AsyncMonitor.hpp",
-      "line": 2550,
+      "line": 2624,
       "kind": "struct",
       "name": "PendingDetections",
       "scope": [
@@ -268,12 +268,12 @@
       "anonymous": false,
       "typedef": false,
       "page": "src__AsyncMonitor.hpp.md",
-      "anchor": "type-l2550-pendingdetections"
+      "anchor": "type-l2624-pendingdetections"
     },
     {
-      "id": "src/AsyncMonitor.hpp:2566:AsyncMonitor::VizUpdate",
+      "id": "src/AsyncMonitor.hpp:2640:AsyncMonitor::VizUpdate",
       "source": "src/AsyncMonitor.hpp",
-      "line": 2566,
+      "line": 2640,
       "kind": "struct",
       "name": "VizUpdate",
       "scope": [
@@ -283,7 +283,7 @@
       "anonymous": false,
       "typedef": false,
       "page": "src__AsyncMonitor.hpp.md",
-      "anchor": "type-l2566-vizupdate"
+      "anchor": "type-l2640-vizupdate"
     },
     {
       "id": "src/Autograd.hpp:12:ComputationGraph",
@@ -682,9 +682,9 @@
       "anchor": "type-l2362-datasetcache"
     },
     {
-      "id": "src/HtopDisplay.hpp:31:winsize",
+      "id": "src/HtopDisplay.hpp:34:winsize",
       "source": "src/HtopDisplay.hpp",
-      "line": 31,
+      "line": 34,
       "kind": "struct",
       "name": "winsize",
       "scope": [],
@@ -692,12 +692,12 @@
       "anonymous": false,
       "typedef": false,
       "page": "src__HtopDisplay.hpp.md",
-      "anchor": "type-l31-winsize"
+      "anchor": "type-l34-winsize"
     },
     {
-      "id": "src/HtopDisplay.hpp:44:FdStreamBuf",
+      "id": "src/HtopDisplay.hpp:47:FdStreamBuf",
       "source": "src/HtopDisplay.hpp",
-      "line": 44,
+      "line": 47,
       "kind": "class",
       "name": "FdStreamBuf",
       "scope": [],
@@ -705,12 +705,12 @@
       "anonymous": false,
       "typedef": false,
       "page": "src__HtopDisplay.hpp.md",
-      "anchor": "type-l44-fdstreambuf"
+      "anchor": "type-l47-fdstreambuf"
     },
     {
-      "id": "src/HtopDisplay.hpp:107:HtopDisplay",
+      "id": "src/HtopDisplay.hpp:110:HtopDisplay",
       "source": "src/HtopDisplay.hpp",
-      "line": 107,
+      "line": 110,
       "kind": "class",
       "name": "HtopDisplay",
       "scope": [],
@@ -718,12 +718,12 @@
       "anonymous": false,
       "typedef": false,
       "page": "src__HtopDisplay.hpp.md",
-      "anchor": "type-l107-htopdisplay"
+      "anchor": "type-l110-htopdisplay"
     },
     {
-      "id": "src/HtopDisplay.hpp:200:HtopDisplay::CsvRecord",
+      "id": "src/HtopDisplay.hpp:231:HtopDisplay::CsvRecord",
       "source": "src/HtopDisplay.hpp",
-      "line": 200,
+      "line": 231,
       "kind": "struct",
       "name": "CsvRecord",
       "scope": [
@@ -733,12 +733,12 @@
       "anonymous": false,
       "typedef": false,
       "page": "src__HtopDisplay.hpp.md",
-      "anchor": "type-l200-csvrecord"
+      "anchor": "type-l231-csvrecord"
     },
     {
-      "id": "src/HtopDisplay.hpp:303:HtopDisplay::Stats",
+      "id": "src/HtopDisplay.hpp:334:HtopDisplay::Stats",
       "source": "src/HtopDisplay.hpp",
-      "line": 303,
+      "line": 334,
       "kind": "struct",
       "name": "Stats",
       "scope": [
@@ -748,7 +748,22 @@
       "anonymous": false,
       "typedef": false,
       "page": "src__HtopDisplay.hpp.md",
-      "anchor": "type-l303-stats"
+      "anchor": "type-l334-stats"
+    },
+    {
+      "id": "src/HtopDisplay.hpp:856:HtopDisplay::TerminalMetric",
+      "source": "src/HtopDisplay.hpp",
+      "line": 856,
+      "kind": "struct",
+      "name": "TerminalMetric",
+      "scope": [
+        "HtopDisplay"
+      ],
+      "local": false,
+      "anonymous": false,
+      "typedef": false,
+      "page": "src__HtopDisplay.hpp.md",
+      "anchor": "type-l856-terminalmetric"
     },
     {
       "id": "src/Layers.hpp:83:Layer",
@@ -846,161 +861,193 @@
       "anchor": "type-l12-metricsrecord"
     },
     {
-      "id": "src/Model.cpp:1215:<fonction captureNeuronNetworkSnapshot@L1209>::External",
+      "id": "src/Model.cpp:1302:<fonction captureNeuronNetworkSnapshot@L1296>::External",
       "source": "src/Model.cpp",
-      "line": 1215,
+      "line": 1302,
       "kind": "struct",
       "name": "External",
       "scope": [
-        "<fonction captureNeuronNetworkSnapshot@L1209>"
+        "<fonction captureNeuronNetworkSnapshot@L1296>"
       ],
       "local": true,
       "anonymous": false,
       "typedef": false,
       "page": "src__Model.cpp.md",
-      "anchor": "type-l1215-external"
+      "anchor": "type-l1302-external"
     },
     {
-      "id": "src/Model.cpp:1363:<fonction captureNeuronNetworkSnapshot@L1209>::WidthConstraint",
+      "id": "src/Model.cpp:1450:<fonction captureNeuronNetworkSnapshot@L1296>::WidthConstraint",
       "source": "src/Model.cpp",
-      "line": 1363,
+      "line": 1450,
       "kind": "struct",
       "name": "WidthConstraint",
       "scope": [
-        "<fonction captureNeuronNetworkSnapshot@L1209>"
+        "<fonction captureNeuronNetworkSnapshot@L1296>"
       ],
       "local": true,
       "anonymous": false,
       "typedef": false,
       "page": "src__Model.cpp.md",
-      "anchor": "type-l1363-widthconstraint"
+      "anchor": "type-l1450-widthconstraint"
     },
     {
-      "id": "src/Model.cpp:1426:<fonction captureLiveWeightNetworkSnapshot@L1404>::VisibleRow",
+      "id": "src/Model.cpp:1513:<fonction captureLiveWeightNetworkSnapshot@L1491>::VisibleRow",
       "source": "src/Model.cpp",
-      "line": 1426,
+      "line": 1513,
       "kind": "struct",
       "name": "VisibleRow",
       "scope": [
-        "<fonction captureLiveWeightNetworkSnapshot@L1404>"
+        "<fonction captureLiveWeightNetworkSnapshot@L1491>"
       ],
       "local": true,
       "anonymous": false,
       "typedef": false,
       "page": "src__Model.cpp.md",
-      "anchor": "type-l1426-visiblerow"
+      "anchor": "type-l1513-visiblerow"
     },
     {
-      "id": "src/Model.cpp:1427:<fonction captureLiveWeightNetworkSnapshot@L1404>::Source",
+      "id": "src/Model.cpp:1514:<fonction captureLiveWeightNetworkSnapshot@L1491>::Source",
       "source": "src/Model.cpp",
-      "line": 1427,
+      "line": 1514,
       "kind": "struct",
       "name": "Source",
       "scope": [
-        "<fonction captureLiveWeightNetworkSnapshot@L1404>"
+        "<fonction captureLiveWeightNetworkSnapshot@L1491>"
       ],
       "local": true,
       "anonymous": false,
       "typedef": false,
       "page": "src__Model.cpp.md",
-      "anchor": "type-l1427-source"
+      "anchor": "type-l1514-source"
     },
     {
-      "id": "src/Model.cpp:1692:<fonction captureLatentSpaceSnapshot@L1665>::Source",
+      "id": "src/Model.cpp:1779:<fonction captureLatentSpaceSnapshot@L1752>::Source",
       "source": "src/Model.cpp",
-      "line": 1692,
+      "line": 1779,
       "kind": "struct",
       "name": "Source",
       "scope": [
-        "<fonction captureLatentSpaceSnapshot@L1665>"
+        "<fonction captureLatentSpaceSnapshot@L1752>"
       ],
       "local": true,
       "anonymous": false,
       "typedef": false,
       "page": "src__Model.cpp.md",
-      "anchor": "type-l1692-source"
+      "anchor": "type-l1779-source"
     },
     {
-      "id": "src/Model.cpp:2153:<fonction captureLatentCorrelationObservation@L2139>::Available",
+      "id": "src/Model.cpp:2240:<fonction captureLatentCorrelationObservation@L2226>::Available",
       "source": "src/Model.cpp",
-      "line": 2153,
+      "line": 2240,
       "kind": "struct",
       "name": "Available",
       "scope": [
-        "<fonction captureLatentCorrelationObservation@L2139>"
+        "<fonction captureLatentCorrelationObservation@L2226>"
       ],
       "local": true,
       "anonymous": false,
       "typedef": false,
       "page": "src__Model.cpp.md",
-      "anchor": "type-l2153-available"
+      "anchor": "type-l2240-available"
     },
     {
-      "id": "src/Model.cpp:2218:<fonction captureLatentCorrelationObservation@L2139>::Geometry",
+      "id": "src/Model.cpp:2305:<fonction captureLatentCorrelationObservation@L2226>::Geometry",
       "source": "src/Model.cpp",
-      "line": 2218,
+      "line": 2305,
       "kind": "struct",
       "name": "Geometry",
       "scope": [
-        "<fonction captureLatentCorrelationObservation@L2139>"
+        "<fonction captureLatentCorrelationObservation@L2226>"
       ],
       "local": true,
       "anonymous": false,
       "typedef": false,
       "page": "src__Model.cpp.md",
-      "anchor": "type-l2218-geometry"
+      "anchor": "type-l2305-geometry"
     },
     {
-      "id": "src/Model.cpp:4291:<fonction forwardPassView@L4288>::ForwardValidityGuard",
+      "id": "src/Model.cpp:4422:<fonction forwardPassView@L4418>::ForwardValidityGuard",
       "source": "src/Model.cpp",
-      "line": 4291,
+      "line": 4422,
       "kind": "struct",
       "name": "ForwardValidityGuard",
       "scope": [
-        "<fonction forwardPassView@L4288>"
+        "<fonction forwardPassView@L4418>"
       ],
       "local": true,
       "anonymous": false,
       "typedef": false,
       "page": "src__Model.cpp.md",
-      "anchor": "type-l4291-forwardvalidityguard"
+      "anchor": "type-l4422-forwardvalidityguard"
     },
     {
-      "id": "src/Model.cpp:5164:<fonction forwardPassView@L4288>::<fonction bloc@L5142>::StreamedWeightsRelease",
+      "id": "src/Model.cpp:5134:<fonction forwardPassView@L4418>::<fonction bloc@L5132>::CaptureTimer",
       "source": "src/Model.cpp",
-      "line": 5164,
+      "line": 5134,
+      "kind": "struct",
+      "name": "CaptureTimer",
+      "scope": [
+        "<fonction forwardPassView@L4418>",
+        "<fonction bloc@L5132>"
+      ],
+      "local": true,
+      "anonymous": false,
+      "typedef": false,
+      "page": "src__Model.cpp.md",
+      "anchor": "type-l5134-capturetimer"
+    },
+    {
+      "id": "src/Model.cpp:6263:<fonction forwardPassView@L4418>::<fonction bloc@L6243>::ComponentForwardTimer",
+      "source": "src/Model.cpp",
+      "line": 6263,
+      "kind": "struct",
+      "name": "ComponentForwardTimer",
+      "scope": [
+        "<fonction forwardPassView@L4418>",
+        "<fonction bloc@L6243>"
+      ],
+      "local": true,
+      "anonymous": false,
+      "typedef": false,
+      "page": "src__Model.cpp.md",
+      "anchor": "type-l6263-componentforwardtimer"
+    },
+    {
+      "id": "src/Model.cpp:6273:<fonction forwardPassView@L4418>::<fonction bloc@L6243>::StreamedWeightsRelease",
+      "source": "src/Model.cpp",
+      "line": 6273,
       "kind": "struct",
       "name": "StreamedWeightsRelease",
       "scope": [
-        "<fonction forwardPassView@L4288>",
-        "<fonction bloc@L5142>"
+        "<fonction forwardPassView@L4418>",
+        "<fonction bloc@L6243>"
       ],
       "local": true,
       "anonymous": false,
       "typedef": false,
       "page": "src__Model.cpp.md",
-      "anchor": "type-l5164-streamedweightsrelease"
+      "anchor": "type-l6273-streamedweightsrelease"
     },
     {
-      "id": "src/Model.cpp:7034:<fonction backwardPassFromTensor@L6970>::<fonction bloc@L7026>::StreamedWeightsRelease",
+      "id": "src/Model.cpp:7308:<fonction backwardPassFromTensor@L7203>::<fonction bloc@L7300>::StreamedWeightsRelease",
       "source": "src/Model.cpp",
-      "line": 7034,
+      "line": 7308,
       "kind": "struct",
       "name": "StreamedWeightsRelease",
       "scope": [
-        "<fonction backwardPassFromTensor@L6970>",
-        "<fonction bloc@L7026>"
+        "<fonction backwardPassFromTensor@L7203>",
+        "<fonction bloc@L7300>"
       ],
       "local": true,
       "anonymous": false,
       "typedef": false,
       "page": "src__Model.cpp.md",
-      "anchor": "type-l7034-streamedweightsrelease"
+      "anchor": "type-l7308-streamedweightsrelease"
     },
     {
-      "id": "src/Model.hpp:55:Optimizer",
+      "id": "src/Model.hpp:57:Optimizer",
       "source": "src/Model.hpp",
-      "line": 55,
+      "line": 57,
       "kind": "struct",
       "name": "Optimizer",
       "scope": [],
@@ -1008,12 +1055,12 @@
       "anonymous": false,
       "typedef": false,
       "page": "src__Model.hpp.md",
-      "anchor": "type-l55-optimizer"
+      "anchor": "type-l57-optimizer"
     },
     {
-      "id": "src/Model.hpp:61:Optimizer::MomentBlock",
+      "id": "src/Model.hpp:63:Optimizer::MomentBlock",
       "source": "src/Model.hpp",
-      "line": 61,
+      "line": 63,
       "kind": "struct",
       "name": "MomentBlock",
       "scope": [
@@ -1023,12 +1070,12 @@
       "anonymous": false,
       "typedef": false,
       "page": "src__Model.hpp.md",
-      "anchor": "type-l61-momentblock"
+      "anchor": "type-l63-momentblock"
     },
     {
-      "id": "src/Model.hpp:72:Optimizer::StateBlock",
+      "id": "src/Model.hpp:74:Optimizer::StateBlock",
       "source": "src/Model.hpp",
-      "line": 72,
+      "line": 74,
       "kind": "struct",
       "name": "StateBlock",
       "scope": [
@@ -1038,12 +1085,12 @@
       "anonymous": false,
       "typedef": false,
       "page": "src__Model.hpp.md",
-      "anchor": "type-l72-stateblock"
+      "anchor": "type-l74-stateblock"
     },
     {
-      "id": "src/Model.hpp:174:Model",
+      "id": "src/Model.hpp:176:Model",
       "source": "src/Model.hpp",
-      "line": 174,
+      "line": 176,
       "kind": "class",
       "name": "Model",
       "scope": [],
@@ -1051,12 +1098,12 @@
       "anonymous": false,
       "typedef": false,
       "page": "src__Model.hpp.md",
-      "anchor": "type-l174-model"
+      "anchor": "type-l176-model"
     },
     {
-      "id": "src/Model.hpp:258:Model::VizFrame",
+      "id": "src/Model.hpp:278:Model::VizFrame",
       "source": "src/Model.hpp",
-      "line": 258,
+      "line": 278,
       "kind": "struct",
       "name": "VizFrame",
       "scope": [
@@ -1066,12 +1113,12 @@
       "anonymous": false,
       "typedef": false,
       "page": "src__Model.hpp.md",
-      "anchor": "type-l258-vizframe"
+      "anchor": "type-l278-vizframe"
     },
     {
-      "id": "src/Model.hpp:332:Model::TrainStepRequest",
+      "id": "src/Model.hpp:358:Model::TrainStepRequest",
       "source": "src/Model.hpp",
-      "line": 332,
+      "line": 358,
       "kind": "struct",
       "name": "TrainStepRequest",
       "scope": [
@@ -1081,12 +1128,12 @@
       "anonymous": false,
       "typedef": false,
       "page": "src__Model.hpp.md",
-      "anchor": "type-l332-trainsteprequest"
+      "anchor": "type-l358-trainsteprequest"
     },
     {
-      "id": "src/Model.hpp:346:Model::TrainStepResult",
+      "id": "src/Model.hpp:372:Model::TrainStepResult",
       "source": "src/Model.hpp",
-      "line": 346,
+      "line": 372,
       "kind": "struct",
       "name": "TrainStepResult",
       "scope": [
@@ -1096,12 +1143,12 @@
       "anonymous": false,
       "typedef": false,
       "page": "src__Model.hpp.md",
-      "anchor": "type-l346-trainstepresult"
+      "anchor": "type-l372-trainstepresult"
     },
     {
-      "id": "src/Model.hpp:384:Model::DecoderOutput",
+      "id": "src/Model.hpp:411:Model::DecoderOutput",
       "source": "src/Model.hpp",
-      "line": 384,
+      "line": 411,
       "kind": "struct",
       "name": "DecoderOutput",
       "scope": [
@@ -1111,12 +1158,12 @@
       "anonymous": false,
       "typedef": false,
       "page": "src__Model.hpp.md",
-      "anchor": "type-l384-decoderoutput"
+      "anchor": "type-l411-decoderoutput"
     },
     {
-      "id": "src/Model.hpp:518:Model::ForwardState",
+      "id": "src/Model.hpp:546:Model::ForwardState",
       "source": "src/Model.hpp",
-      "line": 518,
+      "line": 546,
       "kind": "struct",
       "name": "ForwardState",
       "scope": [
@@ -1126,12 +1173,12 @@
       "anonymous": false,
       "typedef": false,
       "page": "src__Model.hpp.md",
-      "anchor": "type-l518-forwardstate"
+      "anchor": "type-l546-forwardstate"
     },
     {
-      "id": "src/Model.hpp:662:Model::StaticPlanCache",
+      "id": "src/Model.hpp:690:Model::StaticPlanCache",
       "source": "src/Model.hpp",
-      "line": 662,
+      "line": 690,
       "kind": "struct",
       "name": "StaticPlanCache",
       "scope": [
@@ -1141,12 +1188,12 @@
       "anonymous": false,
       "typedef": false,
       "page": "src__Model.hpp.md",
-      "anchor": "type-l662-staticplancache"
+      "anchor": "type-l690-staticplancache"
     },
     {
-      "id": "src/Model.hpp:681:Model::KVCacheEntry",
+      "id": "src/Model.hpp:709:Model::KVCacheEntry",
       "source": "src/Model.hpp",
-      "line": 681,
+      "line": 709,
       "kind": "struct",
       "name": "KVCacheEntry",
       "scope": [
@@ -1156,7 +1203,37 @@
       "anonymous": false,
       "typedef": false,
       "page": "src__Model.hpp.md",
-      "anchor": "type-l681-kvcacheentry"
+      "anchor": "type-l709-kvcacheentry"
+    },
+    {
+      "id": "src/ModelAdapters.cpp:18:<namespace anonyme@L15>::Matrix",
+      "source": "src/ModelAdapters.cpp",
+      "line": 18,
+      "kind": "struct",
+      "name": "Matrix",
+      "scope": [
+        "<namespace anonyme@L15>"
+      ],
+      "local": false,
+      "anonymous": false,
+      "typedef": false,
+      "page": "src__ModelAdapters.cpp.md",
+      "anchor": "type-l18-matrix"
+    },
+    {
+      "id": "src/ModelAdapters.cpp:171:<namespace anonyme@L15>::Parameter",
+      "source": "src/ModelAdapters.cpp",
+      "line": 171,
+      "kind": "struct",
+      "name": "Parameter",
+      "scope": [
+        "<namespace anonyme@L15>"
+      ],
+      "local": false,
+      "anonymous": false,
+      "typedef": false,
+      "page": "src__ModelAdapters.cpp.md",
+      "anchor": "type-l171-parameter"
     },
     {
       "id": "src/PromptParsing.hpp:193:PromptParsing::KvCaption",
@@ -1688,213 +1765,213 @@
       "anchor": "type-l46-typedtensor"
     },
     {
-      "id": "src/Visualizer.cpp:63:<namespace anonyme@L38>::ParsedVizLabel",
+      "id": "src/Visualizer.cpp:67:<namespace anonyme@L42>::ParsedVizLabel",
       "source": "src/Visualizer.cpp",
-      "line": 63,
+      "line": 67,
       "kind": "struct",
       "name": "ParsedVizLabel",
       "scope": [
-        "<namespace anonyme@L38>"
+        "<namespace anonyme@L42>"
       ],
       "local": false,
       "anonymous": false,
       "typedef": false,
       "page": "src__Visualizer.cpp.md",
-      "anchor": "type-l63-parsedvizlabel"
+      "anchor": "type-l67-parsedvizlabel"
     },
     {
-      "id": "src/Visualizer.cpp:2328:<fonction renderSnapshotDialog@L2307>::Option",
+      "id": "src/Visualizer.cpp:2329:<fonction renderSnapshotDialog@L2308>::Option",
       "source": "src/Visualizer.cpp",
-      "line": 2328,
+      "line": 2329,
       "kind": "struct",
       "name": "Option",
       "scope": [
-        "<fonction renderSnapshotDialog@L2307>"
+        "<fonction renderSnapshotDialog@L2308>"
       ],
       "local": true,
       "anonymous": false,
       "typedef": false,
       "page": "src__Visualizer.cpp.md",
-      "anchor": "type-l2328-option"
+      "anchor": "type-l2329-option"
     },
     {
-      "id": "src/Visualizer.cpp:3997:<fonction saveSnapshotPng@L3990>::<fonction bloc@L3992>::TipRef",
+      "id": "src/Visualizer.cpp:4006:<fonction saveSnapshotPng@L3999>::<fonction bloc@L4001>::TipRef",
       "source": "src/Visualizer.cpp",
-      "line": 3997,
+      "line": 4006,
       "kind": "struct",
       "name": "TipRef",
       "scope": [
-        "<fonction saveSnapshotPng@L3990>",
-        "<fonction bloc@L3992>"
+        "<fonction saveSnapshotPng@L3999>",
+        "<fonction bloc@L4001>"
       ],
       "local": true,
       "anonymous": false,
       "typedef": false,
       "page": "src__Visualizer.cpp.md",
-      "anchor": "type-l3997-tipref"
+      "anchor": "type-l4006-tipref"
     },
     {
-      "id": "src/Visualizer.cpp:4102:<fonction saveSnapshotPng@L3990>::<fonction bloc@L3992>::<fonction if@L4050>::Row",
+      "id": "src/Visualizer.cpp:4111:<fonction saveSnapshotPng@L3999>::<fonction bloc@L4001>::<fonction if@L4059>::Row",
       "source": "src/Visualizer.cpp",
-      "line": 4102,
+      "line": 4111,
       "kind": "struct",
       "name": "Row",
       "scope": [
-        "<fonction saveSnapshotPng@L3990>",
-        "<fonction bloc@L3992>",
-        "<fonction if@L4050>"
+        "<fonction saveSnapshotPng@L3999>",
+        "<fonction bloc@L4001>",
+        "<fonction if@L4059>"
       ],
       "local": true,
       "anonymous": false,
       "typedef": false,
       "page": "src__Visualizer.cpp.md",
-      "anchor": "type-l4102-row"
+      "anchor": "type-l4111-row"
     },
     {
-      "id": "src/Visualizer.cpp:4103:<fonction saveSnapshotPng@L3990>::<fonction bloc@L3992>::<fonction if@L4050>::Group",
+      "id": "src/Visualizer.cpp:4112:<fonction saveSnapshotPng@L3999>::<fonction bloc@L4001>::<fonction if@L4059>::Group",
       "source": "src/Visualizer.cpp",
-      "line": 4103,
+      "line": 4112,
       "kind": "struct",
       "name": "Group",
       "scope": [
-        "<fonction saveSnapshotPng@L3990>",
-        "<fonction bloc@L3992>",
-        "<fonction if@L4050>"
+        "<fonction saveSnapshotPng@L3999>",
+        "<fonction bloc@L4001>",
+        "<fonction if@L4059>"
       ],
       "local": true,
       "anonymous": false,
       "typedef": false,
       "page": "src__Visualizer.cpp.md",
-      "anchor": "type-l4103-group"
+      "anchor": "type-l4112-group"
     },
     {
-      "id": "src/Visualizer.cpp:4568:<fonction renderHelpOverlay@L4531>::Section",
+      "id": "src/Visualizer.cpp:4577:<fonction renderHelpOverlay@L4540>::Section",
       "source": "src/Visualizer.cpp",
-      "line": 4568,
+      "line": 4577,
       "kind": "struct",
       "name": "Section",
       "scope": [
-        "<fonction renderHelpOverlay@L4531>"
+        "<fonction renderHelpOverlay@L4540>"
       ],
       "local": true,
       "anonymous": false,
       "typedef": false,
       "page": "src__Visualizer.cpp.md",
-      "anchor": "type-l4568-section"
+      "anchor": "type-l4577-section"
     },
     {
-      "id": "src/Visualizer.cpp:6172:<fonction renderContextImages@L6153>::ViewGuard",
+      "id": "src/Visualizer.cpp:6184:<fonction renderContextImages@L6165>::ViewGuard",
       "source": "src/Visualizer.cpp",
-      "line": 6172,
+      "line": 6184,
       "kind": "struct",
       "name": "ViewGuard",
       "scope": [
-        "<fonction renderContextImages@L6153>"
+        "<fonction renderContextImages@L6165>"
       ],
       "local": true,
       "anonymous": false,
       "typedef": false,
       "page": "src__Visualizer.cpp.md",
-      "anchor": "type-l6172-viewguard"
+      "anchor": "type-l6184-viewguard"
     },
     {
-      "id": "src/Visualizer.cpp:6499:<fonction renderLayerBlocks@L6431>::BlockPanelEntry",
+      "id": "src/Visualizer.cpp:6511:<fonction renderLayerBlocks@L6443>::BlockPanelEntry",
       "source": "src/Visualizer.cpp",
-      "line": 6499,
+      "line": 6511,
       "kind": "struct",
       "name": "BlockPanelEntry",
       "scope": [
-        "<fonction renderLayerBlocks@L6431>"
+        "<fonction renderLayerBlocks@L6443>"
       ],
       "local": true,
       "anonymous": false,
       "typedef": false,
       "page": "src__Visualizer.cpp.md",
-      "anchor": "type-l6499-blockpanelentry"
+      "anchor": "type-l6511-blockpanelentry"
     },
     {
-      "id": "src/Visualizer.cpp:7107:<fonction renderGeneratedImages@L7048>::<fonction if@L7098>::<fonction for@L7100>::<fonction if@L7106>::Section",
+      "id": "src/Visualizer.cpp:7119:<fonction renderGeneratedImages@L7060>::<fonction if@L7110>::<fonction for@L7112>::<fonction if@L7118>::Section",
       "source": "src/Visualizer.cpp",
-      "line": 7107,
+      "line": 7119,
       "kind": "struct",
       "name": "Section",
       "scope": [
-        "<fonction renderGeneratedImages@L7048>",
-        "<fonction if@L7098>",
-        "<fonction for@L7100>",
-        "<fonction if@L7106>"
+        "<fonction renderGeneratedImages@L7060>",
+        "<fonction if@L7110>",
+        "<fonction for@L7112>",
+        "<fonction if@L7118>"
       ],
       "local": true,
       "anonymous": false,
       "typedef": false,
       "page": "src__Visualizer.cpp.md",
-      "anchor": "type-l7107-section"
+      "anchor": "type-l7119-section"
     },
     {
-      "id": "src/Visualizer.cpp:7586:<fonction saveLatentSpaceExport@L7551>::<fonction bloc@L7566>::ExportWindow",
+      "id": "src/Visualizer.cpp:7598:<fonction saveLatentSpaceExport@L7563>::<fonction bloc@L7578>::ExportWindow",
       "source": "src/Visualizer.cpp",
-      "line": 7586,
+      "line": 7598,
       "kind": "class",
       "name": "ExportWindow",
       "scope": [
-        "<fonction saveLatentSpaceExport@L7551>",
-        "<fonction bloc@L7566>"
+        "<fonction saveLatentSpaceExport@L7563>",
+        "<fonction bloc@L7578>"
       ],
       "local": true,
       "anonymous": false,
       "typedef": false,
       "page": "src__Visualizer.cpp.md",
-      "anchor": "type-l7586-exportwindow"
+      "anchor": "type-l7598-exportwindow"
     },
     {
-      "id": "src/Visualizer.cpp:7622:<fonction saveLatentSpaceExport@L7551>::<fonction bloc@L7566>::<fonction bloc@L7612>::Restore",
+      "id": "src/Visualizer.cpp:7634:<fonction saveLatentSpaceExport@L7563>::<fonction bloc@L7578>::<fonction bloc@L7624>::Restore",
       "source": "src/Visualizer.cpp",
-      "line": 7622,
+      "line": 7634,
       "kind": "struct",
       "name": "Restore",
       "scope": [
-        "<fonction saveLatentSpaceExport@L7551>",
-        "<fonction bloc@L7566>",
-        "<fonction bloc@L7612>"
+        "<fonction saveLatentSpaceExport@L7563>",
+        "<fonction bloc@L7578>",
+        "<fonction bloc@L7624>"
       ],
       "local": true,
       "anonymous": false,
       "typedef": false,
       "page": "src__Visualizer.cpp.md",
-      "anchor": "type-l7622-restore"
+      "anchor": "type-l7634-restore"
     },
     {
-      "id": "src/Visualizer.cpp:8175:<fonction renderLatentSpaceOverlay@L7717>::<fonction if@L8157>::ScreenPoint",
+      "id": "src/Visualizer.cpp:8187:<fonction renderLatentSpaceOverlay@L7729>::<fonction if@L8169>::ScreenPoint",
       "source": "src/Visualizer.cpp",
-      "line": 8175,
+      "line": 8187,
       "kind": "struct",
       "name": "ScreenPoint",
       "scope": [
-        "<fonction renderLatentSpaceOverlay@L7717>",
-        "<fonction if@L8157>"
+        "<fonction renderLatentSpaceOverlay@L7729>",
+        "<fonction if@L8169>"
       ],
       "local": true,
       "anonymous": false,
       "typedef": false,
       "page": "src__Visualizer.cpp.md",
-      "anchor": "type-l8175-screenpoint"
+      "anchor": "type-l8187-screenpoint"
     },
     {
-      "id": "src/Visualizer.cpp:9677:<fonction renderMetrics@L8867>::<fonction if@L9152>::<fonction if@L9672>::TextCard",
+      "id": "src/Visualizer.cpp:9814:<fonction renderMetrics@L8879>::<fonction if@L9243>::<fonction if@L9809>::TextCard",
       "source": "src/Visualizer.cpp",
-      "line": 9677,
+      "line": 9814,
       "kind": "struct",
       "name": "TextCard",
       "scope": [
-        "<fonction renderMetrics@L8867>",
-        "<fonction if@L9152>",
-        "<fonction if@L9672>"
+        "<fonction renderMetrics@L8879>",
+        "<fonction if@L9243>",
+        "<fonction if@L9809>"
       ],
       "local": true,
       "anonymous": false,
       "typedef": false,
       "page": "src__Visualizer.cpp.md",
-      "anchor": "type-l9677-textcard"
+      "anchor": "type-l9814-textcard"
     },
     {
       "id": "src/Visualizer.hpp:33:GraphReportControl",
@@ -1983,9 +2060,9 @@
       "anchor": "type-l191-blockframe"
     },
     {
-      "id": "src/Visualizer.hpp:398:Visualizer::ImageData",
+      "id": "src/Visualizer.hpp:402:Visualizer::ImageData",
       "source": "src/Visualizer.hpp",
-      "line": 398,
+      "line": 402,
       "kind": "struct",
       "name": "ImageData",
       "scope": [
@@ -1995,12 +2072,12 @@
       "anonymous": false,
       "typedef": false,
       "page": "src__Visualizer.hpp.md",
-      "anchor": "type-l398-imagedata"
+      "anchor": "type-l402-imagedata"
     },
     {
-      "id": "src/Visualizer.hpp:460:Visualizer::GeneratedText",
+      "id": "src/Visualizer.hpp:464:Visualizer::GeneratedText",
       "source": "src/Visualizer.hpp",
-      "line": 460,
+      "line": 464,
       "kind": "struct",
       "name": "GeneratedText",
       "scope": [
@@ -2010,12 +2087,12 @@
       "anonymous": false,
       "typedef": false,
       "page": "src__Visualizer.hpp.md",
-      "anchor": "type-l460-generatedtext"
+      "anchor": "type-l464-generatedtext"
     },
     {
-      "id": "src/Visualizer.hpp:463:Visualizer::GeneratedText::Line",
+      "id": "src/Visualizer.hpp:467:Visualizer::GeneratedText::Line",
       "source": "src/Visualizer.hpp",
-      "line": 463,
+      "line": 467,
       "kind": "struct",
       "name": "Line",
       "scope": [
@@ -2026,12 +2103,12 @@
       "anonymous": false,
       "typedef": false,
       "page": "src__Visualizer.hpp.md",
-      "anchor": "type-l463-line"
+      "anchor": "type-l467-line"
     },
     {
-      "id": "src/Visualizer.hpp:510:Visualizer::DatasetTextLayout",
+      "id": "src/Visualizer.hpp:514:Visualizer::DatasetTextLayout",
       "source": "src/Visualizer.hpp",
-      "line": 510,
+      "line": 514,
       "kind": "struct",
       "name": "DatasetTextLayout",
       "scope": [
@@ -2041,12 +2118,12 @@
       "anonymous": false,
       "typedef": false,
       "page": "src__Visualizer.hpp.md",
-      "anchor": "type-l510-datasettextlayout"
+      "anchor": "type-l514-datasettextlayout"
     },
     {
-      "id": "src/Visualizer.hpp:671:Visualizer::Panel",
+      "id": "src/Visualizer.hpp:675:Visualizer::Panel",
       "source": "src/Visualizer.hpp",
-      "line": 671,
+      "line": 675,
       "kind": "struct",
       "name": "Panel",
       "scope": [
@@ -2056,12 +2133,12 @@
       "anonymous": false,
       "typedef": false,
       "page": "src__Visualizer.hpp.md",
-      "anchor": "type-l671-panel"
+      "anchor": "type-l675-panel"
     },
     {
-      "id": "src/Visualizer.hpp:837:Visualizer::LatentSpaceEdgeHit",
+      "id": "src/Visualizer.hpp:841:Visualizer::LatentSpaceEdgeHit",
       "source": "src/Visualizer.hpp",
-      "line": 837,
+      "line": 841,
       "kind": "struct",
       "name": "LatentSpaceEdgeHit",
       "scope": [
@@ -2071,12 +2148,12 @@
       "anonymous": false,
       "typedef": false,
       "page": "src__Visualizer.hpp.md",
-      "anchor": "type-l837-latentspaceedgehit"
+      "anchor": "type-l841-latentspaceedgehit"
     },
     {
-      "id": "src/Visualizer.hpp:918:Visualizer",
+      "id": "src/Visualizer.hpp:922:Visualizer",
       "source": "src/Visualizer.hpp",
-      "line": 918,
+      "line": 922,
       "kind": "class",
       "name": "Visualizer",
       "scope": [],
@@ -2084,12 +2161,12 @@
       "anonymous": false,
       "typedef": false,
       "page": "src__Visualizer.hpp.md",
-      "anchor": "type-l918-visualizer"
+      "anchor": "type-l922-visualizer"
     },
     {
-      "id": "src/Visualizer.hpp:958:Visualizer::LiveTrainParams",
+      "id": "src/Visualizer.hpp:962:Visualizer::LiveTrainParams",
       "source": "src/Visualizer.hpp",
-      "line": 958,
+      "line": 962,
       "kind": "struct",
       "name": "LiveTrainParams",
       "scope": [
@@ -2099,12 +2176,12 @@
       "anonymous": false,
       "typedef": false,
       "page": "src__Visualizer.hpp.md",
-      "anchor": "type-l958-livetrainparams"
+      "anchor": "type-l962-livetrainparams"
     },
     {
-      "id": "src/Visualizer.hpp:984:Visualizer::Detection",
+      "id": "src/Visualizer.hpp:988:Visualizer::Detection",
       "source": "src/Visualizer.hpp",
-      "line": 984,
+      "line": 988,
       "kind": "struct",
       "name": "Detection",
       "scope": [
@@ -2114,12 +2191,12 @@
       "anonymous": false,
       "typedef": false,
       "page": "src__Visualizer.hpp.md",
-      "anchor": "type-l984-detection"
+      "anchor": "type-l988-detection"
     },
     {
-      "id": "src/Visualizer.hpp:998:Visualizer::DetectionMetrics",
+      "id": "src/Visualizer.hpp:1002:Visualizer::DetectionMetrics",
       "source": "src/Visualizer.hpp",
-      "line": 998,
+      "line": 1002,
       "kind": "struct",
       "name": "DetectionMetrics",
       "scope": [
@@ -2129,12 +2206,12 @@
       "anonymous": false,
       "typedef": false,
       "page": "src__Visualizer.hpp.md",
-      "anchor": "type-l998-detectionmetrics"
+      "anchor": "type-l1002-detectionmetrics"
     },
     {
-      "id": "src/Visualizer.hpp:1014:Visualizer::BlockFrame",
+      "id": "src/Visualizer.hpp:1018:Visualizer::BlockFrame",
       "source": "src/Visualizer.hpp",
-      "line": 1014,
+      "line": 1018,
       "kind": "struct",
       "name": "BlockFrame",
       "scope": [
@@ -2144,12 +2221,12 @@
       "anonymous": false,
       "typedef": false,
       "page": "src__Visualizer.hpp.md",
-      "anchor": "type-l1014-blockframe"
+      "anchor": "type-l1018-blockframe"
     },
     {
-      "id": "src/VizTextPayload.hpp:17:VizTextPayload::Payload",
+      "id": "src/VizTextPayload.hpp:18:VizTextPayload::Payload",
       "source": "src/VizTextPayload.hpp",
-      "line": 17,
+      "line": 18,
       "kind": "struct",
       "name": "Payload",
       "scope": [
@@ -2159,7 +2236,7 @@
       "anonymous": false,
       "typedef": false,
       "page": "src__VizTextPayload.hpp.md",
-      "anchor": "type-l17-payload"
+      "anchor": "type-l18-payload"
     },
     {
       "id": "src/VizWindow.hpp:9:VizWindow",
@@ -2175,9 +2252,9 @@
       "anchor": "type-l9-vizwindow"
     },
     {
-      "id": "src/main.cpp:63:FrameworkLogTee",
+      "id": "src/main.cpp:68:FrameworkLogTee",
       "source": "src/main.cpp",
-      "line": 63,
+      "line": 68,
       "kind": "class",
       "name": "FrameworkLogTee",
       "scope": [],
@@ -2185,12 +2262,12 @@
       "anonymous": false,
       "typedef": false,
       "page": "src__main.cpp.md",
-      "anchor": "type-l63-frameworklogtee"
+      "anchor": "type-l68-frameworklogtee"
     },
     {
-      "id": "src/main.cpp:111:FrameworkLogTee::TeeStreamBuf",
+      "id": "src/main.cpp:116:FrameworkLogTee::TeeStreamBuf",
       "source": "src/main.cpp",
-      "line": 111,
+      "line": 116,
       "kind": "class",
       "name": "TeeStreamBuf",
       "scope": [
@@ -2200,12 +2277,12 @@
       "anonymous": false,
       "typedef": false,
       "page": "src__main.cpp.md",
-      "anchor": "type-l111-teestreambuf"
+      "anchor": "type-l116-teestreambuf"
     },
     {
-      "id": "src/main.cpp:246:FrameworkExitSummary",
+      "id": "src/main.cpp:251:FrameworkExitSummary",
       "source": "src/main.cpp",
-      "line": 246,
+      "line": 251,
       "kind": "class",
       "name": "FrameworkExitSummary",
       "scope": [],
@@ -2213,7 +2290,22 @@
       "anonymous": false,
       "typedef": false,
       "page": "src__main.cpp.md",
-      "anchor": "type-l246-frameworkexitsummary"
+      "anchor": "type-l251-frameworkexitsummary"
+    },
+    {
+      "id": "src/main.cpp:526:<fonction main@L523>::ScriptingCleanup",
+      "source": "src/main.cpp",
+      "line": 526,
+      "kind": "struct",
+      "name": "ScriptingCleanup",
+      "scope": [
+        "<fonction main@L523>"
+      ],
+      "local": true,
+      "anonymous": false,
+      "typedef": false,
+      "page": "src__main.cpp.md",
+      "anchor": "type-l526-scriptingcleanup"
     },
     {
       "id": "src/tensors.hpp:13:Vector4F",
@@ -2253,6 +2345,53 @@
       "typedef": false,
       "page": "src__tensors.hpp.md",
       "anchor": "type-l71-tensorsystem"
+    },
+    {
+      "id": "src/Adapters/AdapterIO.cpp:104:<namespace anonyme@L17>::Tensor",
+      "source": "src/Adapters/AdapterIO.cpp",
+      "line": 104,
+      "kind": "struct",
+      "name": "Tensor",
+      "scope": [
+        "<namespace anonyme@L17>"
+      ],
+      "local": false,
+      "anonymous": false,
+      "typedef": false,
+      "page": "src__Adapters__AdapterIO.cpp.md",
+      "anchor": "type-l104-tensor"
+    },
+    {
+      "id": "src/Adapters/AdapterIO.cpp:217:<fonction saveAdapter@L210>::<fonction bloc@L211>::Payload",
+      "source": "src/Adapters/AdapterIO.cpp",
+      "line": 217,
+      "kind": "struct",
+      "name": "Payload",
+      "scope": [
+        "<fonction saveAdapter@L210>",
+        "<fonction bloc@L211>"
+      ],
+      "local": true,
+      "anonymous": false,
+      "typedef": false,
+      "page": "src__Adapters__AdapterIO.cpp.md",
+      "anchor": "type-l217-payload"
+    },
+    {
+      "id": "src/Adapters/LowRankAdapter.hpp:13:Mimir::Adapters::LowRankAdapter",
+      "source": "src/Adapters/LowRankAdapter.hpp",
+      "line": 13,
+      "kind": "struct",
+      "name": "LowRankAdapter",
+      "scope": [
+        "Mimir",
+        "Adapters"
+      ],
+      "local": false,
+      "anonymous": false,
+      "typedef": false,
+      "page": "src__Adapters__LowRankAdapter.hpp.md",
+      "anchor": "type-l13-lowrankadapter"
     },
     {
       "id": "src/Models/NeuroPulse.hpp:15:NeuroPulseModel",
@@ -2454,69 +2593,84 @@
       "anchor": "type-l7-config"
     },
     {
-      "id": "src/Models/Diffusion/LumenLatentDiffusionModel.cpp:20:<namespace anonyme@L17>::DiffusionSchedule",
+      "id": "src/Models/Diffusion/LumenLatentDiffusionModel.cpp:24:<namespace anonyme@L21>::DiffusionSchedule",
       "source": "src/Models/Diffusion/LumenLatentDiffusionModel.cpp",
-      "line": 20,
+      "line": 24,
       "kind": "class",
       "name": "DiffusionSchedule",
       "scope": [
-        "<namespace anonyme@L17>"
+        "<namespace anonyme@L21>"
       ],
       "local": false,
       "anonymous": false,
       "typedef": false,
       "page": "src__Models__Diffusion__LumenLatentDiffusionModel.cpp.md",
-      "anchor": "type-l20-diffusionschedule"
+      "anchor": "type-l24-diffusionschedule"
     },
     {
-      "id": "src/Models/Diffusion/LumenLatentDiffusionModel.cpp:100:<namespace anonyme@L17>::DistributionMoments",
+      "id": "src/Models/Diffusion/LumenLatentDiffusionModel.cpp:104:<namespace anonyme@L21>::DistributionMoments",
       "source": "src/Models/Diffusion/LumenLatentDiffusionModel.cpp",
-      "line": 100,
+      "line": 104,
       "kind": "struct",
       "name": "DistributionMoments",
       "scope": [
-        "<namespace anonyme@L17>"
+        "<namespace anonyme@L21>"
       ],
       "local": false,
       "anonymous": false,
       "typedef": false,
       "page": "src__Models__Diffusion__LumenLatentDiffusionModel.cpp.md",
-      "anchor": "type-l100-distributionmoments"
+      "anchor": "type-l104-distributionmoments"
     },
     {
-      "id": "src/Models/Diffusion/LumenLatentDiffusionModel.cpp:186:<namespace anonyme@L17>::DiffusionLoss",
+      "id": "src/Models/Diffusion/LumenLatentDiffusionModel.cpp:201:<namespace anonyme@L21>::DiffusionLoss",
       "source": "src/Models/Diffusion/LumenLatentDiffusionModel.cpp",
-      "line": 186,
+      "line": 201,
       "kind": "struct",
       "name": "DiffusionLoss",
       "scope": [
-        "<namespace anonyme@L17>"
+        "<namespace anonyme@L21>"
       ],
       "local": false,
       "anonymous": false,
       "typedef": false,
       "page": "src__Models__Diffusion__LumenLatentDiffusionModel.cpp.md",
-      "anchor": "type-l186-diffusionloss"
+      "anchor": "type-l201-diffusionloss"
     },
     {
-      "id": "src/Models/Diffusion/LumenLatentDiffusionModel.cpp:1730:<fonction generate@L1726>::RestoreOutput",
+      "id": "src/Models/Diffusion/LumenLatentDiffusionModel.cpp:2111:<fonction generate@L2103>::RestoreUsage",
       "source": "src/Models/Diffusion/LumenLatentDiffusionModel.cpp",
-      "line": 1730,
+      "line": 2111,
       "kind": "struct",
-      "name": "RestoreOutput",
+      "name": "RestoreUsage",
       "scope": [
-        "<fonction generate@L1726>"
+        "<fonction generate@L2103>"
       ],
       "local": true,
       "anonymous": false,
       "typedef": false,
       "page": "src__Models__Diffusion__LumenLatentDiffusionModel.cpp.md",
-      "anchor": "type-l1730-restoreoutput"
+      "anchor": "type-l2111-restoreusage"
     },
     {
-      "id": "src/Models/Diffusion/LumenLatentDiffusionModel.hpp:11:LumenLatentDiffusionModel",
+      "id": "src/Models/Diffusion/LumenLatentDiffusionModel.cpp:2119:<fonction generate@L2103>::RestoreOutput",
+      "source": "src/Models/Diffusion/LumenLatentDiffusionModel.cpp",
+      "line": 2119,
+      "kind": "struct",
+      "name": "RestoreOutput",
+      "scope": [
+        "<fonction generate@L2103>"
+      ],
+      "local": true,
+      "anonymous": false,
+      "typedef": false,
+      "page": "src__Models__Diffusion__LumenLatentDiffusionModel.cpp.md",
+      "anchor": "type-l2119-restoreoutput"
+    },
+    {
+      "id": "src/Models/Diffusion/LumenLatentDiffusionModel.hpp:12:LumenLatentDiffusionModel",
       "source": "src/Models/Diffusion/LumenLatentDiffusionModel.hpp",
-      "line": 11,
+      "line": 12,
       "kind": "class",
       "name": "LumenLatentDiffusionModel",
       "scope": [],
@@ -2524,12 +2678,12 @@
       "anonymous": false,
       "typedef": false,
       "page": "src__Models__Diffusion__LumenLatentDiffusionModel.hpp.md",
-      "anchor": "type-l11-lumenlatentdiffusionmodel"
+      "anchor": "type-l12-lumenlatentdiffusionmodel"
     },
     {
-      "id": "src/Models/Diffusion/LumenLatentDiffusionModel.hpp:13:LumenLatentDiffusionModel::Config",
+      "id": "src/Models/Diffusion/LumenLatentDiffusionModel.hpp:14:LumenLatentDiffusionModel::Config",
       "source": "src/Models/Diffusion/LumenLatentDiffusionModel.hpp",
-      "line": 13,
+      "line": 14,
       "kind": "struct",
       "name": "Config",
       "scope": [
@@ -2539,12 +2693,12 @@
       "anonymous": false,
       "typedef": false,
       "page": "src__Models__Diffusion__LumenLatentDiffusionModel.hpp.md",
-      "anchor": "type-l13-config"
+      "anchor": "type-l14-config"
     },
     {
-      "id": "src/Models/Diffusion/LumenLatentDiffusionModel.hpp:64:LumenLatentDiffusionModel::GeneratedImage",
+      "id": "src/Models/Diffusion/LumenLatentDiffusionModel.hpp:72:LumenLatentDiffusionModel::GeneratedImage",
       "source": "src/Models/Diffusion/LumenLatentDiffusionModel.hpp",
-      "line": 64,
+      "line": 72,
       "kind": "struct",
       "name": "GeneratedImage",
       "scope": [
@@ -2554,12 +2708,12 @@
       "anonymous": false,
       "typedef": false,
       "page": "src__Models__Diffusion__LumenLatentDiffusionModel.hpp.md",
-      "anchor": "type-l64-generatedimage"
+      "anchor": "type-l72-generatedimage"
     },
     {
-      "id": "src/Models/Diffusion/LumenLatentDiffusionModel.hpp:71:LumenLatentDiffusionModel::TrainStats",
+      "id": "src/Models/Diffusion/LumenLatentDiffusionModel.hpp:79:LumenLatentDiffusionModel::TrainStats",
       "source": "src/Models/Diffusion/LumenLatentDiffusionModel.hpp",
-      "line": 71,
+      "line": 79,
       "kind": "struct",
       "name": "TrainStats",
       "scope": [
@@ -2569,12 +2723,12 @@
       "anonymous": false,
       "typedef": false,
       "page": "src__Models__Diffusion__LumenLatentDiffusionModel.hpp.md",
-      "anchor": "type-l71-trainstats"
+      "anchor": "type-l79-trainstats"
     },
     {
-      "id": "src/Models/Diffusion/LumenLatentDiffusionModel.hpp:94:LumenLatentDiffusionModel::VaeCalibrationStats",
+      "id": "src/Models/Diffusion/LumenLatentDiffusionModel.hpp:111:LumenLatentDiffusionModel::VaeCalibrationStats",
       "source": "src/Models/Diffusion/LumenLatentDiffusionModel.hpp",
-      "line": 94,
+      "line": 111,
       "kind": "struct",
       "name": "VaeCalibrationStats",
       "scope": [
@@ -2584,12 +2738,12 @@
       "anonymous": false,
       "typedef": false,
       "page": "src__Models__Diffusion__LumenLatentDiffusionModel.hpp.md",
-      "anchor": "type-l94-vaecalibrationstats"
+      "anchor": "type-l111-vaecalibrationstats"
     },
     {
-      "id": "src/Models/Diffusion/LumenLatentDiffusionModel.hpp:154:LumenLatentDiffusionModel::DiffusionExample",
+      "id": "src/Models/Diffusion/LumenLatentDiffusionModel.hpp:184:LumenLatentDiffusionModel::DiffusionExample",
       "source": "src/Models/Diffusion/LumenLatentDiffusionModel.hpp",
-      "line": 154,
+      "line": 184,
       "kind": "struct",
       "name": "DiffusionExample",
       "scope": [
@@ -2599,12 +2753,12 @@
       "anonymous": false,
       "typedef": false,
       "page": "src__Models__Diffusion__LumenLatentDiffusionModel.hpp.md",
-      "anchor": "type-l154-diffusionexample"
+      "anchor": "type-l184-diffusionexample"
     },
     {
-      "id": "src/Models/Diffusion/LumenLatentDiffusionModel.hpp:168:LumenLatentDiffusionModel::VaeSkipBinding",
+      "id": "src/Models/Diffusion/LumenLatentDiffusionModel.hpp:198:LumenLatentDiffusionModel::VaeSkipBinding",
       "source": "src/Models/Diffusion/LumenLatentDiffusionModel.hpp",
-      "line": 168,
+      "line": 198,
       "kind": "struct",
       "name": "VaeSkipBinding",
       "scope": [
@@ -2614,12 +2768,12 @@
       "anonymous": false,
       "typedef": false,
       "page": "src__Models__Diffusion__LumenLatentDiffusionModel.hpp.md",
-      "anchor": "type-l168-vaeskipbinding"
+      "anchor": "type-l198-vaeskipbinding"
     },
     {
-      "id": "src/Models/Diffusion/SD35Model.hpp:15:SD35Model",
+      "id": "src/Models/Diffusion/SD35Model.hpp:16:SD35Model",
       "source": "src/Models/Diffusion/SD35Model.hpp",
-      "line": 15,
+      "line": 16,
       "kind": "class",
       "name": "SD35Model",
       "scope": [],
@@ -2627,12 +2781,12 @@
       "anonymous": false,
       "typedef": false,
       "page": "src__Models__Diffusion__SD35Model.hpp.md",
-      "anchor": "type-l15-sd35model"
+      "anchor": "type-l16-sd35model"
     },
     {
-      "id": "src/Models/Diffusion/SD35Model.hpp:17:SD35Model::Config",
+      "id": "src/Models/Diffusion/SD35Model.hpp:18:SD35Model::Config",
       "source": "src/Models/Diffusion/SD35Model.hpp",
-      "line": 17,
+      "line": 18,
       "kind": "struct",
       "name": "Config",
       "scope": [
@@ -2642,7 +2796,7 @@
       "anonymous": false,
       "typedef": false,
       "page": "src__Models__Diffusion__SD35Model.hpp.md",
-      "anchor": "type-l17-config"
+      "anchor": "type-l18-config"
     },
     {
       "id": "src/Models/External/ExternalSafeTensorsModel.cpp:13:<namespace anonyme@L9>::ParsedTensorHeader",
@@ -3807,9 +3961,9 @@
       "anchor": "type-l28-entry"
     },
     {
-      "id": "src/Planning/ExecutionCalibration.cpp:243:Mimir::Planning::Calibration::<fonction rank@L170>::<fonction for@L241>::Trial",
+      "id": "src/Planning/ExecutionCalibration.cpp:245:Mimir::Planning::Calibration::<fonction rank@L170>::<fonction for@L243>::Trial",
       "source": "src/Planning/ExecutionCalibration.cpp",
-      "line": 243,
+      "line": 245,
       "kind": "struct",
       "name": "Trial",
       "scope": [
@@ -3817,13 +3971,13 @@
         "Planning",
         "Calibration",
         "<fonction rank@L170>",
-        "<fonction for@L241>"
+        "<fonction for@L243>"
       ],
       "local": true,
       "anonymous": false,
       "typedef": false,
       "page": "src__Planning__ExecutionCalibration.cpp.md",
-      "anchor": "type-l243-trial"
+      "anchor": "type-l245-trial"
     },
     {
       "id": "src/Planning/ExecutionCalibration.hpp:9:Mimir::Planning::Calibration::Measurement",
@@ -3945,27 +4099,44 @@
       "anchor": "type-l67-limits"
     },
     {
-      "id": "src/Planning/FusionCalibration.cpp:18:Mimir::Planning::FusionCalibration::<namespace anonyme@L17>::Entry",
+      "id": "src/Planning/FusionCalibration.cpp:19:Mimir::Planning::FusionCalibration::<namespace anonyme@L18>::Entry",
       "source": "src/Planning/FusionCalibration.cpp",
-      "line": 18,
+      "line": 19,
       "kind": "struct",
       "name": "Entry",
       "scope": [
         "Mimir",
         "Planning",
         "FusionCalibration",
-        "<namespace anonyme@L17>"
+        "<namespace anonyme@L18>"
       ],
       "local": false,
       "anonymous": false,
       "typedef": false,
       "page": "src__Planning__FusionCalibration.cpp.md",
-      "anchor": "type-l18-entry"
+      "anchor": "type-l19-entry"
     },
     {
-      "id": "src/Planning/FusionCalibration.hpp:10:Mimir::Planning::FusionCalibration::Candidate",
+      "id": "src/Planning/FusionCalibration.hpp:13:Mimir::Planning::FusionCalibration::NativeSelectionScope",
       "source": "src/Planning/FusionCalibration.hpp",
-      "line": 10,
+      "line": 13,
+      "kind": "class",
+      "name": "NativeSelectionScope",
+      "scope": [
+        "Mimir",
+        "Planning",
+        "FusionCalibration"
+      ],
+      "local": false,
+      "anonymous": false,
+      "typedef": false,
+      "page": "src__Planning__FusionCalibration.hpp.md",
+      "anchor": "type-l13-nativeselectionscope"
+    },
+    {
+      "id": "src/Planning/FusionCalibration.hpp:21:Mimir::Planning::FusionCalibration::Candidate",
+      "source": "src/Planning/FusionCalibration.hpp",
+      "line": 21,
       "kind": "struct",
       "name": "Candidate",
       "scope": [
@@ -3977,12 +4148,12 @@
       "anonymous": false,
       "typedef": false,
       "page": "src__Planning__FusionCalibration.hpp.md",
-      "anchor": "type-l10-candidate"
+      "anchor": "type-l21-candidate"
     },
     {
-      "id": "src/Planning/FusionCalibration.hpp:15:Mimir::Planning::FusionCalibration::Request",
+      "id": "src/Planning/FusionCalibration.hpp:26:Mimir::Planning::FusionCalibration::Request",
       "source": "src/Planning/FusionCalibration.hpp",
-      "line": 15,
+      "line": 26,
       "kind": "struct",
       "name": "Request",
       "scope": [
@@ -3994,12 +4165,12 @@
       "anonymous": false,
       "typedef": false,
       "page": "src__Planning__FusionCalibration.hpp.md",
-      "anchor": "type-l15-request"
+      "anchor": "type-l26-request"
     },
     {
-      "id": "src/Planning/FusionCalibration.hpp:24:Mimir::Planning::FusionCalibration::Alternative",
+      "id": "src/Planning/FusionCalibration.hpp:36:Mimir::Planning::FusionCalibration::Alternative",
       "source": "src/Planning/FusionCalibration.hpp",
-      "line": 24,
+      "line": 36,
       "kind": "struct",
       "name": "Alternative",
       "scope": [
@@ -4011,12 +4182,12 @@
       "anonymous": false,
       "typedef": false,
       "page": "src__Planning__FusionCalibration.hpp.md",
-      "anchor": "type-l24-alternative"
+      "anchor": "type-l36-alternative"
     },
     {
-      "id": "src/Planning/FusionCalibration.hpp:25:Mimir::Planning::FusionCalibration::Decision",
+      "id": "src/Planning/FusionCalibration.hpp:37:Mimir::Planning::FusionCalibration::Decision",
       "source": "src/Planning/FusionCalibration.hpp",
-      "line": 25,
+      "line": 37,
       "kind": "struct",
       "name": "Decision",
       "scope": [
@@ -4028,7 +4199,23 @@
       "anonymous": false,
       "typedef": false,
       "page": "src__Planning__FusionCalibration.hpp.md",
-      "anchor": "type-l25-decision"
+      "anchor": "type-l37-decision"
+    },
+    {
+      "id": "src/Planning/LegacyBranchSnapshots.hpp:11:Mimir::Planning::LegacyBranchSnapshots",
+      "source": "src/Planning/LegacyBranchSnapshots.hpp",
+      "line": 11,
+      "kind": "class",
+      "name": "LegacyBranchSnapshots",
+      "scope": [
+        "Mimir",
+        "Planning"
+      ],
+      "local": false,
+      "anonymous": false,
+      "typedef": false,
+      "page": "src__Planning__LegacyBranchSnapshots.hpp.md",
+      "anchor": "type-l11-legacybranchsnapshots"
     },
     {
       "id": "src/Planning/Planner.hpp:27:Mimir::Planning::TensorLifetime",
@@ -4232,9 +4419,9 @@
       "anchor": "type-l618-slot"
     },
     {
-      "id": "src/Planning/Planner.hpp:910:Mimir::Planning::BenchmarkRecord",
+      "id": "src/Planning/Planner.hpp:912:Mimir::Planning::BenchmarkRecord",
       "source": "src/Planning/Planner.hpp",
-      "line": 910,
+      "line": 912,
       "kind": "struct",
       "name": "BenchmarkRecord",
       "scope": [
@@ -4245,12 +4432,12 @@
       "anonymous": false,
       "typedef": false,
       "page": "src__Planning__Planner.hpp.md",
-      "anchor": "type-l910-benchmarkrecord"
+      "anchor": "type-l912-benchmarkrecord"
     },
     {
-      "id": "src/Planning/Planner.hpp:919:Mimir::Planning::BenchmarkCache",
+      "id": "src/Planning/Planner.hpp:921:Mimir::Planning::BenchmarkCache",
       "source": "src/Planning/Planner.hpp",
-      "line": 919,
+      "line": 921,
       "kind": "class",
       "name": "BenchmarkCache",
       "scope": [
@@ -4261,12 +4448,12 @@
       "anonymous": false,
       "typedef": false,
       "page": "src__Planning__Planner.hpp.md",
-      "anchor": "type-l919-benchmarkcache"
+      "anchor": "type-l921-benchmarkcache"
     },
     {
-      "id": "src/Planning/Planner.hpp:966:Mimir::Planning::ScratchRequest",
+      "id": "src/Planning/Planner.hpp:968:Mimir::Planning::ScratchRequest",
       "source": "src/Planning/Planner.hpp",
-      "line": 966,
+      "line": 968,
       "kind": "struct",
       "name": "ScratchRequest",
       "scope": [
@@ -4277,12 +4464,12 @@
       "anonymous": false,
       "typedef": false,
       "page": "src__Planning__Planner.hpp.md",
-      "anchor": "type-l966-scratchrequest"
+      "anchor": "type-l968-scratchrequest"
     },
     {
-      "id": "src/Planning/Planner.hpp:973:Mimir::Planning::Conv2dScratchPlan",
+      "id": "src/Planning/Planner.hpp:975:Mimir::Planning::Conv2dScratchPlan",
       "source": "src/Planning/Planner.hpp",
-      "line": 973,
+      "line": 975,
       "kind": "struct",
       "name": "Conv2dScratchPlan",
       "scope": [
@@ -4293,7 +4480,7 @@
       "anonymous": false,
       "typedef": false,
       "page": "src__Planning__Planner.hpp.md",
-      "anchor": "type-l973-conv2dscratchplan"
+      "anchor": "type-l975-conv2dscratchplan"
     },
     {
       "id": "src/Planning/RuntimeRoute.hpp:12:Mimir::Planning::Calibration::RuntimeRoute",
@@ -4311,6 +4498,86 @@
       "typedef": false,
       "page": "src__Planning__RuntimeRoute.hpp.md",
       "anchor": "type-l12-runtimeroute"
+    },
+    {
+      "id": "src/Sampling/Diffusion.hpp:46:Mimir::Sampling::VPSchedule",
+      "source": "src/Sampling/Diffusion.hpp",
+      "line": 46,
+      "kind": "class",
+      "name": "VPSchedule",
+      "scope": [
+        "Mimir",
+        "Sampling"
+      ],
+      "local": false,
+      "anonymous": false,
+      "typedef": false,
+      "page": "src__Sampling__Diffusion.hpp.md",
+      "anchor": "type-l46-vpschedule"
+    },
+    {
+      "id": "src/Sampling/Diffusion.hpp:57:Mimir::Sampling::Options",
+      "source": "src/Sampling/Diffusion.hpp",
+      "line": 57,
+      "kind": "struct",
+      "name": "Options",
+      "scope": [
+        "Mimir",
+        "Sampling"
+      ],
+      "local": false,
+      "anonymous": false,
+      "typedef": false,
+      "page": "src__Sampling__Diffusion.hpp.md",
+      "anchor": "type-l57-options"
+    },
+    {
+      "id": "src/Sampling/Diffusion.hpp:73:Mimir::Sampling::Diffusion",
+      "source": "src/Sampling/Diffusion.hpp",
+      "line": 73,
+      "kind": "class",
+      "name": "Diffusion",
+      "scope": [
+        "Mimir",
+        "Sampling"
+      ],
+      "local": false,
+      "anonymous": false,
+      "typedef": false,
+      "page": "src__Sampling__Diffusion.hpp.md",
+      "anchor": "type-l73-diffusion"
+    },
+    {
+      "id": "src/Sampling/Registry.hpp:8:Mimir::Sampling::Registry",
+      "source": "src/Sampling/Registry.hpp",
+      "line": 8,
+      "kind": "class",
+      "name": "Registry",
+      "scope": [
+        "Mimir",
+        "Sampling"
+      ],
+      "local": false,
+      "anonymous": false,
+      "typedef": false,
+      "page": "src__Sampling__Registry.hpp.md",
+      "anchor": "type-l8-registry"
+    },
+    {
+      "id": "src/Sampling/Registry.hpp:18:Mimir::Sampling::Router",
+      "source": "src/Sampling/Registry.hpp",
+      "line": 18,
+      "kind": "class",
+      "name": "Router",
+      "scope": [
+        "Mimir",
+        "Sampling"
+      ],
+      "local": false,
+      "anonymous": false,
+      "typedef": false,
+      "page": "src__Sampling__Registry.hpp.md",
+      "anchor": "type-l18-router"
     },
     {
       "id": "src/Serialization/CheckpointFileIO.hpp:68:Mimir::Serialization::CheckpointFileIO::StagedFile",
@@ -4860,6 +5127,91 @@
       "anchor": "type-l100-abstractruntime"
     },
     {
+      "id": "src/runtimes/BackwardStagePool.hpp:12:Mimir::BackwardStaging::Statistics",
+      "source": "src/runtimes/BackwardStagePool.hpp",
+      "line": 12,
+      "kind": "struct",
+      "name": "Statistics",
+      "scope": [
+        "Mimir",
+        "BackwardStaging"
+      ],
+      "local": false,
+      "anonymous": false,
+      "typedef": false,
+      "page": "src__runtimes__BackwardStagePool.hpp.md",
+      "anchor": "type-l12-statistics"
+    },
+    {
+      "id": "src/runtimes/BackwardStagePool.hpp:35:Mimir::BackwardStaging::Pool",
+      "source": "src/runtimes/BackwardStagePool.hpp",
+      "line": 35,
+      "kind": "class",
+      "name": "Pool",
+      "scope": [
+        "Mimir",
+        "BackwardStaging"
+      ],
+      "local": false,
+      "anonymous": false,
+      "typedef": false,
+      "page": "src__runtimes__BackwardStagePool.hpp.md",
+      "anchor": "type-l35-pool"
+    },
+    {
+      "id": "src/runtimes/BackwardStagePool.hpp:36:Mimir::BackwardStaging::Pool::Slot",
+      "source": "src/runtimes/BackwardStagePool.hpp",
+      "line": 36,
+      "kind": "struct",
+      "name": "Slot",
+      "scope": [
+        "Mimir",
+        "BackwardStaging",
+        "Pool"
+      ],
+      "local": false,
+      "anonymous": false,
+      "typedef": false,
+      "page": "src__runtimes__BackwardStagePool.hpp.md",
+      "anchor": "type-l36-slot"
+    },
+    {
+      "id": "src/runtimes/BackwardStagePool.hpp:63:Mimir::BackwardStaging::Pool::Lease",
+      "source": "src/runtimes/BackwardStagePool.hpp",
+      "line": 63,
+      "kind": "class",
+      "name": "Lease",
+      "scope": [
+        "Mimir",
+        "BackwardStaging",
+        "Pool"
+      ],
+      "local": false,
+      "anonymous": false,
+      "typedef": false,
+      "page": "src__runtimes__BackwardStagePool.hpp.md",
+      "anchor": "type-l63-lease"
+    },
+    {
+      "id": "src/runtimes/BackwardStagePool.hpp:132:Mimir::BackwardStaging::Pool::Lease::<fonction commitGradients@L127>::Prepared",
+      "source": "src/runtimes/BackwardStagePool.hpp",
+      "line": 132,
+      "kind": "struct",
+      "name": "Prepared",
+      "scope": [
+        "Mimir",
+        "BackwardStaging",
+        "Pool",
+        "Lease",
+        "<fonction commitGradients@L127>"
+      ],
+      "local": true,
+      "anonymous": false,
+      "typedef": false,
+      "page": "src__runtimes__BackwardStagePool.hpp.md",
+      "anchor": "type-l132-prepared"
+    },
+    {
       "id": "src/runtimes/CausalSequenceGeometry.hpp:12:RuntimeCausalSequence::Geometry",
       "source": "src/runtimes/CausalSequenceGeometry.hpp",
       "line": 12,
@@ -4905,9 +5257,59 @@
       "anchor": "type-l11-distributedruntime"
     },
     {
-      "id": "src/runtimes/GpuPointwiseFusion.hpp:22:Mimir::GpuFusion::Program",
+      "id": "src/runtimes/ExactParameterCache.hpp:18:Mimir::GpuMemory::ExactParameterCache",
+      "source": "src/runtimes/ExactParameterCache.hpp",
+      "line": 18,
+      "kind": "class",
+      "name": "ExactParameterCache",
+      "scope": [
+        "Mimir",
+        "GpuMemory"
+      ],
+      "local": false,
+      "anonymous": false,
+      "typedef": false,
+      "page": "src__runtimes__ExactParameterCache.hpp.md",
+      "anchor": "type-l18-exactparametercache"
+    },
+    {
+      "id": "src/runtimes/ExactParameterCache.hpp:19:Mimir::GpuMemory::ExactParameterCache::Resident",
+      "source": "src/runtimes/ExactParameterCache.hpp",
+      "line": 19,
+      "kind": "struct",
+      "name": "Resident",
+      "scope": [
+        "Mimir",
+        "GpuMemory",
+        "ExactParameterCache"
+      ],
+      "local": false,
+      "anonymous": false,
+      "typedef": false,
+      "page": "src__runtimes__ExactParameterCache.hpp.md",
+      "anchor": "type-l19-resident"
+    },
+    {
+      "id": "src/runtimes/ExactParameterCache.hpp:29:Mimir::GpuMemory::ExactParameterCache::Volatile",
+      "source": "src/runtimes/ExactParameterCache.hpp",
+      "line": 29,
+      "kind": "struct",
+      "name": "Volatile",
+      "scope": [
+        "Mimir",
+        "GpuMemory",
+        "ExactParameterCache"
+      ],
+      "local": false,
+      "anonymous": false,
+      "typedef": false,
+      "page": "src__runtimes__ExactParameterCache.hpp.md",
+      "anchor": "type-l29-volatile"
+    },
+    {
+      "id": "src/runtimes/GpuPointwiseFusion.hpp:28:Mimir::GpuFusion::Program",
       "source": "src/runtimes/GpuPointwiseFusion.hpp",
-      "line": 22,
+      "line": 28,
       "kind": "struct",
       "name": "Program",
       "scope": [
@@ -4918,7 +5320,7 @@
       "anonymous": false,
       "typedef": false,
       "page": "src__runtimes__GpuPointwiseFusion.hpp.md",
-      "anchor": "type-l22-program"
+      "anchor": "type-l28-program"
     },
     {
       "id": "src/runtimes/HybridAttentionGeometry.hpp:15:RuntimeHybridAttention::Geometry",
@@ -4951,6 +5353,22 @@
       "anchor": "type-l10-layerparams"
     },
     {
+      "id": "src/runtimes/ParameterTransferStatistics.hpp:5:Mimir::GpuMemory::ParameterTransferStatistics",
+      "source": "src/runtimes/ParameterTransferStatistics.hpp",
+      "line": 5,
+      "kind": "struct",
+      "name": "ParameterTransferStatistics",
+      "scope": [
+        "Mimir",
+        "GpuMemory"
+      ],
+      "local": false,
+      "anonymous": false,
+      "typedef": false,
+      "page": "src__runtimes__ParameterTransferStatistics.hpp.md",
+      "anchor": "type-l5-parametertransferstatistics"
+    },
+    {
       "id": "src/runtimes/PrimerGeometry.hpp:61:RuntimePrimer::Reduction",
       "source": "src/runtimes/PrimerGeometry.hpp",
       "line": 61,
@@ -4979,6 +5397,22 @@
       "typedef": false,
       "page": "src__runtimes__PrimerGeometry.hpp.md",
       "anchor": "type-l110-triangle"
+    },
+    {
+      "id": "src/runtimes/ProducerFusion.hpp:12:Mimir::GpuFusion::Producer",
+      "source": "src/runtimes/ProducerFusion.hpp",
+      "line": 12,
+      "kind": "struct",
+      "name": "Producer",
+      "scope": [
+        "Mimir",
+        "GpuFusion"
+      ],
+      "local": false,
+      "anonymous": false,
+      "typedef": false,
+      "page": "src__runtimes__ProducerFusion.hpp.md",
+      "anchor": "type-l12-producer"
     },
     {
       "id": "src/runtimes/RuntimeRouter.hpp:12:RuntimeRouter",
@@ -5267,6 +5701,36 @@
       "anchor": "type-l201-hugepagevector"
     },
     {
+      "id": "src/runtimes/cpu/OutputEpilogue.hpp:8:CpuOutputEpilogue::Context",
+      "source": "src/runtimes/cpu/OutputEpilogue.hpp",
+      "line": 8,
+      "kind": "struct",
+      "name": "Context",
+      "scope": [
+        "CpuOutputEpilogue"
+      ],
+      "local": false,
+      "anonymous": false,
+      "typedef": false,
+      "page": "src__runtimes__cpu__OutputEpilogue.hpp.md",
+      "anchor": "type-l8-context"
+    },
+    {
+      "id": "src/runtimes/cpu/OutputEpilogue.hpp:15:CpuOutputEpilogue::Scope",
+      "source": "src/runtimes/cpu/OutputEpilogue.hpp",
+      "line": 15,
+      "kind": "struct",
+      "name": "Scope",
+      "scope": [
+        "CpuOutputEpilogue"
+      ],
+      "local": false,
+      "anonymous": false,
+      "typedef": false,
+      "page": "src__runtimes__cpu__OutputEpilogue.hpp.md",
+      "anchor": "type-l15-scope"
+    },
+    {
       "id": "src/runtimes/cpu/ReusableScratch.hpp:15:RuntimeScratch::Pool",
       "source": "src/runtimes/cpu/ReusableScratch.hpp",
       "line": 15,
@@ -5282,9 +5746,9 @@
       "anchor": "type-l15-pool"
     },
     {
-      "id": "src/runtimes/cpu/ReusableScratch.hpp:78:RuntimeScratch::FloatBuffer",
+      "id": "src/runtimes/cpu/ReusableScratch.hpp:81:RuntimeScratch::FloatBuffer",
       "source": "src/runtimes/cpu/ReusableScratch.hpp",
-      "line": 78,
+      "line": 81,
       "kind": "class",
       "name": "FloatBuffer",
       "scope": [
@@ -5294,12 +5758,12 @@
       "anonymous": false,
       "typedef": false,
       "page": "src__runtimes__cpu__ReusableScratch.hpp.md",
-      "anchor": "type-l78-floatbuffer"
+      "anchor": "type-l81-floatbuffer"
     },
     {
-      "id": "src/runtimes/cpu/ReusableScratch.hpp:134:RuntimeScratch::FloatSpan",
+      "id": "src/runtimes/cpu/ReusableScratch.hpp:137:RuntimeScratch::FloatSpan",
       "source": "src/runtimes/cpu/ReusableScratch.hpp",
-      "line": 134,
+      "line": 137,
       "kind": "class",
       "name": "FloatSpan",
       "scope": [
@@ -5309,12 +5773,12 @@
       "anonymous": false,
       "typedef": false,
       "page": "src__runtimes__cpu__ReusableScratch.hpp.md",
-      "anchor": "type-l134-floatspan"
+      "anchor": "type-l137-floatspan"
     },
     {
-      "id": "src/runtimes/cpu/ReusableScratch.hpp:151:RuntimeScratch::FloatArena",
+      "id": "src/runtimes/cpu/ReusableScratch.hpp:154:RuntimeScratch::FloatArena",
       "source": "src/runtimes/cpu/ReusableScratch.hpp",
-      "line": 151,
+      "line": 154,
       "kind": "class",
       "name": "FloatArena",
       "scope": [
@@ -5324,12 +5788,12 @@
       "anonymous": false,
       "typedef": false,
       "page": "src__runtimes__cpu__ReusableScratch.hpp.md",
-      "anchor": "type-l151-floatarena"
+      "anchor": "type-l154-floatarena"
     },
     {
-      "id": "src/runtimes/cpu/ReusableScratch.hpp:176:RuntimeScratch::ConstFloatView",
+      "id": "src/runtimes/cpu/ReusableScratch.hpp:179:RuntimeScratch::ConstFloatView",
       "source": "src/runtimes/cpu/ReusableScratch.hpp",
-      "line": 176,
+      "line": 179,
       "kind": "class",
       "name": "ConstFloatView",
       "scope": [
@@ -5339,7 +5803,7 @@
       "anonymous": false,
       "typedef": false,
       "page": "src__runtimes__cpu__ReusableScratch.hpp.md",
-      "anchor": "type-l176-constfloatview"
+      "anchor": "type-l179-constfloatview"
     },
     {
       "id": "src/runtimes/cpu/RuntimeAllocator.hpp:45:TensorDescriptor",
@@ -5441,20 +5905,20 @@
       "anchor": "type-l808-candidate"
     },
     {
-      "id": "src/runtimes/cpu/SimdDispatch.cpp:347:RuntimeSimd::<namespace anonyme@L346>::Environment",
+      "id": "src/runtimes/cpu/SimdDispatch.cpp:455:RuntimeSimd::<namespace anonyme@L454>::Environment",
       "source": "src/runtimes/cpu/SimdDispatch.cpp",
-      "line": 347,
+      "line": 455,
       "kind": "struct",
       "name": "Environment",
       "scope": [
         "RuntimeSimd",
-        "<namespace anonyme@L346>"
+        "<namespace anonyme@L454>"
       ],
       "local": false,
       "anonymous": false,
       "typedef": false,
       "page": "src__runtimes__cpu__SimdDispatch.cpp.md",
-      "anchor": "type-l347-environment"
+      "anchor": "type-l455-environment"
     },
     {
       "id": "src/runtimes/cpu/SimdDispatch.hpp:11:RuntimeSimd::Features",
@@ -5801,9 +6265,9 @@
       "anchor": "type-l26-sequencelayer"
     },
     {
-      "id": "src/runtimes/cuda/CudaRuntime.cpp:37:CudaRuntime::Impl",
+      "id": "src/runtimes/cuda/CudaRuntime.cpp:38:CudaRuntime::Impl",
       "source": "src/runtimes/cuda/CudaRuntime.cpp",
-      "line": 37,
+      "line": 38,
       "kind": "struct",
       "name": "CudaRuntime::Impl",
       "scope": [],
@@ -5811,12 +6275,12 @@
       "anonymous": false,
       "typedef": false,
       "page": "src__runtimes__cuda__CudaRuntime.cpp.md",
-      "anchor": "type-l37-cudaruntime-impl"
+      "anchor": "type-l38-cudaruntime-impl"
     },
     {
-      "id": "src/runtimes/cuda/CudaRuntime.cpp:41:CudaRuntime::Impl::DeviceBuf",
+      "id": "src/runtimes/cuda/CudaRuntime.cpp:42:CudaRuntime::Impl::DeviceBuf",
       "source": "src/runtimes/cuda/CudaRuntime.cpp",
-      "line": 41,
+      "line": 42,
       "kind": "struct",
       "name": "DeviceBuf",
       "scope": [
@@ -5826,12 +6290,12 @@
       "anonymous": false,
       "typedef": false,
       "page": "src__runtimes__cuda__CudaRuntime.cpp.md",
-      "anchor": "type-l41-devicebuf"
+      "anchor": "type-l42-devicebuf"
     },
     {
-      "id": "src/runtimes/cuda/CudaRuntime.cpp:84:CudaRuntime::Impl::CachedBuf",
+      "id": "src/runtimes/cuda/CudaRuntime.cpp:85:CudaRuntime::Impl::CachedBuf",
       "source": "src/runtimes/cuda/CudaRuntime.cpp",
-      "line": 84,
+      "line": 85,
       "kind": "struct",
       "name": "CachedBuf",
       "scope": [
@@ -5841,12 +6305,12 @@
       "anonymous": false,
       "typedef": false,
       "page": "src__runtimes__cuda__CudaRuntime.cpp.md",
-      "anchor": "type-l84-cachedbuf"
+      "anchor": "type-l85-cachedbuf"
     },
     {
-      "id": "src/runtimes/cuda/CudaRuntime.hpp:5:CudaRuntime",
+      "id": "src/runtimes/cuda/CudaRuntime.hpp:6:CudaRuntime",
       "source": "src/runtimes/cuda/CudaRuntime.hpp",
-      "line": 5,
+      "line": 6,
       "kind": "class",
       "name": "CudaRuntime",
       "scope": [],
@@ -5854,7 +6318,7 @@
       "anonymous": false,
       "typedef": false,
       "page": "src__runtimes__cuda__CudaRuntime.hpp.md",
-      "anchor": "type-l5-cudaruntime"
+      "anchor": "type-l6-cudaruntime"
     },
     {
       "id": "src/runtimes/fpga/FpgaIo.cpp:82:Mimir::FpgaCheckpointTransaction::State",
@@ -6031,9 +6495,9 @@
       "anchor": "type-l8-request"
     },
     {
-      "id": "src/runtimes/opencl/OpenCLCompute.hpp:23:OpenCLCompute::ComputeEngine",
+      "id": "src/runtimes/opencl/OpenCLCompute.hpp:24:OpenCLCompute::ComputeEngine",
       "source": "src/runtimes/opencl/OpenCLCompute.hpp",
-      "line": 23,
+      "line": 24,
       "kind": "class",
       "name": "ComputeEngine",
       "scope": [
@@ -6043,12 +6507,28 @@
       "anonymous": false,
       "typedef": false,
       "page": "src__runtimes__opencl__OpenCLCompute.hpp.md",
-      "anchor": "type-l23-computeengine"
+      "anchor": "type-l24-computeengine"
     },
     {
-      "id": "src/runtimes/opencl/OpenCLCompute.hpp:446:OpenCLCompute::ComputeEngine::BufferSlot",
+      "id": "src/runtimes/opencl/OpenCLCompute.hpp:474:OpenCLCompute::ComputeEngine::ParameterBuffer",
       "source": "src/runtimes/opencl/OpenCLCompute.hpp",
-      "line": 446,
+      "line": 474,
+      "kind": "struct",
+      "name": "ParameterBuffer",
+      "scope": [
+        "OpenCLCompute",
+        "ComputeEngine"
+      ],
+      "local": false,
+      "anonymous": false,
+      "typedef": false,
+      "page": "src__runtimes__opencl__OpenCLCompute.hpp.md",
+      "anchor": "type-l474-parameterbuffer"
+    },
+    {
+      "id": "src/runtimes/opencl/OpenCLCompute.hpp:479:OpenCLCompute::ComputeEngine::BufferSlot",
+      "source": "src/runtimes/opencl/OpenCLCompute.hpp",
+      "line": 479,
       "kind": "struct",
       "name": "BufferSlot",
       "scope": [
@@ -6059,12 +6539,12 @@
       "anonymous": false,
       "typedef": false,
       "page": "src__runtimes__opencl__OpenCLCompute.hpp.md",
-      "anchor": "type-l446-bufferslot"
+      "anchor": "type-l479-bufferslot"
     },
     {
-      "id": "src/runtimes/opencl/OpenCLCompute.hpp:460:OpenCLCompute::ComputeEngine::CacheScope",
+      "id": "src/runtimes/opencl/OpenCLCompute.hpp:493:OpenCLCompute::ComputeEngine::CacheScope",
       "source": "src/runtimes/opencl/OpenCLCompute.hpp",
-      "line": 460,
+      "line": 493,
       "kind": "struct",
       "name": "CacheScope",
       "scope": [
@@ -6075,7 +6555,7 @@
       "anonymous": false,
       "typedef": false,
       "page": "src__runtimes__opencl__OpenCLCompute.hpp.md",
-      "anchor": "type-l460-cachescope"
+      "anchor": "type-l493-cachescope"
     },
     {
       "id": "src/runtimes/opencl/OpenCLRuntime.cpp:20:OpenCLRuntime::Impl",
@@ -6091,9 +6571,9 @@
       "anchor": "type-l20-openclruntime-impl"
     },
     {
-      "id": "src/runtimes/opencl/OpenCLRuntime.hpp:5:OpenCLRuntime",
+      "id": "src/runtimes/opencl/OpenCLRuntime.hpp:6:OpenCLRuntime",
       "source": "src/runtimes/opencl/OpenCLRuntime.hpp",
-      "line": 5,
+      "line": 6,
       "kind": "class",
       "name": "OpenCLRuntime",
       "scope": [],
@@ -6101,7 +6581,7 @@
       "anonymous": false,
       "typedef": false,
       "page": "src__runtimes__opencl__OpenCLRuntime.hpp.md",
-      "anchor": "type-l5-openclruntime"
+      "anchor": "type-l6-openclruntime"
     },
     {
       "id": "src/runtimes/optimizers/OptimizerDispatch.cpp:18:<namespace anonyme@L15>::Trial",
@@ -6519,9 +6999,9 @@
       "anchor": "type-l12-buffer"
     },
     {
-      "id": "src/runtimes/rocm/RocmRuntime.cpp:69:RocmRuntime::Impl",
+      "id": "src/runtimes/rocm/RocmRuntime.cpp:70:RocmRuntime::Impl",
       "source": "src/runtimes/rocm/RocmRuntime.cpp",
-      "line": 69,
+      "line": 70,
       "kind": "struct",
       "name": "RocmRuntime::Impl",
       "scope": [],
@@ -6529,12 +7009,12 @@
       "anonymous": false,
       "typedef": false,
       "page": "src__runtimes__rocm__RocmRuntime.cpp.md",
-      "anchor": "type-l69-rocmruntime-impl"
+      "anchor": "type-l70-rocmruntime-impl"
     },
     {
-      "id": "src/runtimes/rocm/RocmRuntime.cpp:73:RocmRuntime::Impl::DeviceBuf",
+      "id": "src/runtimes/rocm/RocmRuntime.cpp:74:RocmRuntime::Impl::DeviceBuf",
       "source": "src/runtimes/rocm/RocmRuntime.cpp",
-      "line": 73,
+      "line": 74,
       "kind": "struct",
       "name": "DeviceBuf",
       "scope": [
@@ -6544,12 +7024,12 @@
       "anonymous": false,
       "typedef": false,
       "page": "src__runtimes__rocm__RocmRuntime.cpp.md",
-      "anchor": "type-l73-devicebuf"
+      "anchor": "type-l74-devicebuf"
     },
     {
-      "id": "src/runtimes/rocm/RocmRuntime.cpp:114:RocmRuntime::Impl::CachedBuf",
+      "id": "src/runtimes/rocm/RocmRuntime.cpp:115:RocmRuntime::Impl::CachedBuf",
       "source": "src/runtimes/rocm/RocmRuntime.cpp",
-      "line": 114,
+      "line": 115,
       "kind": "struct",
       "name": "CachedBuf",
       "scope": [
@@ -6559,12 +7039,12 @@
       "anonymous": false,
       "typedef": false,
       "page": "src__runtimes__rocm__RocmRuntime.cpp.md",
-      "anchor": "type-l114-cachedbuf"
+      "anchor": "type-l115-cachedbuf"
     },
     {
-      "id": "src/runtimes/rocm/RocmRuntime.hpp:5:RocmRuntime",
+      "id": "src/runtimes/rocm/RocmRuntime.hpp:6:RocmRuntime",
       "source": "src/runtimes/rocm/RocmRuntime.hpp",
-      "line": 5,
+      "line": 6,
       "kind": "class",
       "name": "RocmRuntime",
       "scope": [],
@@ -6572,7 +7052,7 @@
       "anonymous": false,
       "typedef": false,
       "page": "src__runtimes__rocm__RocmRuntime.hpp.md",
-      "anchor": "type-l5-rocmruntime"
+      "anchor": "type-l6-rocmruntime"
     },
     {
       "id": "src/runtimes/tpu/TpuRuntime.hpp:8:TpuRuntime",
@@ -6588,9 +7068,9 @@
       "anchor": "type-l8-tpuruntime"
     },
     {
-      "id": "src/runtimes/tpu/TpuRuntime.hpp:46:TpuRuntime::ArrayView",
+      "id": "src/runtimes/tpu/TpuRuntime.hpp:53:TpuRuntime::ArrayView",
       "source": "src/runtimes/tpu/TpuRuntime.hpp",
-      "line": 46,
+      "line": 53,
       "kind": "struct",
       "name": "ArrayView",
       "scope": [
@@ -6600,12 +7080,12 @@
       "anonymous": false,
       "typedef": false,
       "page": "src__runtimes__tpu__TpuRuntime.hpp.md",
-      "anchor": "type-l46-arrayview"
+      "anchor": "type-l53-arrayview"
     },
     {
-      "id": "src/runtimes/vulkan/VulkanCompute.hpp:121:VulkanCompute::ComputeEngine",
+      "id": "src/runtimes/vulkan/VulkanCompute.hpp:122:VulkanCompute::ComputeEngine",
       "source": "src/runtimes/vulkan/VulkanCompute.hpp",
-      "line": 121,
+      "line": 122,
       "kind": "class",
       "name": "ComputeEngine",
       "scope": [
@@ -6615,12 +7095,12 @@
       "anonymous": false,
       "typedef": false,
       "page": "src__runtimes__vulkan__VulkanCompute.hpp.md",
-      "anchor": "type-l121-computeengine"
+      "anchor": "type-l122-computeengine"
     },
     {
-      "id": "src/runtimes/vulkan/VulkanCompute.hpp:200:VulkanCompute::ComputeEngine::ReusableBuffer",
+      "id": "src/runtimes/vulkan/VulkanCompute.hpp:201:VulkanCompute::ComputeEngine::ReusableBuffer",
       "source": "src/runtimes/vulkan/VulkanCompute.hpp",
-      "line": 200,
+      "line": 201,
       "kind": "struct",
       "name": "ReusableBuffer",
       "scope": [
@@ -6631,12 +7111,28 @@
       "anonymous": false,
       "typedef": false,
       "page": "src__runtimes__vulkan__VulkanCompute.hpp.md",
-      "anchor": "type-l200-reusablebuffer"
+      "anchor": "type-l201-reusablebuffer"
     },
     {
-      "id": "src/runtimes/vulkan/VulkanCompute.hpp:365:VulkanCompute::ComputeEngine::LinearDims",
+      "id": "src/runtimes/vulkan/VulkanCompute.hpp:207:VulkanCompute::ComputeEngine::ParameterBuffer",
       "source": "src/runtimes/vulkan/VulkanCompute.hpp",
-      "line": 365,
+      "line": 207,
+      "kind": "struct",
+      "name": "ParameterBuffer",
+      "scope": [
+        "VulkanCompute",
+        "ComputeEngine"
+      ],
+      "local": false,
+      "anonymous": false,
+      "typedef": false,
+      "page": "src__runtimes__vulkan__VulkanCompute.hpp.md",
+      "anchor": "type-l207-parameterbuffer"
+    },
+    {
+      "id": "src/runtimes/vulkan/VulkanCompute.hpp:378:VulkanCompute::ComputeEngine::LinearDims",
+      "source": "src/runtimes/vulkan/VulkanCompute.hpp",
+      "line": 378,
       "kind": "struct",
       "name": "LinearDims",
       "scope": [
@@ -6647,12 +7143,12 @@
       "anonymous": false,
       "typedef": false,
       "page": "src__runtimes__vulkan__VulkanCompute.hpp.md",
-      "anchor": "type-l365-lineardims"
+      "anchor": "type-l378-lineardims"
     },
     {
-      "id": "src/runtimes/vulkan/VulkanCompute.hpp:371:VulkanCompute::ComputeEngine::VecDims",
+      "id": "src/runtimes/vulkan/VulkanCompute.hpp:384:VulkanCompute::ComputeEngine::VecDims",
       "source": "src/runtimes/vulkan/VulkanCompute.hpp",
-      "line": 371,
+      "line": 384,
       "kind": "struct",
       "name": "VecDims",
       "scope": [
@@ -6663,12 +7159,12 @@
       "anonymous": false,
       "typedef": false,
       "page": "src__runtimes__vulkan__VulkanCompute.hpp.md",
-      "anchor": "type-l371-vecdims"
+      "anchor": "type-l384-vecdims"
     },
     {
-      "id": "src/runtimes/vulkan/VulkanCompute.hpp:375:VulkanCompute::ComputeEngine::ConvDims",
+      "id": "src/runtimes/vulkan/VulkanCompute.hpp:388:VulkanCompute::ComputeEngine::ConvDims",
       "source": "src/runtimes/vulkan/VulkanCompute.hpp",
-      "line": 375,
+      "line": 388,
       "kind": "struct",
       "name": "ConvDims",
       "scope": [
@@ -6679,63 +7175,63 @@
       "anonymous": false,
       "typedef": false,
       "page": "src__runtimes__vulkan__VulkanCompute.hpp.md",
-      "anchor": "type-l375-convdims"
+      "anchor": "type-l388-convdims"
     },
     {
-      "id": "src/runtimes/vulkan/VulkanCompute.hpp:559:VulkanCompute::ComputeEngine::<fonction batchMatMulForward@L553>::StagedBuffer",
+      "id": "src/runtimes/vulkan/VulkanCompute.hpp:594:VulkanCompute::ComputeEngine::<fonction batchMatMulForward@L588>::StagedBuffer",
       "source": "src/runtimes/vulkan/VulkanCompute.hpp",
-      "line": 559,
+      "line": 594,
       "kind": "struct",
       "name": "StagedBuffer",
       "scope": [
         "VulkanCompute",
         "ComputeEngine",
-        "<fonction batchMatMulForward@L553>"
+        "<fonction batchMatMulForward@L588>"
       ],
       "local": true,
       "anonymous": false,
       "typedef": false,
       "page": "src__runtimes__vulkan__VulkanCompute.hpp.md",
-      "anchor": "type-l559-stagedbuffer"
+      "anchor": "type-l594-stagedbuffer"
     },
     {
-      "id": "src/runtimes/vulkan/VulkanCompute.hpp:588:VulkanCompute::ComputeEngine::<fonction binaryForward@L585>::Parameters",
+      "id": "src/runtimes/vulkan/VulkanCompute.hpp:623:VulkanCompute::ComputeEngine::<fonction binaryForward@L620>::Parameters",
       "source": "src/runtimes/vulkan/VulkanCompute.hpp",
-      "line": 588,
+      "line": 623,
       "kind": "struct",
       "name": "Parameters",
       "scope": [
         "VulkanCompute",
         "ComputeEngine",
-        "<fonction binaryForward@L585>"
+        "<fonction binaryForward@L620>"
       ],
       "local": true,
       "anonymous": false,
       "typedef": false,
       "page": "src__runtimes__vulkan__VulkanCompute.hpp.md",
-      "anchor": "type-l588-parameters"
+      "anchor": "type-l623-parameters"
     },
     {
-      "id": "src/runtimes/vulkan/VulkanCompute.hpp:662:VulkanCompute::ComputeEngine::<fonction unaryChainForwardResident@L658>::KernelSelection",
+      "id": "src/runtimes/vulkan/VulkanCompute.hpp:697:VulkanCompute::ComputeEngine::<fonction unaryChainForwardResident@L693>::KernelSelection",
       "source": "src/runtimes/vulkan/VulkanCompute.hpp",
-      "line": 662,
+      "line": 697,
       "kind": "struct",
       "name": "KernelSelection",
       "scope": [
         "VulkanCompute",
         "ComputeEngine",
-        "<fonction unaryChainForwardResident@L658>"
+        "<fonction unaryChainForwardResident@L693>"
       ],
       "local": true,
       "anonymous": false,
       "typedef": false,
       "page": "src__runtimes__vulkan__VulkanCompute.hpp.md",
-      "anchor": "type-l662-kernelselection"
+      "anchor": "type-l697-kernelselection"
     },
     {
-      "id": "src/runtimes/vulkan/VulkanCompute.hpp:1743:VulkanCompute::ComputeBuffer",
+      "id": "src/runtimes/vulkan/VulkanCompute.hpp:1778:VulkanCompute::ComputeBuffer",
       "source": "src/runtimes/vulkan/VulkanCompute.hpp",
-      "line": 1743,
+      "line": 1778,
       "kind": "class",
       "name": "ComputeBuffer",
       "scope": [
@@ -6745,12 +7241,12 @@
       "anonymous": false,
       "typedef": false,
       "page": "src__runtimes__vulkan__VulkanCompute.hpp.md",
-      "anchor": "type-l1743-computebuffer"
+      "anchor": "type-l1778-computebuffer"
     },
     {
-      "id": "src/runtimes/vulkan/VulkanCompute.hpp:1848:VulkanCompute::ComputeShader",
+      "id": "src/runtimes/vulkan/VulkanCompute.hpp:1883:VulkanCompute::ComputeShader",
       "source": "src/runtimes/vulkan/VulkanCompute.hpp",
-      "line": 1848,
+      "line": 1883,
       "kind": "class",
       "name": "ComputeShader",
       "scope": [
@@ -6760,7 +7256,7 @@
       "anonymous": false,
       "typedef": false,
       "page": "src__runtimes__vulkan__VulkanCompute.hpp.md",
-      "anchor": "type-l1848-computeshader"
+      "anchor": "type-l1883-computeshader"
     },
     {
       "id": "src/runtimes/vulkan/VulkanRuntime.cpp:22:VulkanRuntime::Impl",
@@ -6776,9 +7272,9 @@
       "anchor": "type-l22-vulkanruntime-impl"
     },
     {
-      "id": "src/runtimes/vulkan/VulkanRuntime.hpp:5:VulkanRuntime",
+      "id": "src/runtimes/vulkan/VulkanRuntime.hpp:6:VulkanRuntime",
       "source": "src/runtimes/vulkan/VulkanRuntime.hpp",
-      "line": 5,
+      "line": 6,
       "kind": "class",
       "name": "VulkanRuntime",
       "scope": [],
@@ -6786,7 +7282,7 @@
       "anonymous": false,
       "typedef": false,
       "page": "src__runtimes__vulkan__VulkanRuntime.hpp.md",
-      "anchor": "type-l5-vulkanruntime"
+      "anchor": "type-l6-vulkanruntime"
     },
     {
       "id": "src/scriptings/ModelVizProjection.hpp:40:Mimir::Scripting::ProjectionTrainingScope",
@@ -6805,81 +7301,35 @@
       "anchor": "type-l40-projectiontrainingscope"
     },
     {
-      "id": "src/scriptings/NativeBridge.cpp:27:<namespace anonyme@L24>::ContextScope",
+      "id": "src/scriptings/NativeBridge.cpp:26:<namespace anonyme@L25>::Descriptor",
       "source": "src/scriptings/NativeBridge.cpp",
-      "line": 27,
-      "kind": "struct",
-      "name": "ContextScope",
-      "scope": [
-        "<namespace anonyme@L24>"
-      ],
-      "local": false,
-      "anonymous": false,
-      "typedef": false,
-      "page": "src__scriptings__NativeBridge.cpp.md",
-      "anchor": "type-l27-contextscope"
-    },
-    {
-      "id": "src/scriptings/NativeBridge.cpp:49:<namespace anonyme@L24>::Descriptor",
-      "source": "src/scriptings/NativeBridge.cpp",
-      "line": 49,
+      "line": 26,
       "kind": "struct",
       "name": "Descriptor",
       "scope": [
-        "<namespace anonyme@L24>"
+        "<namespace anonyme@L25>"
       ],
       "local": false,
       "anonymous": false,
       "typedef": false,
       "page": "src__scriptings__NativeBridge.cpp.md",
-      "anchor": "type-l49-descriptor"
+      "anchor": "type-l26-descriptor"
     },
     {
-      "id": "src/scriptings/NativeBridge.cpp:54:<namespace anonyme@L24>::Values",
+      "id": "src/scriptings/NativeBridge.cpp:81:<fonction execute@L48>::<fonction bloc@L50>::ChildProcess",
       "source": "src/scriptings/NativeBridge.cpp",
-      "line": 54,
-      "kind": "struct",
-      "name": "Values",
-      "scope": [
-        "<namespace anonyme@L24>"
-      ],
-      "local": false,
-      "anonymous": false,
-      "typedef": false,
-      "page": "src__scriptings__NativeBridge.cpp.md",
-      "anchor": "type-l54-values"
-    },
-    {
-      "id": "src/scriptings/NativeBridge.cpp:217:<fonction execute@L210>::<fonction bloc@L215>::StackScope",
-      "source": "src/scriptings/NativeBridge.cpp",
-      "line": 217,
-      "kind": "struct",
-      "name": "StackScope",
-      "scope": [
-        "<fonction execute@L210>",
-        "<fonction bloc@L215>"
-      ],
-      "local": true,
-      "anonymous": false,
-      "typedef": false,
-      "page": "src__scriptings__NativeBridge.cpp.md",
-      "anchor": "type-l217-stackscope"
-    },
-    {
-      "id": "src/scriptings/NativeBridge.cpp:269:<fonction execute@L210>::<fonction bloc@L215>::ChildProcess",
-      "source": "src/scriptings/NativeBridge.cpp",
-      "line": 269,
+      "line": 81,
       "kind": "struct",
       "name": "ChildProcess",
       "scope": [
-        "<fonction execute@L210>",
-        "<fonction bloc@L215>"
+        "<fonction execute@L48>",
+        "<fonction bloc@L50>"
       ],
       "local": true,
       "anonymous": false,
       "typedef": false,
       "page": "src__scriptings__NativeBridge.cpp.md",
-      "anchor": "type-l269-childprocess"
+      "anchor": "type-l81-childprocess"
     },
     {
       "id": "src/scriptings/NativeBridge.hpp:16:NativeBridge::TemporaryDirectory",
@@ -6895,6 +7345,79 @@
       "typedef": false,
       "page": "src__scriptings__NativeBridge.hpp.md",
       "anchor": "type-l16-temporarydirectory"
+    },
+    {
+      "id": "src/scriptings/NativeBridgeSession.cpp:15:<namespace anonyme@L12>::ContextScope",
+      "source": "src/scriptings/NativeBridgeSession.cpp",
+      "line": 15,
+      "kind": "struct",
+      "name": "ContextScope",
+      "scope": [
+        "<namespace anonyme@L12>"
+      ],
+      "local": false,
+      "anonymous": false,
+      "typedef": false,
+      "page": "src__scriptings__NativeBridgeSession.cpp.md",
+      "anchor": "type-l15-contextscope"
+    },
+    {
+      "id": "src/scriptings/NativeBridgeSession.cpp:37:<namespace anonyme@L12>::Values",
+      "source": "src/scriptings/NativeBridgeSession.cpp",
+      "line": 37,
+      "kind": "struct",
+      "name": "Values",
+      "scope": [
+        "<namespace anonyme@L12>"
+      ],
+      "local": false,
+      "anonymous": false,
+      "typedef": false,
+      "page": "src__scriptings__NativeBridgeSession.cpp.md",
+      "anchor": "type-l37-values"
+    },
+    {
+      "id": "src/scriptings/NativeBridgeSession.cpp:334:NativeBridge::ApiSession::Impl",
+      "source": "src/scriptings/NativeBridgeSession.cpp",
+      "line": 334,
+      "kind": "struct",
+      "name": "NativeBridge::ApiSession::Impl",
+      "scope": [],
+      "local": false,
+      "anonymous": false,
+      "typedef": false,
+      "page": "src__scriptings__NativeBridgeSession.cpp.md",
+      "anchor": "type-l334-nativebridge-apisession-impl"
+    },
+    {
+      "id": "src/scriptings/NativeBridgeSession.cpp:338:NativeBridge::ApiSession::Impl::StackScope",
+      "source": "src/scriptings/NativeBridgeSession.cpp",
+      "line": 338,
+      "kind": "struct",
+      "name": "StackScope",
+      "scope": [
+        "NativeBridge::ApiSession::Impl"
+      ],
+      "local": false,
+      "anonymous": false,
+      "typedef": false,
+      "page": "src__scriptings__NativeBridgeSession.cpp.md",
+      "anchor": "type-l338-stackscope"
+    },
+    {
+      "id": "src/scriptings/NativeBridgeSession.hpp:14:NativeBridge::ApiSession",
+      "source": "src/scriptings/NativeBridgeSession.hpp",
+      "line": 14,
+      "kind": "class",
+      "name": "ApiSession",
+      "scope": [
+        "NativeBridge"
+      ],
+      "local": false,
+      "anonymous": false,
+      "typedef": false,
+      "page": "src__scriptings__NativeBridgeSession.hpp.md",
+      "anchor": "type-l14-apisession"
     },
     {
       "id": "src/scriptings/ScriptingContext.hpp:20:ScriptingContext",
@@ -6949,20 +7472,20 @@
       "anchor": "type-l29-csharpcontext"
     },
     {
-      "id": "src/scriptings/JavaScript/jsScripting/JSScripting.cpp:120:<fonction runScript@L115>::<fonction bloc@L117>::InlineCleanup",
+      "id": "src/scriptings/JavaScript/jsScripting/JSScripting.cpp:217:<fonction runScript@L212>::<fonction bloc@L214>::InlineCleanup",
       "source": "src/scriptings/JavaScript/jsScripting/JSScripting.cpp",
-      "line": 120,
+      "line": 217,
       "kind": "struct",
       "name": "InlineCleanup",
       "scope": [
-        "<fonction runScript@L115>",
-        "<fonction bloc@L117>"
+        "<fonction runScript@L212>",
+        "<fonction bloc@L214>"
       ],
       "local": true,
       "anonymous": false,
       "typedef": false,
       "page": "src__scriptings__JavaScript__jsScripting__JSScripting.cpp.md",
-      "anchor": "type-l120-inlinecleanup"
+      "anchor": "type-l217-inlinecleanup"
     },
     {
       "id": "src/scriptings/JavaScript/jsScripting/JSScripting.hpp:12:JSScripting",
@@ -7034,9 +7557,9 @@
       "anchor": "type-l21-luascripting"
     },
     {
-      "id": "src/scriptings/Lua/luaScripting/LuaScripting.hpp:279:LuaContext",
+      "id": "src/scriptings/Lua/luaScripting/LuaScripting.hpp:289:LuaContext",
       "source": "src/scriptings/Lua/luaScripting/LuaScripting.hpp",
-      "line": 279,
+      "line": 289,
       "kind": "class",
       "name": "LuaContext",
       "scope": [],
@@ -7044,27 +7567,27 @@
       "anonymous": false,
       "typedef": false,
       "page": "src__scriptings__Lua__luaScripting__LuaScripting.hpp.md",
-      "anchor": "type-l279-luacontext"
+      "anchor": "type-l289-luacontext"
     },
     {
-      "id": "src/scriptings/Lua/luaScripting/LuaScriptingModelAndRegistry.cpp:60:<namespace anonyme@L47>::DatasetOrderScope",
+      "id": "src/scriptings/Lua/luaScripting/LuaScriptingModelAndRegistry.cpp:62:<namespace anonyme@L49>::DatasetOrderScope",
       "source": "src/scriptings/Lua/luaScripting/LuaScriptingModelAndRegistry.cpp",
-      "line": 60,
+      "line": 62,
       "kind": "struct",
       "name": "DatasetOrderScope",
       "scope": [
-        "<namespace anonyme@L47>"
+        "<namespace anonyme@L49>"
       ],
       "local": false,
       "anonymous": false,
       "typedef": false,
       "page": "src__scriptings__Lua__luaScripting__LuaScriptingModelAndRegistry.cpp.md",
-      "anchor": "type-l60-datasetorderscope"
+      "anchor": "type-l62-datasetorderscope"
     },
     {
-      "id": "src/scriptings/Lua/luaScripting/LuaScriptingModelAndRegistry.cpp:547:_mimir_has_overrides_enabled",
+      "id": "src/scriptings/Lua/luaScripting/LuaScriptingModelAndRegistry.cpp:622:_mimir_has_overrides_enabled",
       "source": "src/scriptings/Lua/luaScripting/LuaScriptingModelAndRegistry.cpp",
-      "line": 547,
+      "line": 622,
       "kind": "struct",
       "name": "_mimir_has_overrides_enabled",
       "scope": [],
@@ -7072,12 +7595,12 @@
       "anonymous": false,
       "typedef": false,
       "page": "src__scriptings__Lua__luaScripting__LuaScriptingModelAndRegistry.cpp.md",
-      "anchor": "type-l547-mimir-has-overrides-enabled"
+      "anchor": "type-l622-mimir-has-overrides-enabled"
     },
     {
-      "id": "src/scriptings/Lua/luaScripting/LuaScriptingModelAndRegistry.cpp:550:_mimir_has_overrides_enabled<T,std::void_t<decltype(std::declval<T>().overrides_enabled)>>",
+      "id": "src/scriptings/Lua/luaScripting/LuaScriptingModelAndRegistry.cpp:625:_mimir_has_overrides_enabled<T,std::void_t<decltype(std::declval<T>().overrides_enabled)>>",
       "source": "src/scriptings/Lua/luaScripting/LuaScriptingModelAndRegistry.cpp",
-      "line": 550,
+      "line": 625,
       "kind": "struct",
       "name": "_mimir_has_overrides_enabled<T,std::void_t<decltype(std::declval<T>().overrides_enabled)>>",
       "scope": [],
@@ -7085,123 +7608,123 @@
       "anonymous": false,
       "typedef": false,
       "page": "src__scriptings__Lua__luaScripting__LuaScriptingModelAndRegistry.cpp.md",
-      "anchor": "type-l550-mimir-has-overrides-enabled-t-std-void-t-decltype-std-declval-t-overrides-enabled"
+      "anchor": "type-l625-mimir-has-overrides-enabled-t-std-void-t-decltype-std-declval-t-overrides-enabled"
     },
     {
-      "id": "src/scriptings/Lua/luaScripting/LuaScriptingModelAndRegistry.cpp:1645:<namespace anonyme@L1644>::CausalTokenTrace",
+      "id": "src/scriptings/Lua/luaScripting/LuaScriptingModelAndRegistry.cpp:1826:<namespace anonyme@L1825>::CausalTokenTrace",
       "source": "src/scriptings/Lua/luaScripting/LuaScriptingModelAndRegistry.cpp",
-      "line": 1645,
+      "line": 1826,
       "kind": "struct",
       "name": "CausalTokenTrace",
       "scope": [
-        "<namespace anonyme@L1644>"
+        "<namespace anonyme@L1825>"
       ],
       "local": false,
       "anonymous": false,
       "typedef": false,
       "page": "src__scriptings__Lua__luaScripting__LuaScriptingModelAndRegistry.cpp.md",
-      "anchor": "type-l1645-causaltokentrace"
+      "anchor": "type-l1826-causaltokentrace"
     },
     {
-      "id": "src/scriptings/Lua/luaScripting/LuaScriptingModelAndRegistry.cpp:2646:<fonction lua_trainModel@L1802>::<fonction bloc@L1827>::<fonction if@L2512>::<fonction bloc@L2641>::TermSc",
+      "id": "src/scriptings/Lua/luaScripting/LuaScriptingModelAndRegistry.cpp:2827:<fonction lua_trainModel@L1983>::<fonction bloc@L2008>::<fonction if@L2693>::<fonction bloc@L2822>::TermSc",
       "source": "src/scriptings/Lua/luaScripting/LuaScriptingModelAndRegistry.cpp",
-      "line": 2646,
+      "line": 2827,
       "kind": "struct",
       "name": "TermSc",
       "scope": [
-        "<fonction lua_trainModel@L1802>",
-        "<fonction bloc@L1827>",
-        "<fonction if@L2512>",
-        "<fonction bloc@L2641>"
+        "<fonction lua_trainModel@L1983>",
+        "<fonction bloc@L2008>",
+        "<fonction if@L2693>",
+        "<fonction bloc@L2822>"
       ],
       "local": true,
       "anonymous": false,
       "typedef": false,
       "page": "src__scriptings__Lua__luaScripting__LuaScriptingModelAndRegistry.cpp.md",
-      "anchor": "type-l2646-termsc"
+      "anchor": "type-l2827-termsc"
     },
     {
-      "id": "src/scriptings/Lua/luaScripting/LuaScriptingModelAndRegistry.cpp:4362:<fonction lua_trainModel@L1802>::<fonction bloc@L1827>::<fonction if@L4312>::MedicalSample",
+      "id": "src/scriptings/Lua/luaScripting/LuaScriptingModelAndRegistry.cpp:4543:<fonction lua_trainModel@L1983>::<fonction bloc@L2008>::<fonction if@L4493>::MedicalSample",
       "source": "src/scriptings/Lua/luaScripting/LuaScriptingModelAndRegistry.cpp",
-      "line": 4362,
+      "line": 4543,
       "kind": "struct",
       "name": "MedicalSample",
       "scope": [
-        "<fonction lua_trainModel@L1802>",
-        "<fonction bloc@L1827>",
-        "<fonction if@L4312>"
+        "<fonction lua_trainModel@L1983>",
+        "<fonction bloc@L2008>",
+        "<fonction if@L4493>"
       ],
       "local": true,
       "anonymous": false,
       "typedef": false,
       "page": "src__scriptings__Lua__luaScripting__LuaScriptingModelAndRegistry.cpp.md",
-      "anchor": "type-l4362-medicalsample"
+      "anchor": "type-l4543-medicalsample"
     },
     {
-      "id": "src/scriptings/Lua/luaScripting/LuaScriptingModelAndRegistry.cpp:4516:<fonction lua_trainModel@L1802>::<fonction bloc@L1827>::<fonction if@L4312>::DetectionValidation",
+      "id": "src/scriptings/Lua/luaScripting/LuaScriptingModelAndRegistry.cpp:4697:<fonction lua_trainModel@L1983>::<fonction bloc@L2008>::<fonction if@L4493>::DetectionValidation",
       "source": "src/scriptings/Lua/luaScripting/LuaScriptingModelAndRegistry.cpp",
-      "line": 4516,
+      "line": 4697,
       "kind": "struct",
       "name": "DetectionValidation",
       "scope": [
-        "<fonction lua_trainModel@L1802>",
-        "<fonction bloc@L1827>",
-        "<fonction if@L4312>"
+        "<fonction lua_trainModel@L1983>",
+        "<fonction bloc@L2008>",
+        "<fonction if@L4493>"
       ],
       "local": true,
       "anonymous": false,
       "typedef": false,
       "page": "src__scriptings__Lua__luaScripting__LuaScriptingModelAndRegistry.cpp.md",
-      "anchor": "type-l4516-detectionvalidation"
+      "anchor": "type-l4697-detectionvalidation"
     },
     {
-      "id": "src/scriptings/Lua/luaScripting/LuaScriptingModelAndRegistry.cpp:5049:<fonction lua_trainModel@L1802>::<fonction bloc@L1827>::<fonction if@L4768>::ValStats",
+      "id": "src/scriptings/Lua/luaScripting/LuaScriptingModelAndRegistry.cpp:5230:<fonction lua_trainModel@L1983>::<fonction bloc@L2008>::<fonction if@L4949>::ValStats",
       "source": "src/scriptings/Lua/luaScripting/LuaScriptingModelAndRegistry.cpp",
-      "line": 5049,
+      "line": 5230,
       "kind": "struct",
       "name": "ValStats",
       "scope": [
-        "<fonction lua_trainModel@L1802>",
-        "<fonction bloc@L1827>",
-        "<fonction if@L4768>"
+        "<fonction lua_trainModel@L1983>",
+        "<fonction bloc@L2008>",
+        "<fonction if@L4949>"
       ],
       "local": true,
       "anonymous": false,
       "typedef": false,
       "page": "src__scriptings__Lua__luaScripting__LuaScriptingModelAndRegistry.cpp.md",
-      "anchor": "type-l5049-valstats"
+      "anchor": "type-l5230-valstats"
     },
     {
-      "id": "src/scriptings/Lua/luaScripting/LuaScriptingModelAndRegistry.cpp:5676:<fonction lua_trainModel@L1802>::<fonction bloc@L1827>::<fonction if@L5506>::TextValidationWindow",
+      "id": "src/scriptings/Lua/luaScripting/LuaScriptingModelAndRegistry.cpp:5857:<fonction lua_trainModel@L1983>::<fonction bloc@L2008>::<fonction if@L5687>::TextValidationWindow",
       "source": "src/scriptings/Lua/luaScripting/LuaScriptingModelAndRegistry.cpp",
-      "line": 5676,
+      "line": 5857,
       "kind": "struct",
       "name": "TextValidationWindow",
       "scope": [
-        "<fonction lua_trainModel@L1802>",
-        "<fonction bloc@L1827>",
-        "<fonction if@L5506>"
+        "<fonction lua_trainModel@L1983>",
+        "<fonction bloc@L2008>",
+        "<fonction if@L5687>"
       ],
       "local": true,
       "anonymous": false,
       "typedef": false,
       "page": "src__scriptings__Lua__luaScripting__LuaScriptingModelAndRegistry.cpp.md",
-      "anchor": "type-l5676-textvalidationwindow"
+      "anchor": "type-l5857-textvalidationwindow"
     },
     {
-      "id": "src/scriptings/Lua/luaScripting/LuaScriptingModelAndRegistry.cpp:6262:<fonction lua_archDtypes@L6261>::DtInfo",
+      "id": "src/scriptings/Lua/luaScripting/LuaScriptingModelAndRegistry.cpp:6479:<fonction lua_archDtypes@L6478>::DtInfo",
       "source": "src/scriptings/Lua/luaScripting/LuaScriptingModelAndRegistry.cpp",
-      "line": 6262,
+      "line": 6479,
       "kind": "struct",
       "name": "DtInfo",
       "scope": [
-        "<fonction lua_archDtypes@L6261>"
+        "<fonction lua_archDtypes@L6478>"
       ],
       "local": true,
       "anonymous": false,
       "typedef": false,
       "page": "src__scriptings__Lua__luaScripting__LuaScriptingModelAndRegistry.cpp.md",
-      "anchor": "type-l6262-dtinfo"
+      "anchor": "type-l6479-dtinfo"
     },
     {
       "id": "src/scriptings/Lua/luaScripting/LuaScriptingRuntimeAndViz.cpp:61:<namespace anonyme@L51>::ModelInitAnimation",
@@ -7217,6 +7740,92 @@
       "typedef": false,
       "page": "src__scriptings__Lua__luaScripting__LuaScriptingRuntimeAndViz.cpp.md",
       "anchor": "type-l61-modelinitanimation"
+    },
+    {
+      "id": "src/scriptings/REST/RestScripting.cpp:26:<namespace anonyme@L22>::Signals",
+      "source": "src/scriptings/REST/RestScripting.cpp",
+      "line": 26,
+      "kind": "struct",
+      "name": "Signals",
+      "scope": [
+        "<namespace anonyme@L22>"
+      ],
+      "local": false,
+      "anonymous": false,
+      "typedef": false,
+      "page": "src__scriptings__REST__RestScripting.cpp.md",
+      "anchor": "type-l26-signals"
+    },
+    {
+      "id": "src/scriptings/REST/RestScripting.cpp:46:<namespace anonyme@L22>::Descriptor",
+      "source": "src/scriptings/REST/RestScripting.cpp",
+      "line": 46,
+      "kind": "struct",
+      "name": "Descriptor",
+      "scope": [
+        "<namespace anonyme@L22>"
+      ],
+      "local": false,
+      "anonymous": false,
+      "typedef": false,
+      "page": "src__scriptings__REST__RestScripting.cpp.md",
+      "anchor": "type-l46-descriptor"
+    },
+    {
+      "id": "src/scriptings/REST/RestScripting.cpp:54:<namespace anonyme@L22>::HttpError",
+      "source": "src/scriptings/REST/RestScripting.cpp",
+      "line": 54,
+      "kind": "struct",
+      "name": "HttpError",
+      "scope": [
+        "<namespace anonyme@L22>"
+      ],
+      "local": false,
+      "anonymous": false,
+      "typedef": false,
+      "page": "src__scriptings__REST__RestScripting.cpp.md",
+      "anchor": "type-l54-httperror"
+    },
+    {
+      "id": "src/scriptings/REST/RestScripting.cpp:59:<namespace anonyme@L22>::Request",
+      "source": "src/scriptings/REST/RestScripting.cpp",
+      "line": 59,
+      "kind": "struct",
+      "name": "Request",
+      "scope": [
+        "<namespace anonyme@L22>"
+      ],
+      "local": false,
+      "anonymous": false,
+      "typedef": false,
+      "page": "src__scriptings__REST__RestScripting.cpp.md",
+      "anchor": "type-l59-request"
+    },
+    {
+      "id": "src/scriptings/REST/RestScripting.hpp:13:RestOptions",
+      "source": "src/scriptings/REST/RestScripting.hpp",
+      "line": 13,
+      "kind": "struct",
+      "name": "RestOptions",
+      "scope": [],
+      "local": false,
+      "anonymous": false,
+      "typedef": false,
+      "page": "src__scriptings__REST__RestScripting.hpp.md",
+      "anchor": "type-l13-restoptions"
+    },
+    {
+      "id": "src/scriptings/REST/RestScripting.hpp:22:RestScripting",
+      "source": "src/scriptings/REST/RestScripting.hpp",
+      "line": 22,
+      "kind": "class",
+      "name": "RestScripting",
+      "scope": [],
+      "local": false,
+      "anonymous": false,
+      "typedef": false,
+      "page": "src__scriptings__REST__RestScripting.hpp.md",
+      "anchor": "type-l22-restscripting"
     },
     {
       "id": "src/scriptings/Rust/rustScripting/RustScripting.hpp:11:RustScripting",
@@ -7331,6 +7940,22 @@
       "anchor": "type-l53-state"
     },
     {
+      "id": "src/viz/BrandAssets.hpp:8:Mimir::Viz::BrandRaster",
+      "source": "src/viz/BrandAssets.hpp",
+      "line": 8,
+      "kind": "struct",
+      "name": "BrandRaster",
+      "scope": [
+        "Mimir",
+        "Viz"
+      ],
+      "local": false,
+      "anonymous": false,
+      "typedef": false,
+      "page": "src__viz__BrandAssets.hpp.md",
+      "anchor": "type-l8-brandraster"
+    },
+    {
       "id": "src/viz/CommandCardLayout.hpp:12:mimir::viz::CommandCardRect",
       "source": "src/viz/CommandCardLayout.hpp",
       "line": 12,
@@ -7377,6 +8002,36 @@
       "typedef": false,
       "page": "src__viz__CommandCardLayout.hpp.md",
       "anchor": "type-l24-commandcardlayout"
+    },
+    {
+      "id": "src/viz/ComponentUsage.hpp:8:MimirViz::ComponentUsage",
+      "source": "src/viz/ComponentUsage.hpp",
+      "line": 8,
+      "kind": "struct",
+      "name": "ComponentUsage",
+      "scope": [
+        "MimirViz"
+      ],
+      "local": false,
+      "anonymous": false,
+      "typedef": false,
+      "page": "src__viz__ComponentUsage.hpp.md",
+      "anchor": "type-l8-componentusage"
+    },
+    {
+      "id": "src/viz/ComponentUsageTree.hpp:28:MimirViz::UsageTreeNode",
+      "source": "src/viz/ComponentUsageTree.hpp",
+      "line": 28,
+      "kind": "struct",
+      "name": "UsageTreeNode",
+      "scope": [
+        "MimirViz"
+      ],
+      "local": false,
+      "anonymous": false,
+      "typedef": false,
+      "page": "src__viz__ComponentUsageTree.hpp.md",
+      "anchor": "type-l28-usagetreenode"
     },
     {
       "id": "src/viz/FeatureProbe.hpp:8:FeatureProbe::Result",
@@ -8059,9 +8714,9 @@
       "anchor": "type-l33-fusionblock"
     },
     {
-      "id": "src/viz/ModelGraphLanes.hpp:83:Mimir::Viz::ModelGraphCardText",
+      "id": "src/viz/ModelGraphLanes.hpp:86:Mimir::Viz::ModelGraphCardText",
       "source": "src/viz/ModelGraphLanes.hpp",
-      "line": 83,
+      "line": 86,
       "kind": "struct",
       "name": "ModelGraphCardText",
       "scope": [
@@ -8072,12 +8727,12 @@
       "anonymous": false,
       "typedef": false,
       "page": "src__viz__ModelGraphLanes.hpp.md",
-      "anchor": "type-l83-modelgraphcardtext"
+      "anchor": "type-l86-modelgraphcardtext"
     },
     {
-      "id": "src/viz/ModelGraphLanes.hpp:132:Mimir::Viz::ModelGraphExportSections",
+      "id": "src/viz/ModelGraphLanes.hpp:135:Mimir::Viz::ModelGraphExportSections",
       "source": "src/viz/ModelGraphLanes.hpp",
-      "line": 132,
+      "line": 135,
       "kind": "struct",
       "name": "ModelGraphExportSections",
       "scope": [
@@ -8088,12 +8743,12 @@
       "anonymous": false,
       "typedef": false,
       "page": "src__viz__ModelGraphLanes.hpp.md",
-      "anchor": "type-l132-modelgraphexportsections"
+      "anchor": "type-l135-modelgraphexportsections"
     },
     {
-      "id": "src/viz/ModelGraphLanes.hpp:133:Mimir::Viz::ModelGraphExportSections::Section",
+      "id": "src/viz/ModelGraphLanes.hpp:136:Mimir::Viz::ModelGraphExportSections::Section",
       "source": "src/viz/ModelGraphLanes.hpp",
-      "line": 133,
+      "line": 136,
       "kind": "struct",
       "name": "Section",
       "scope": [
@@ -8105,12 +8760,12 @@
       "anonymous": false,
       "typedef": false,
       "page": "src__viz__ModelGraphLanes.hpp.md",
-      "anchor": "type-l133-section"
+      "anchor": "type-l136-section"
     },
     {
-      "id": "src/viz/ModelMetricsTable.hpp:34:MimirViz::MetricsTableRow",
+      "id": "src/viz/ModelMetricsTable.hpp:44:MimirViz::MetricsTableRow",
       "source": "src/viz/ModelMetricsTable.hpp",
-      "line": 34,
+      "line": 44,
       "kind": "struct",
       "name": "MetricsTableRow",
       "scope": [
@@ -8120,7 +8775,7 @@
       "anonymous": false,
       "typedef": false,
       "page": "src__viz__ModelMetricsTable.hpp.md",
-      "anchor": "type-l34-metricstablerow"
+      "anchor": "type-l44-metricstablerow"
     },
     {
       "id": "src/viz/NeuronNetwork.hpp:17:mimir::viz::NeuronLayer",
@@ -8971,6 +9626,22 @@
       "anchor": "type-l11-trainingcapture"
     },
     {
+      "id": "src/viz/ValidationFeedback.hpp:24:Mimir::Viz::ValidationFeedbackDisplay",
+      "source": "src/viz/ValidationFeedback.hpp",
+      "line": 24,
+      "kind": "struct",
+      "name": "ValidationFeedbackDisplay",
+      "scope": [
+        "Mimir",
+        "Viz"
+      ],
+      "local": false,
+      "anonymous": false,
+      "typedef": false,
+      "page": "src__viz__ValidationFeedback.hpp.md",
+      "anchor": "type-l24-validationfeedbackdisplay"
+    },
+    {
       "id": "src/viz/WebHost.cpp:41:mimir::viz::WebHost",
       "source": "src/viz/WebHost.cpp",
       "line": 41,
@@ -9003,24 +9674,24 @@
       "anchor": "type-l5-blocktoolbarlayout"
     },
     {
-      "id": "src/viz/backends/QtDesktop.cpp:27:<namespace anonyme@L17>::Canvas",
+      "id": "src/viz/backends/QtDesktop.cpp:28:<namespace anonyme@L18>::Canvas",
       "source": "src/viz/backends/QtDesktop.cpp",
-      "line": 27,
+      "line": 28,
       "kind": "class",
       "name": "Canvas",
       "scope": [
-        "<namespace anonyme@L17>"
+        "<namespace anonyme@L18>"
       ],
       "local": false,
       "anonymous": false,
       "typedef": false,
       "page": "src__viz__backends__QtDesktop.cpp.md",
-      "anchor": "type-l27-canvas"
+      "anchor": "type-l28-canvas"
     },
     {
-      "id": "src/viz/backends/QtDesktop.cpp:73:Workbench",
+      "id": "src/viz/backends/QtDesktop.cpp:74:Workbench",
       "source": "src/viz/backends/QtDesktop.cpp",
-      "line": 73,
+      "line": 74,
       "kind": "class",
       "name": "Workbench",
       "scope": [],
@@ -9028,22 +9699,22 @@
       "anonymous": false,
       "typedef": false,
       "page": "src__viz__backends__QtDesktop.cpp.md",
-      "anchor": "type-l73-workbench"
+      "anchor": "type-l74-workbench"
     },
     {
-      "id": "src/viz/backends/SfmlVizWindow.cpp:6:<namespace anonyme@L5>::SfmlVizWindow",
+      "id": "src/viz/backends/SfmlVizWindow.cpp:7:<namespace anonyme@L6>::SfmlVizWindow",
       "source": "src/viz/backends/SfmlVizWindow.cpp",
-      "line": 6,
+      "line": 7,
       "kind": "class",
       "name": "SfmlVizWindow",
       "scope": [
-        "<namespace anonyme@L5>"
+        "<namespace anonyme@L6>"
       ],
       "local": false,
       "anonymous": false,
       "typedef": false,
       "page": "src__viz__backends__SfmlVizWindow.cpp.md",
-      "anchor": "type-l6-sfmlvizwindow"
+      "anchor": "type-l7-sfmlvizwindow"
     },
     {
       "id": "src/viz/renderers/CairoScene.hpp:11:mimir::viz::cairo_scene::ImageCache",
@@ -9101,6 +9772,51 @@
       "anchor": "type-l12-imagecache"
     },
     {
+      "id": "Tests/bench_lumen_conditioning.cpp:13:<namespace anonyme@L12>::ConditioningProbe",
+      "source": "Tests/bench_lumen_conditioning.cpp",
+      "line": 13,
+      "kind": "class",
+      "name": "ConditioningProbe",
+      "scope": [
+        "<namespace anonyme@L12>"
+      ],
+      "local": false,
+      "anonymous": false,
+      "typedef": false,
+      "page": "Tests__bench_lumen_conditioning.cpp.md",
+      "anchor": "type-l13-conditioningprobe"
+    },
+    {
+      "id": "Tests/bench_lumen_conditioning.cpp:32:<namespace anonyme@L12>::Snapshot",
+      "source": "Tests/bench_lumen_conditioning.cpp",
+      "line": 32,
+      "kind": "struct",
+      "name": "Snapshot",
+      "scope": [
+        "<namespace anonyme@L12>"
+      ],
+      "local": false,
+      "anonymous": false,
+      "typedef": false,
+      "page": "Tests__bench_lumen_conditioning.cpp.md",
+      "anchor": "type-l32-snapshot"
+    },
+    {
+      "id": "Tests/bench_memory_traffic.cpp:12:<namespace anonyme@L11>::Traffic",
+      "source": "Tests/bench_memory_traffic.cpp",
+      "line": 12,
+      "kind": "struct",
+      "name": "Traffic",
+      "scope": [
+        "<namespace anonyme@L11>"
+      ],
+      "local": false,
+      "anonymous": false,
+      "typedef": false,
+      "page": "Tests__bench_memory_traffic.cpp.md",
+      "anchor": "type-l12-traffic"
+    },
+    {
       "id": "Tests/checkpoint_test_fixture.hpp:13:CheckpointTest::Directory",
       "source": "Tests/checkpoint_test_fixture.hpp",
       "line": 13,
@@ -9116,6 +9832,19 @@
       "anchor": "type-l13-directory"
     },
     {
+      "id": "Tests/diffusion_reference_values.hpp:7:SamplingReference",
+      "source": "Tests/diffusion_reference_values.hpp",
+      "line": 7,
+      "kind": "struct",
+      "name": "SamplingReference",
+      "scope": [],
+      "local": false,
+      "anonymous": false,
+      "typedef": false,
+      "page": "Tests__diffusion_reference_values.hpp.md",
+      "anchor": "type-l7-samplingreference"
+    },
+    {
       "id": "Tests/optimizer_opencl_reference.cpp:13:OpenCLReference",
       "source": "Tests/optimizer_opencl_reference.cpp",
       "line": 13,
@@ -9127,6 +9856,21 @@
       "typedef": false,
       "page": "Tests__optimizer_opencl_reference.cpp.md",
       "anchor": "type-l13-openclreference"
+    },
+    {
+      "id": "Tests/test_adapter_targets.cpp:295:<fonction main@L289>::Cleanup",
+      "source": "Tests/test_adapter_targets.cpp",
+      "line": 295,
+      "kind": "struct",
+      "name": "Cleanup",
+      "scope": [
+        "<fonction main@L289>"
+      ],
+      "local": true,
+      "anonymous": false,
+      "typedef": false,
+      "page": "Tests__test_adapter_targets.cpp.md",
+      "anchor": "type-l295-cleanup"
     },
     {
       "id": "Tests/test_annotation_conventions_overlay.cpp:23:Frame",
@@ -9224,6 +9968,19 @@
       "typedef": false,
       "page": "Tests__test_attention_layers.cpp.md",
       "anchor": "type-l15-acceleration"
+    },
+    {
+      "id": "Tests/test_backward_staging.cpp:122:Controlled",
+      "source": "Tests/test_backward_staging.cpp",
+      "line": 122,
+      "kind": "class",
+      "name": "Controlled",
+      "scope": [],
+      "local": false,
+      "anonymous": false,
+      "typedef": false,
+      "page": "Tests__test_backward_staging.cpp.md",
+      "anchor": "type-l122-controlled"
     },
     {
       "id": "Tests/test_bridge_api.cpp:276:<fonction testJsBridge@L221>::<fonction bloc@L275>::RestorePermissions",
@@ -9401,19 +10158,35 @@
       "anchor": "type-l15-cpuprobe"
     },
     {
-      "id": "Tests/test_dataset_annotations.cpp:48:<fonction main@L33>::Cleanup",
+      "id": "Tests/test_csharp_bridge.cpp:15:<fonction main@L9>::<fonction bloc@L11>::RuntimeCleanup",
+      "source": "Tests/test_csharp_bridge.cpp",
+      "line": 15,
+      "kind": "struct",
+      "name": "RuntimeCleanup",
+      "scope": [
+        "<fonction main@L9>",
+        "<fonction bloc@L11>"
+      ],
+      "local": true,
+      "anonymous": false,
+      "typedef": false,
+      "page": "Tests__test_csharp_bridge.cpp.md",
+      "anchor": "type-l15-runtimecleanup"
+    },
+    {
+      "id": "Tests/test_dataset_annotations.cpp:49:<fonction main@L34>::Cleanup",
       "source": "Tests/test_dataset_annotations.cpp",
-      "line": 48,
+      "line": 49,
       "kind": "struct",
       "name": "Cleanup",
       "scope": [
-        "<fonction main@L33>"
+        "<fonction main@L34>"
       ],
       "local": true,
       "anonymous": false,
       "typedef": false,
       "page": "Tests__test_dataset_annotations.cpp.md",
-      "anchor": "type-l48-cleanup"
+      "anchor": "type-l49-cleanup"
     },
     {
       "id": "Tests/test_dataset_index.cpp:15:<fonction main@L11>::Cleanup",
@@ -9534,6 +10307,19 @@
       "anchor": "type-l10-temporarytree"
     },
     {
+      "id": "Tests/test_exact_parameter_cache.cpp:7:FakeBuffer",
+      "source": "Tests/test_exact_parameter_cache.cpp",
+      "line": 7,
+      "kind": "struct",
+      "name": "FakeBuffer",
+      "scope": [],
+      "local": false,
+      "anonymous": false,
+      "typedef": false,
+      "page": "Tests__test_exact_parameter_cache.cpp.md",
+      "anchor": "type-l7-fakebuffer"
+    },
+    {
       "id": "Tests/test_execution_calibration.cpp:15:Timed",
       "source": "Tests/test_execution_calibration.cpp",
       "line": 15,
@@ -9601,19 +10387,80 @@
       "anchor": "type-l23-simulated"
     },
     {
-      "id": "Tests/test_gpu_pointwise_fusion.cpp:97:<fonction packing@L96>::BoundedDevice",
+      "id": "Tests/test_gpu_pointwise_fusion.cpp:123:<fonction packing@L122>::BoundedDevice",
       "source": "Tests/test_gpu_pointwise_fusion.cpp",
-      "line": 97,
+      "line": 123,
       "kind": "struct",
       "name": "BoundedDevice",
       "scope": [
-        "<fonction packing@L96>"
+        "<fonction packing@L122>"
       ],
       "local": true,
       "anonymous": false,
       "typedef": false,
       "page": "Tests__test_gpu_pointwise_fusion.cpp.md",
-      "anchor": "type-l97-boundeddevice"
+      "anchor": "type-l123-boundeddevice"
+    },
+    {
+      "id": "Tests/test_htop_layout.cpp:142:<namespace anonyme@L19>::<fonction bloc@L137>::Pty",
+      "source": "Tests/test_htop_layout.cpp",
+      "line": 142,
+      "kind": "struct",
+      "name": "Pty",
+      "scope": [
+        "<namespace anonyme@L19>",
+        "<fonction bloc@L137>"
+      ],
+      "local": true,
+      "anonymous": false,
+      "typedef": false,
+      "page": "Tests__test_htop_layout.cpp.md",
+      "anchor": "type-l142-pty"
+    },
+    {
+      "id": "Tests/test_htop_metrics_input.cpp:21:AsyncMonitorPreviewTestAccess",
+      "source": "Tests/test_htop_metrics_input.cpp",
+      "line": 21,
+      "kind": "struct",
+      "name": "AsyncMonitorPreviewTestAccess",
+      "scope": [],
+      "local": false,
+      "anonymous": false,
+      "typedef": false,
+      "page": "Tests__test_htop_metrics_input.cpp.md",
+      "anchor": "type-l21-asyncmonitorpreviewtestaccess"
+    },
+    {
+      "id": "Tests/test_htop_metrics_input.cpp:59:<fonction main@L49>::<fonction bloc@L53>::Pty",
+      "source": "Tests/test_htop_metrics_input.cpp",
+      "line": 59,
+      "kind": "struct",
+      "name": "Pty",
+      "scope": [
+        "<fonction main@L49>",
+        "<fonction bloc@L53>"
+      ],
+      "local": true,
+      "anonymous": false,
+      "typedef": false,
+      "page": "Tests__test_htop_metrics_input.cpp.md",
+      "anchor": "type-l59-pty"
+    },
+    {
+      "id": "Tests/test_htop_metrics_input.cpp:79:<fonction main@L49>::<fonction bloc@L53>::ReaderCleanup",
+      "source": "Tests/test_htop_metrics_input.cpp",
+      "line": 79,
+      "kind": "struct",
+      "name": "ReaderCleanup",
+      "scope": [
+        "<fonction main@L49>",
+        "<fonction bloc@L53>"
+      ],
+      "local": true,
+      "anonymous": false,
+      "typedef": false,
+      "page": "Tests__test_htop_metrics_input.cpp.md",
+      "anchor": "type-l79-readercleanup"
     },
     {
       "id": "Tests/test_htop_model_graph.cpp:10:AsyncMonitorPreviewTestAccess",
@@ -9735,6 +10582,49 @@
       "anchor": "type-l10-asyncmonitorpreviewtestaccess"
     },
     {
+      "id": "Tests/test_low_rank_adapters.cpp:336:<fonction main@L327>::Cleanup",
+      "source": "Tests/test_low_rank_adapters.cpp",
+      "line": 336,
+      "kind": "struct",
+      "name": "Cleanup",
+      "scope": [
+        "<fonction main@L327>"
+      ],
+      "local": true,
+      "anonymous": false,
+      "typedef": false,
+      "page": "Tests__test_low_rank_adapters.cpp.md",
+      "anchor": "type-l336-cleanup"
+    },
+    {
+      "id": "Tests/test_lua_lumen_viz.cpp:9:AsyncMonitorPreviewTestAccess",
+      "source": "Tests/test_lua_lumen_viz.cpp",
+      "line": 9,
+      "kind": "struct",
+      "name": "AsyncMonitorPreviewTestAccess",
+      "scope": [],
+      "local": false,
+      "anonymous": false,
+      "typedef": false,
+      "page": "Tests__test_lua_lumen_viz.cpp.md",
+      "anchor": "type-l9-asyncmonitorpreviewtestaccess"
+    },
+    {
+      "id": "Tests/test_lua_lumen_viz.cpp:66:<fonction main@L56>::ContextCleanup",
+      "source": "Tests/test_lua_lumen_viz.cpp",
+      "line": 66,
+      "kind": "struct",
+      "name": "ContextCleanup",
+      "scope": [
+        "<fonction main@L56>"
+      ],
+      "local": true,
+      "anonymous": false,
+      "typedef": false,
+      "page": "Tests__test_lua_lumen_viz.cpp.md",
+      "anchor": "type-l66-contextcleanup"
+    },
+    {
       "id": "Tests/test_lua_vae_text_viz.cpp:7:AsyncMonitorPreviewTestAccess",
       "source": "Tests/test_lua_vae_text_viz.cpp",
       "line": 7,
@@ -9746,6 +10636,36 @@
       "typedef": false,
       "page": "Tests__test_lua_vae_text_viz.cpp.md",
       "anchor": "type-l7-asyncmonitorpreviewtestaccess"
+    },
+    {
+      "id": "Tests/test_lumen_backend_parity.cpp:35:<namespace anonyme@L18>::RecordedVulkan",
+      "source": "Tests/test_lumen_backend_parity.cpp",
+      "line": 35,
+      "kind": "class",
+      "name": "RecordedVulkan",
+      "scope": [
+        "<namespace anonyme@L18>"
+      ],
+      "local": false,
+      "anonymous": false,
+      "typedef": false,
+      "page": "Tests__test_lumen_backend_parity.cpp.md",
+      "anchor": "type-l35-recordedvulkan"
+    },
+    {
+      "id": "Tests/test_lumen_denoiser_learning.cpp:15:<namespace anonyme@L14>::Example",
+      "source": "Tests/test_lumen_denoiser_learning.cpp",
+      "line": 15,
+      "kind": "struct",
+      "name": "Example",
+      "scope": [
+        "<namespace anonyme@L14>"
+      ],
+      "local": false,
+      "anonymous": false,
+      "typedef": false,
+      "page": "Tests__test_lumen_denoiser_learning.cpp.md",
+      "anchor": "type-l15-example"
     },
     {
       "id": "Tests/test_lumen_diffusion_structure.cpp:23:TestableLumenModel",
@@ -9787,6 +10707,36 @@
       "typedef": false,
       "page": "Tests__test_lumen_vae_text_tokenization.cpp.md",
       "anchor": "type-l34-cleanup"
+    },
+    {
+      "id": "Tests/test_memory_traffic.cpp:14:<namespace anonyme@L8>::Fixture",
+      "source": "Tests/test_memory_traffic.cpp",
+      "line": 14,
+      "kind": "struct",
+      "name": "Fixture",
+      "scope": [
+        "<namespace anonyme@L8>"
+      ],
+      "local": false,
+      "anonymous": false,
+      "typedef": false,
+      "page": "Tests__test_memory_traffic.cpp.md",
+      "anchor": "type-l14-fixture"
+    },
+    {
+      "id": "Tests/test_memory_traffic.cpp:40:<namespace anonyme@L8>::Reference",
+      "source": "Tests/test_memory_traffic.cpp",
+      "line": 40,
+      "kind": "struct",
+      "name": "Reference",
+      "scope": [
+        "<namespace anonyme@L8>"
+      ],
+      "local": false,
+      "anonymous": false,
+      "typedef": false,
+      "page": "Tests__test_memory_traffic.cpp.md",
+      "anchor": "type-l40-reference"
     },
     {
       "id": "Tests/test_metrics_batch.cpp:10:<fonction main@L7>::Cleanup",
@@ -9847,9 +10797,9 @@
       "anchor": "type-l11-asyncmonitorpreviewtestaccess"
     },
     {
-      "id": "Tests/test_model_metrics_table.cpp:55:<fonction main@L21>::Cleanup",
+      "id": "Tests/test_model_metrics_table.cpp:62:<fonction main@L21>::Cleanup",
       "source": "Tests/test_model_metrics_table.cpp",
-      "line": 55,
+      "line": 62,
       "kind": "struct",
       "name": "Cleanup",
       "scope": [
@@ -9859,7 +10809,23 @@
       "anonymous": false,
       "typedef": false,
       "page": "Tests__test_model_metrics_table.cpp.md",
-      "anchor": "type-l55-cleanup"
+      "anchor": "type-l62-cleanup"
+    },
+    {
+      "id": "Tests/test_native_bridge_session.cpp:47:<fonction main@L37>::<fonction bloc@L43>::RestoreContext",
+      "source": "Tests/test_native_bridge_session.cpp",
+      "line": 47,
+      "kind": "struct",
+      "name": "RestoreContext",
+      "scope": [
+        "<fonction main@L37>",
+        "<fonction bloc@L43>"
+      ],
+      "local": true,
+      "anonymous": false,
+      "typedef": false,
+      "page": "Tests__test_native_bridge_session.cpp.md",
+      "anchor": "type-l47-restorecontext"
     },
     {
       "id": "Tests/test_optimizer_portable_simd.cpp:8:State",
@@ -9970,6 +10936,32 @@
       "anchor": "type-l12-runresult"
     },
     {
+      "id": "Tests/test_planner_execution_usage.cpp:8:UsageModel",
+      "source": "Tests/test_planner_execution_usage.cpp",
+      "line": 8,
+      "kind": "struct",
+      "name": "UsageModel",
+      "scope": [],
+      "local": false,
+      "anonymous": false,
+      "typedef": false,
+      "page": "Tests__test_planner_execution_usage.cpp.md",
+      "anchor": "type-l8-usagemodel"
+    },
+    {
+      "id": "Tests/test_planner_execution_usage.cpp:14:UsageLumen",
+      "source": "Tests/test_planner_execution_usage.cpp",
+      "line": 14,
+      "kind": "struct",
+      "name": "UsageLumen",
+      "scope": [],
+      "local": false,
+      "anonymous": false,
+      "typedef": false,
+      "page": "Tests__test_planner_execution_usage.cpp.md",
+      "anchor": "type-l14-usagelumen"
+    },
+    {
       "id": "Tests/test_portable_native_ops.cpp:129:FormulaAttentionGeometry",
       "source": "Tests/test_portable_native_ops.cpp",
       "line": 129,
@@ -10007,6 +10999,34 @@
       "typedef": false,
       "page": "Tests__test_portable_work_budget.cpp.md",
       "anchor": "type-l13-countingdevice"
+    },
+    {
+      "id": "Tests/test_producer_fusion.cpp:21:ProducerKernelReference::Index",
+      "source": "Tests/test_producer_fusion.cpp",
+      "line": 21,
+      "kind": "struct",
+      "name": "Index",
+      "scope": [
+        "ProducerKernelReference"
+      ],
+      "local": false,
+      "anonymous": false,
+      "typedef": false,
+      "page": "Tests__test_producer_fusion.cpp.md",
+      "anchor": "type-l21-index"
+    },
+    {
+      "id": "Tests/test_producer_fusion.cpp:54:Fixture",
+      "source": "Tests/test_producer_fusion.cpp",
+      "line": 54,
+      "kind": "struct",
+      "name": "Fixture",
+      "scope": [],
+      "local": false,
+      "anonymous": false,
+      "typedef": false,
+      "page": "Tests__test_producer_fusion.cpp.md",
+      "anchor": "type-l54-fixture"
     },
     {
       "id": "Tests/test_reconstruction_runtime.cpp:29:FailingLossRuntime",
@@ -10426,9 +11446,9 @@
       "anchor": "type-l13-assessment"
     },
     {
-      "id": "Tests/test_viz_events.cpp:28:EventWindow",
+      "id": "Tests/test_viz_events.cpp:32:EventWindow",
       "source": "Tests/test_viz_events.cpp",
-      "line": 28,
+      "line": 32,
       "kind": "class",
       "name": "EventWindow",
       "scope": [],
@@ -10436,12 +11456,12 @@
       "anonymous": false,
       "typedef": false,
       "page": "Tests__test_viz_events.cpp.md",
-      "anchor": "type-l28-eventwindow"
+      "anchor": "type-l32-eventwindow"
     },
     {
-      "id": "Tests/test_viz_events.cpp:57:VisualizerEventTestAccess",
+      "id": "Tests/test_viz_events.cpp:61:VisualizerEventTestAccess",
       "source": "Tests/test_viz_events.cpp",
-      "line": 57,
+      "line": 61,
       "kind": "struct",
       "name": "VisualizerEventTestAccess",
       "scope": [],
@@ -10449,22 +11469,35 @@
       "anonymous": false,
       "typedef": false,
       "page": "Tests__test_viz_events.cpp.md",
-      "anchor": "type-l57-visualizereventtestaccess"
+      "anchor": "type-l61-visualizereventtestaccess"
     },
     {
-      "id": "Tests/test_viz_events.cpp:2282:<fonction main@L2273>::Cleanup",
+      "id": "Tests/test_viz_events.cpp:2418:<fonction main@L2409>::Cleanup",
       "source": "Tests/test_viz_events.cpp",
-      "line": 2282,
+      "line": 2418,
       "kind": "struct",
       "name": "Cleanup",
       "scope": [
-        "<fonction main@L2273>"
+        "<fonction main@L2409>"
       ],
       "local": true,
       "anonymous": false,
       "typedef": false,
       "page": "Tests__test_viz_events.cpp.md",
-      "anchor": "type-l2282-cleanup"
+      "anchor": "type-l2418-cleanup"
+    },
+    {
+      "id": "Tests/test_viz_execution_parity.cpp:5:ObservedModel",
+      "source": "Tests/test_viz_execution_parity.cpp",
+      "line": 5,
+      "kind": "struct",
+      "name": "ObservedModel",
+      "scope": [],
+      "local": false,
+      "anonymous": false,
+      "typedef": false,
+      "page": "Tests__test_viz_execution_parity.cpp.md",
+      "anchor": "type-l5-observedmodel"
     },
     {
       "id": "Tests/test_vulkan_shader_paths.cpp:16:<fonction main@L11>::Cleanup",
@@ -10530,20 +11563,20 @@
       "anchor": "type-l39-cleanup"
     },
     {
-      "id": "scripts/benchmarks/colab_real_model.cpp:233:<fonction main@L189>::<fonction bloc@L192>::Data",
+      "id": "scripts/benchmarks/colab_real_model.cpp:234:<fonction main@L190>::<fonction bloc@L193>::Data",
       "source": "scripts/benchmarks/colab_real_model.cpp",
-      "line": 233,
+      "line": 234,
       "kind": "struct",
       "name": "Data",
       "scope": [
-        "<fonction main@L189>",
-        "<fonction bloc@L192>"
+        "<fonction main@L190>",
+        "<fonction bloc@L193>"
       ],
       "local": true,
       "anonymous": false,
       "typedef": false,
       "page": "scripts__benchmarks__colab_real_model.cpp.md",
-      "anchor": "type-l233-data"
+      "anchor": "type-l234-data"
     }
   ],
   "macro_directives": []

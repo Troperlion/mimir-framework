@@ -10,9 +10,10 @@ namespace RuntimeCpuLowPrecision {
 enum class Kind { Int8, BF16, F16 };
 // MIMIR_CPU_LOW_PRECISION=auto|scalar|avx2|vnni|avx512bf16|amx.
 // A forced incompatible/unavailable path throws std::invalid_argument.
-// Auto AVX2 BF16/F16 expansion is enabled only for large single-row GEMV;
-// batched AVX2 shapes return scalar so callers can retain their faster packed
-// FP32 GEMM after rounding. The direct avx2 path remains explicitly selectable.
+// Auto AVX2 BF16/F16 expansion is enabled for single-row GEMV (k >= 64).
+// Other floating shapes fall back to "fp32": expand each operand once, then
+// use ordered SIMD GEMM. "scalar" remains the explicit scalar implementation.
+// The direct avx2 path remains explicitly selectable.
 // Auto AMX also depends on geometry and Linux permission; it never changes
 // the global machine configuration. Returns a literal static backend name.
 const char* selectedBackend(Kind kind,std::size_t m=16,std::size_t n=16,std::size_t k=64);

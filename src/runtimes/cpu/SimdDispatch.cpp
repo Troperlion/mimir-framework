@@ -131,6 +131,23 @@ template<bool Fused>void axpyScalar(float* c,const float* a,float scale,std::siz
 }
 
 #ifdef MIMIR_SIMD_MULTIVERSION
+// Masked tails keep short output dimensions (for example 10 classes) on
+// hardware FMA. Calling the generic scalar std::fma tail from a portable
+// translation unit otherwise invokes libm once per reduction element.
+MIMIR_SIMD_TARGET("avx,fma")
+void rowTailFma(float* c,const float* a,const float* b,size_t n,size_t k,
+                size_t ak,size_t bk,bool accumulate,bool resume) {
+    for(size_t j=0;j<n;j+=8) {
+        const auto count=std::min(size_t(8),n-j);
+        const auto mask=_mm256_set_epi32(count>7?-1:0,count>6?-1:0,count>5?-1:0,count>4?-1:0,
+                                        count>3?-1:0,count>2?-1:0,count>1?-1:0,count>0?-1:0);
+        auto sum=resume?_mm256_maskload_ps(c+j,mask):_mm256_setzero_ps();
+        for(size_t r=0;r<k;++r)
+            sum=_mm256_fmadd_ps(_mm256_set1_ps(a[r*ak]),_mm256_maskload_ps(b+r*bk+j,mask),sum);
+        if(accumulate)sum=_mm256_add_ps(_mm256_maskload_ps(c+j,mask),sum);
+        _mm256_maskstore_ps(c+j,mask,sum);
+    }
+}
 // Six independent vector accumulators hide arithmetic latency while each
 // output retains exactly the scalar reduction order, including short tails.
 #define MIMIR_DEFINE_ROWS(NAME,TARGET,VEC,WIDTH,ZERO,SET,LOAD,STORE,ADD,MUL,FMADD,FUSED) \
@@ -157,7 +174,10 @@ MIMIR_SIMD_TARGET(TARGET) void NAME(float* c,const float* a,const float* b,std::
     for(;j+WIDTH<=n;j+=WIDTH) {VEC sum=resume?LOAD(c+j):ZERO(); \
         for(std::size_t r=0;r<k;++r)sum=FMADD(SET(a[r*aStep]),LOAD(b+r*bStep+j),sum); \
         if(accumulate){sum=ADD(LOAD(c+j),sum);}STORE(c+j,sum);} \
-    if(j<n)rowScalar<FUSED>(c+j,a,k?b+j:b,n-j,k,aStep,bStep,accumulate,resume); \
+    if(j<n) { \
+        if constexpr(FUSED)rowTailFma(c+j,a,k?b+j:b,n-j,k,aStep,bStep,accumulate,resume); \
+        else rowScalar<false>(c+j,a,k?b+j:b,n-j,k,aStep,bStep,accumulate,resume); \
+    } \
 }
 #define MIMIR_SEPARATE128(a,b,c) _mm_add_ps(_mm_mul_ps(a,b),c)
 #define MIMIR_SEPARATE256(a,b,c) _mm256_add_ps(_mm256_mul_ps(a,b),c)
@@ -168,6 +188,73 @@ MIMIR_DEFINE_ROWS(rowAvx2,"avx2",__m256,8,_mm256_setzero_ps,_mm256_set1_ps,_mm25
 MIMIR_DEFINE_ROWS(rowAvx512,"avx512f",__m512,16,_mm512_setzero_ps,_mm512_set1_ps,_mm512_loadu_ps,_mm512_storeu_ps,_mm512_add_ps,_mm512_mul_ps,MIMIR_SEPARATE512,false)
 MIMIR_DEFINE_ROWS(rowFma,"avx,fma",__m256,8,_mm256_setzero_ps,_mm256_set1_ps,_mm256_loadu_ps,_mm256_storeu_ps,_mm256_add_ps,_mm256_mul_ps,_mm256_fmadd_ps,true)
 MIMIR_DEFINE_ROWS(rowAvx512Fma,"avx512f",__m512,16,_mm512_setzero_ps,_mm512_set1_ps,_mm512_loadu_ps,_mm512_storeu_ps,_mm512_add_ps,_mm512_mul_ps,_mm512_fmadd_ps,true)
+
+// Four independent rows hide the FMA dependency latency even when the
+// output width is shorter than a vector block (for example a 10-class head).
+MIMIR_SIMD_TARGET("avx,fma")
+void fourTailFma(float* c,const float* a,const float* b,size_t n,size_t k,
+                 size_t ar,size_t ak,size_t bk,size_t cr,bool accumulate,bool resume) {
+    for(size_t j=0;j<n;j+=8) {
+        const auto count=std::min(size_t(8),n-j);
+        const auto mask=_mm256_set_epi32(count>7?-1:0,count>6?-1:0,count>5?-1:0,count>4?-1:0,
+                                        count>3?-1:0,count>2?-1:0,count>1?-1:0,count>0?-1:0);
+        auto s0=resume?_mm256_maskload_ps(c+j,mask):_mm256_setzero_ps();
+        auto s1=resume?_mm256_maskload_ps(c+cr+j,mask):_mm256_setzero_ps();
+        auto s2=resume?_mm256_maskload_ps(c+2*cr+j,mask):_mm256_setzero_ps();
+        auto s3=resume?_mm256_maskload_ps(c+3*cr+j,mask):_mm256_setzero_ps();
+        for(size_t r=0;r<k;++r) {
+            const auto v=_mm256_maskload_ps(b+r*bk+j,mask);
+            s0=_mm256_fmadd_ps(_mm256_set1_ps(a[r*ak]),v,s0);
+            s1=_mm256_fmadd_ps(_mm256_set1_ps(a[ar+r*ak]),v,s1);
+            s2=_mm256_fmadd_ps(_mm256_set1_ps(a[2*ar+r*ak]),v,s2);
+            s3=_mm256_fmadd_ps(_mm256_set1_ps(a[3*ar+r*ak]),v,s3);
+        }
+        if(accumulate) {
+            s0=_mm256_add_ps(_mm256_maskload_ps(c+j,mask),s0);
+            s1=_mm256_add_ps(_mm256_maskload_ps(c+cr+j,mask),s1);
+            s2=_mm256_add_ps(_mm256_maskload_ps(c+2*cr+j,mask),s2);
+            s3=_mm256_add_ps(_mm256_maskload_ps(c+3*cr+j,mask),s3);
+        }
+        _mm256_maskstore_ps(c+j,mask,s0);_mm256_maskstore_ps(c+cr+j,mask,s1);
+        _mm256_maskstore_ps(c+2*cr+j,mask,s2);_mm256_maskstore_ps(c+3*cr+j,mask,s3);
+    }
+}
+// Four output rows share each loaded weight vector. Each accumulator still
+// visits k in increasing order; no horizontal reduction or reassociation.
+using FourRows=void(*)(float*,const float*,const float*,size_t,size_t,size_t,size_t,size_t,size_t,bool,bool);
+#define MIMIR_DEFINE_FOUR_ROWS(NAME,TARGET,FMADD,FUSED) \
+MIMIR_SIMD_TARGET(TARGET) void NAME(float* c,const float* a,const float* b,size_t n,size_t k,size_t ar,size_t ak,size_t bk,size_t cr,bool accumulate,bool resume) { \
+    size_t j=0; \
+    for(;j+16<=n;j+=16) { \
+        __m256 s00=resume?_mm256_loadu_ps(c+j):_mm256_setzero_ps(),s01=resume?_mm256_loadu_ps(c+j+8):_mm256_setzero_ps(); \
+        __m256 s10=resume?_mm256_loadu_ps(c+cr+j):_mm256_setzero_ps(),s11=resume?_mm256_loadu_ps(c+cr+j+8):_mm256_setzero_ps(); \
+        __m256 s20=resume?_mm256_loadu_ps(c+2*cr+j):_mm256_setzero_ps(),s21=resume?_mm256_loadu_ps(c+2*cr+j+8):_mm256_setzero_ps(); \
+        __m256 s30=resume?_mm256_loadu_ps(c+3*cr+j):_mm256_setzero_ps(),s31=resume?_mm256_loadu_ps(c+3*cr+j+8):_mm256_setzero_ps(); \
+        for(size_t r=0;r<k;++r) { \
+            const __m256 b0=_mm256_loadu_ps(b+r*bk+j),b1=_mm256_loadu_ps(b+r*bk+j+8); \
+            __m256 v=_mm256_set1_ps(a[r*ak]);s00=FMADD(v,b0,s00);s01=FMADD(v,b1,s01); \
+            v=_mm256_set1_ps(a[ar+r*ak]);s10=FMADD(v,b0,s10);s11=FMADD(v,b1,s11); \
+            v=_mm256_set1_ps(a[2*ar+r*ak]);s20=FMADD(v,b0,s20);s21=FMADD(v,b1,s21); \
+            v=_mm256_set1_ps(a[3*ar+r*ak]);s30=FMADD(v,b0,s30);s31=FMADD(v,b1,s31); \
+        } \
+        if(accumulate) { \
+            s00=_mm256_add_ps(_mm256_loadu_ps(c+j),s00);s01=_mm256_add_ps(_mm256_loadu_ps(c+j+8),s01); \
+            s10=_mm256_add_ps(_mm256_loadu_ps(c+cr+j),s10);s11=_mm256_add_ps(_mm256_loadu_ps(c+cr+j+8),s11); \
+            s20=_mm256_add_ps(_mm256_loadu_ps(c+2*cr+j),s20);s21=_mm256_add_ps(_mm256_loadu_ps(c+2*cr+j+8),s21); \
+            s30=_mm256_add_ps(_mm256_loadu_ps(c+3*cr+j),s30);s31=_mm256_add_ps(_mm256_loadu_ps(c+3*cr+j+8),s31); \
+        } \
+        _mm256_storeu_ps(c+j,s00);_mm256_storeu_ps(c+j+8,s01); \
+        _mm256_storeu_ps(c+cr+j,s10);_mm256_storeu_ps(c+cr+j+8,s11); \
+        _mm256_storeu_ps(c+2*cr+j,s20);_mm256_storeu_ps(c+2*cr+j+8,s21); \
+        _mm256_storeu_ps(c+3*cr+j,s30);_mm256_storeu_ps(c+3*cr+j+8,s31); \
+    } \
+    if constexpr(FUSED) {if(j<n)fourTailFma(c+j,a,k?b+j:b,n-j,k,ar,ak,bk,cr,accumulate,resume);} \
+    else for(size_t row=0;row<4;++row) \
+        rowAvx(c+row*cr+j,a+row*ar,k?b+j:b,n-j,k,ak,bk,accumulate,resume); \
+}
+MIMIR_DEFINE_FOUR_ROWS(fourRowsFma,"avx,fma",_mm256_fmadd_ps,true)
+MIMIR_DEFINE_FOUR_ROWS(fourRowsAvx,"avx",MIMIR_SEPARATE256,false)
+#undef MIMIR_DEFINE_FOUR_ROWS
 #define MIMIR_DEFINE_BINARY(NAME,TARGET,VEC,WIDTH,LOAD,STORE,OP) \
 MIMIR_SIMD_TARGET(TARGET) void NAME(float* c,const float* a,const float* b,std::size_t n) {std::size_t i=0;for(;i+WIDTH<=n;i+=WIDTH)STORE(c+i,OP(LOAD(a+i),LOAD(b+i)));for(;i<n;++i)c[i]=OP##Scalar(a[i],b[i]);}
 // Use a scalar operator separately, rather than translating intrinsic names.
@@ -236,6 +323,26 @@ template<class Fn>void forRows(std::size_t rows,int workers,const Fn& fn) {
 #endif
     for(std::size_t r=0;r<rows;++r)fn(r);
 }
+void outputRows(float* c,const float* a,const float* b,size_t rows,size_t n,size_t k,
+                size_t ar,size_t ak,size_t bk,size_t cr,bool accumulate,bool fused,bool resume) {
+    if(!k) {
+        const Row fn=rowFunction(fused);
+        for(size_t row=0;row<rows;++row)fn(c+row*cr,a,b,n,0,ak,bk,accumulate,resume);
+        return;
+    }
+    size_t row=0;
+#ifdef MIMIR_SIMD_MULTIVERSION
+    const auto isa=selectedIsa();
+    // Keep AVX-512 on its wider existing kernel until measured independently.
+    if((n>=16 || (fused && n>=4)) && (isa==Isa::AVX || isa==Isa::AVX2) && (!fused || features().fma)) {
+        const auto fn=fused?fourRowsFma:fourRowsAvx;
+        for(;row+4<=rows;row+=4)
+            fn(c+row*cr,a+row*ar,b,n,k,ar,ak,bk,cr,accumulate,resume);
+    }
+#endif
+    const Row fn=rowFunction(fused);
+    for(;row<rows;++row)fn(c+row*cr,a+row*ar,b,n,k,ak,bk,accumulate,resume);
+}
 // Copy a B^T panel without the power-of-two leading-dimension cache conflicts
 // of a scalar column gather. This is bitwise movement, never a reduction.
 void packTransposeScalar(float* dst,const float* src,size_t columns,size_t reductions,size_t stride) {
@@ -276,15 +383,16 @@ void orderedGemm(float* c,const float* a,const float* b,size_t m,size_t n,size_t
                  bool accumulate,bool fused,int workers,size_t batches=1,size_t ab=0,size_t bb=0,size_t cb=0,
                  bool resumeReduction=false) {
     if(!m || !n || !batches)return;
-    const Row fn=rowFunction(fused);
     // Contiguous right operands fitting a small cache working set do not need
     // packing; avoid setup overhead for small layers and convolution tiles.
-    if(!k || (bc==1 && (m==1 || (ak==1 && k<=64) || n<=65536/k))) {
+    if(!k || (bc==1 && (m==1 || (ak==1 && k<=64) || std::min(n,size_t(192))<=65536/k))) {
         const size_t tile=workers>1?192:n,tiles=(n+tile-1)/tile;
-        forRows(batches*m*tiles,workers,[&](size_t task){
-            const size_t batch=task/(m*tiles),row=(task/tiles)%m,j=(task%tiles)*tile;
-            fn(c+batch*cb+row*cr+j,k?a+batch*ab+row*ar:a,k?b+batch*bb+j:b,
-               std::min(tile,n-j),k,ak,bk,accumulate,resumeReduction);});
+        const size_t group=m>=4 && n>=16?4:1,rowGroups=(m+group-1)/group;
+        forRows(batches*rowGroups*tiles,workers,[&](size_t task){
+            const size_t batch=task/(rowGroups*tiles),row=((task/tiles)%rowGroups)*group,j=(task%tiles)*tile;
+            outputRows(c+batch*cb+row*cr+j,k?a+batch*ab+row*ar:a,k?b+batch*bb+j:b,
+                       std::min(group,m-row),std::min(tile,n-j),k,ar,ak,bk,cr,
+                       accumulate,fused,resumeReduction);});
         return;
     }
     constexpr size_t rowTile=8,columnTile=192,reductionTile=32;
@@ -307,9 +415,9 @@ void orderedGemm(float* c,const float* a,const float* b,size_t m,size_t n,size_t
                 if(bc==1)std::copy_n(source+r*bk,columns,panel.data()+r*columns);
                 else for(size_t j=0;j<columns;++j)panel[r*columns+j]=source[r*bk+j*bc];
             }
-            for(size_t row=0;row<rows;++row)
-                fn(sums.data()+row*columns,batchA+(firstRow+row)*ar+firstReduction*ak,
-                   panel.data(),columns,reductions,ak,columns,false,resumeReduction || firstReduction!=0);
+            outputRows(sums.data(),batchA+firstRow*ar+firstReduction*ak,panel.data(),
+                       rows,columns,reductions,ar,ak,columns,columns,false,fused,
+                       resumeReduction || firstReduction!=0);
         }
         for(size_t row=0;row<rows;++row)for(size_t j=0;j<columns;++j) {
             if(accumulate)batchC[(firstRow+row)*cr+firstColumn+j]+=sums[row*columns+j];
@@ -386,7 +494,6 @@ void matmulBatched(float* c,const float* a,const float* b,std::size_t batches,st
 void matmulTranspose(float* c,const float* a,const float* b,std::size_t m,std::size_t n,std::size_t k,bool fused,int workers) {
     if(!m || !n)return;
     if(!k){matmul(c,a,b,m,n,0,false,fused,workers);return;}
-    const Row fn=rowFunction(fused);
     // Fixed scratch: 24 KiB per active worker, independent of matrix sizes.
     // Keep accumulators live numerically across reduction tiles: resume loads
     // the previous FP32 accumulator, rather than summing partial dot products.
@@ -400,8 +507,8 @@ void matmulTranspose(float* c,const float* a,const float* b,std::size_t m,std::s
         for(std::size_t firstReduction=0;firstReduction<k;firstReduction+=reductionTile) {
             const std::size_t reductions=std::min(reductionTile,k-firstReduction);
             pack(packed.data(),b+firstColumn*k+firstReduction,columns,reductions,k);
-            for(std::size_t row=firstRow;row<lastRow;++row)
-                fn(c+row*n+firstColumn,a+row*k+firstReduction,packed.data(),columns,reductions,1,columns,false,firstReduction!=0);
+            outputRows(c+firstRow*n+firstColumn,a+firstRow*k+firstReduction,packed.data(),
+                       lastRow-firstRow,columns,reductions,k,1,columns,n,false,fused,firstReduction!=0);
         }
     });
 }

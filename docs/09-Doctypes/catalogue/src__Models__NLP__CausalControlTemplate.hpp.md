@@ -42,4 +42,3 @@ public:
 ```
 
 Membres directs : 1 alias(s), 4 donnée(s), 10 méthode(s).
-

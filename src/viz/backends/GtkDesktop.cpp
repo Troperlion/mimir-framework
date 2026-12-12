@@ -1,6 +1,10 @@
 #include "../DesktopTransport.hpp"
+#include "../BrandAssets.hpp"
 using namespace mimir::viz::desktop;
 #include "../renderers/GtkScene.hpp"
+#ifdef GDK_WINDOWING_WAYLAND
+#include <gdk/gdkwayland.h>
+#endif
 namespace {
 Frame frame;
 Scene scene;
@@ -61,8 +65,15 @@ gboolean tick(gpointer) {
 }
 }
 int main(int argc,char** argv) {
+    g_set_prgname("mimir");
+    g_set_application_name("Mimir");
     if(!gtk_init_check(&argc,&argv)) return 1;
     window=gtk_window_new(GTK_WINDOW_TOPLEVEL); gtk_window_set_title(GTK_WINDOW(window),argc>1?argv[1]:"Mímir Viz");
+    gtk_window_set_wmclass(GTK_WINDOW(window), "mimir", "Mimir");
+    const auto& brand=Mimir::Viz::mimirIconRaster();
+    auto* icon=gdk_pixbuf_new_from_data(brand.rgba,GDK_COLORSPACE_RGB,TRUE,8,
+        int(brand.width),int(brand.height),int(brand.width*4),nullptr,nullptr);
+    if(icon){gtk_window_set_default_icon(icon);gtk_window_set_icon(GTK_WINDOW(window),icon);g_object_unref(icon);}
     gtk_window_set_resizable(GTK_WINDOW(window),FALSE);
     auto* css=gtk_css_provider_new();gtk_css_provider_load_from_data(css,
         "* {font-size:12px;} window, drawingarea {background:#20242b;color:#dfe5ee;} toolbar {min-height:0;background:#282d36;border-bottom:1px solid #101318;padding:0 6px;} toolbutton button {min-width:0;min-height:0;margin:0;border:1px solid #4d5562;border-radius:5px;padding:3px 8px;background:#313843;color:#dfe5ee;} toolbutton button:hover {background:#3e4b5c;border-color:#7e97b2;} toolbutton button:active {background:#26394d;border-color:#6e9bc5;} toolbutton button:focus {outline-color:#80b4e9;}",-1,nullptr);
@@ -78,6 +89,11 @@ int main(int argc,char** argv) {
     g_signal_connect(window,"key-press-event",G_CALLBACK(event),nullptr); g_signal_connect(window,"key-release-event",G_CALLBACK(event),nullptr);
     g_signal_connect(window,"focus-out-event",G_CALLBACK(event),nullptr);
     g_signal_connect(window,"destroy",G_CALLBACK(+[](GtkWidget*,gpointer){emitEvent(Event{Close});gtk_main_quit();}),nullptr);
+    gtk_widget_realize(window);
+#ifdef GDK_WINDOWING_WAYLAND
+    auto* native=gtk_widget_get_window(window);
+    if(GDK_IS_WAYLAND_WINDOW(native))gdk_wayland_window_set_application_id(native,"mimir");
+#endif
     gtk_widget_show_all(window);
     gtk_widget_grab_focus(canvas); g_timeout_add(16,tick,nullptr);
     emitEvent(Event{sceneProtocolHandshake}); std::thread reader(readFrames); gtk_main(); ended=true;

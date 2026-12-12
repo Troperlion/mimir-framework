@@ -6,16 +6,17 @@
 
 ## Types de ce fichier
 
-- [`<namespace anonyme@L17>::DiffusionSchedule`](#type-l20-diffusionschedule) — ligne 20.
-- [`<namespace anonyme@L17>::DistributionMoments`](#type-l100-distributionmoments) — ligne 100.
-- [`<namespace anonyme@L17>::DiffusionLoss`](#type-l186-diffusionloss) — ligne 186.
-- [`<fonction generate@L1726>::RestoreOutput`](#type-l1730-restoreoutput) — ligne 1730.
+- [`<namespace anonyme@L21>::DiffusionSchedule`](#type-l24-diffusionschedule) — ligne 24.
+- [`<namespace anonyme@L21>::DistributionMoments`](#type-l104-distributionmoments) — ligne 104.
+- [`<namespace anonyme@L21>::DiffusionLoss`](#type-l201-diffusionloss) — ligne 201.
+- [`<fonction generate@L2103>::RestoreUsage`](#type-l2111-restoreusage) — ligne 2111.
+- [`<fonction generate@L2103>::RestoreOutput`](#type-l2119-restoreoutput) — ligne 2119.
 
-<a id="type-l20-diffusionschedule"></a>
+<a id="type-l24-diffusionschedule"></a>
 
-## `<namespace anonyme@L17>::DiffusionSchedule`
+## `<namespace anonyme@L21>::DiffusionSchedule`
 
-Source : [src/Models/Diffusion/LumenLatentDiffusionModel.cpp, ligne 20](../../../src/Models/Diffusion/LumenLatentDiffusionModel.cpp#L20).
+Source : [src/Models/Diffusion/LumenLatentDiffusionModel.cpp, ligne 24](../../../src/Models/Diffusion/LumenLatentDiffusionModel.cpp#L24).
 
 Commentaire de la source : « One numerical contract for corruption, previews and deterministic DDIM. ». Ce type regroupe notamment `alpha_`. Ses opérations déclarées comprennent `DiffusionSchedule`, `size`, `signal`, `noise`, `corrupt`, `advance`.
 
@@ -39,11 +40,11 @@ private:
 
 Membres directs : 1 donnée(s), 6 méthode(s).
 
-<a id="type-l100-distributionmoments"></a>
+<a id="type-l104-distributionmoments"></a>
 
-## `<namespace anonyme@L17>::DistributionMoments`
+## `<namespace anonyme@L21>::DistributionMoments`
 
-Source : [src/Models/Diffusion/LumenLatentDiffusionModel.cpp, ligne 100](../../../src/Models/Diffusion/LumenLatentDiffusionModel.cpp#L100).
+Source : [src/Models/Diffusion/LumenLatentDiffusionModel.cpp, ligne 104](../../../src/Models/Diffusion/LumenLatentDiffusionModel.cpp#L104).
 
 Ce type regroupe notamment `mean`, `variance`, `skew`.
 
@@ -62,11 +63,11 @@ public:
 
 Membres directs : 3 donnée(s).
 
-<a id="type-l186-diffusionloss"></a>
+<a id="type-l201-diffusionloss"></a>
 
-## `<namespace anonyme@L17>::DiffusionLoss`
+## `<namespace anonyme@L21>::DiffusionLoss`
 
-Source : [src/Models/Diffusion/LumenLatentDiffusionModel.cpp, ligne 186](../../../src/Models/Diffusion/LumenLatentDiffusionModel.cpp#L186).
+Source : [src/Models/Diffusion/LumenLatentDiffusionModel.cpp, ligne 201](../../../src/Models/Diffusion/LumenLatentDiffusionModel.cpp#L201).
 
 Ce type regroupe notamment `objective`, `mse_unweighted`.
 
@@ -84,11 +85,34 @@ public:
 
 Membres directs : 2 donnée(s).
 
-<a id="type-l1730-restoreoutput"></a>
+<a id="type-l2111-restoreusage"></a>
 
-## `<fonction generate@L1726>::RestoreOutput`
+## `<fonction generate@L2103>::RestoreUsage`
 
-Source : [src/Models/Diffusion/LumenLatentDiffusionModel.cpp, ligne 1730](../../../src/Models/Diffusion/LumenLatentDiffusionModel.cpp#L1730).
+Source : [src/Models/Diffusion/LumenLatentDiffusionModel.cpp, ligne 2111](../../../src/Models/Diffusion/LumenLatentDiffusionModel.cpp#L2111).
+
+Ce type regroupe notamment `flag`, `previous`. Ses opérations déclarées comprennent `~RestoreUsage`. Ce type est local à une fonction ou un bloc de cette unité de compilation.
+
+Nature : `struct`, définition locale.
+
+Prototype de définition et membres directs ; corps des méthodes et initialisations complexes élidés :
+
+```cpp
+struct RestoreUsage {
+public:
+    bool& flag;
+    bool previous;
+    ~RestoreUsage();
+};
+```
+
+Membres directs : 2 donnée(s), 1 méthode(s).
+
+<a id="type-l2119-restoreoutput"></a>
+
+## `<fonction generate@L2103>::RestoreOutput`
+
+Source : [src/Models/Diffusion/LumenLatentDiffusionModel.cpp, ligne 2119](../../../src/Models/Diffusion/LumenLatentDiffusionModel.cpp#L2119).
 
 Ce type regroupe notamment `config`, `saved`. Ses opérations déclarées comprennent `~RestoreOutput`. Ce type est local à une fonction ou un bloc de cette unité de compilation.
 
@@ -106,4 +130,3 @@ public:
 ```
 
 Membres directs : 2 donnée(s), 1 méthode(s).
-

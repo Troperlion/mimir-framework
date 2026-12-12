@@ -6,17 +6,18 @@
 
 ## Types de ce fichier
 
-- [`winsize`](#type-l31-winsize) — ligne 31.
-- [`FdStreamBuf`](#type-l44-fdstreambuf) — ligne 44.
-- [`HtopDisplay`](#type-l107-htopdisplay) — ligne 107.
-- [`HtopDisplay::CsvRecord`](#type-l200-csvrecord) — ligne 200.
-- [`HtopDisplay::Stats`](#type-l303-stats) — ligne 303.
+- [`winsize`](#type-l34-winsize) — ligne 34.
+- [`FdStreamBuf`](#type-l47-fdstreambuf) — ligne 47.
+- [`HtopDisplay`](#type-l110-htopdisplay) — ligne 110.
+- [`HtopDisplay::CsvRecord`](#type-l231-csvrecord) — ligne 231.
+- [`HtopDisplay::Stats`](#type-l334-stats) — ligne 334.
+- [`HtopDisplay::TerminalMetric`](#type-l856-terminalmetric) — ligne 856.
 
-<a id="type-l31-winsize"></a>
+<a id="type-l34-winsize"></a>
 
 ## `winsize`
 
-Source : [src/HtopDisplay.hpp, ligne 31](../../../src/HtopDisplay.hpp#L31).
+Source : [src/HtopDisplay.hpp, ligne 34](../../../src/HtopDisplay.hpp#L34).
 
 Ce type regroupe notamment `ws_row`, `ws_col`, `ws_xpixel`, `ws_ypixel`.
 
@@ -36,11 +37,11 @@ public:
 
 Membres directs : 4 donnée(s).
 
-<a id="type-l44-fdstreambuf"></a>
+<a id="type-l47-fdstreambuf"></a>
 
 ## `FdStreamBuf`
 
-Source : [src/HtopDisplay.hpp, ligne 44](../../../src/HtopDisplay.hpp#L44).
+Source : [src/HtopDisplay.hpp, ligne 47](../../../src/HtopDisplay.hpp#L47).
 
 Commentaire de la source : « Petit streambuf qui écrit directement dans un file descriptor (ex: /dev/tty). Objectif: permettre à l&#x27;UI d&#x27;écrire sur le terminal même si stdout/stderr sont redirigés. ». Ce type regroupe notamment `operator`, `fd_`, `buffer_`. Ses opérations déclarées comprennent `FdStreamBuf`, `overflow`, `sync`, `flushBuffer`. Ses bases déclarées sont `public std::streambuf`.
 
@@ -66,13 +67,13 @@ private:
 
 Membres directs : 3 donnée(s), 5 méthode(s).
 
-<a id="type-l107-htopdisplay"></a>
+<a id="type-l110-htopdisplay"></a>
 
 ## `HtopDisplay`
 
-Source : [src/HtopDisplay.hpp, ligne 107](../../../src/HtopDisplay.hpp#L107).
+Source : [src/HtopDisplay.hpp, ligne 110](../../../src/HtopDisplay.hpp#L110).
 
-Commentaire de la source : « ============================================================================ Interface Htop-like pour monitoring de l&#x27;entraînement ============================================================================ ». Ce type regroupe notamment `height`, `display_enabled`, `start_time`, `out_fd_`, `out_buf_`, `out_`, `alt_screen_enabled_`. Ses opérations déclarées comprennent `out`, `rtrimNewlines`, `splitLinesKeepNoNewline`, `clipToWidth`, `wrapToWidth`, `saveLossHistoryCsv`, `HtopDisplay`.
+Commentaire de la source : « ============================================================================ Interface Htop-like pour monitoring de l&#x27;entraînement ============================================================================ ». Ce type regroupe notamment `terminal_size`, `width`, `display_enabled`, `start_time`, `out_fd_`, `out_buf_`, `out_`. Ses opérations déclarées comprennent `out`, `rtrimNewlines`, `splitLinesKeepNoNewline`, `clipToWidth`, `wrapToWidth`, `saveLossHistoryCsv`, `HtopDisplay`.
 
 Nature : `class`, définition nommée.
 
@@ -81,8 +82,8 @@ Prototype de définition et membres directs ; corps des méthodes et initialisat
 ```cpp
 class HtopDisplay {
 private:
-    struct winsize terminal_size;
-    int width, height;
+    struct winsize terminal_size { /* définition ou initialisation détaillée dans la source */ } ;
+    int width = 80, height = 24;
     bool display_enabled;
     std::chrono::steady_clock::time_point start_time;
     int out_fd_ = STDOUT_FILENO;
@@ -91,6 +92,10 @@ private:
     bool alt_screen_enabled_ = false;
     std::atomic<int> viz_action_state_ { /* définition ou initialisation détaillée dans la source */ } ;
     std::atomic<bool> help_visible_ { /* définition ou initialisation détaillée dans la source */ } ;
+    bool metrics_visible_ = false;
+    size_t metrics_scroll_ = 0;
+    size_t metrics_max_scroll_ = 0;
+    int metrics_page_rows_ = 1;
     std::atomic<bool> validation_enabled_ { /* définition ou initialisation détaillée dans la source */ } ;
     std::atomic<bool> live_overrides_enabled_ { /* définition ou initialisation détaillée dans la source */ } ;
     std::atomic<float> live_lr_ { /* définition ou initialisation détaillée dans la source */ } ;
@@ -159,21 +164,29 @@ public:
     void configKey(char key);
     void configMove(int delta);
     bool configVisible() const;
+    bool metricsVisible() const;
+    size_t metricsScrollOffset() const;
+    void metricsKey(char key);
+    void metricsMove(int lines);
+    void metricsArrow(char key);
+    struct TerminalMetric { /* définition ou initialisation détaillée dans la source */ } ;
+    std::vector<TerminalMetric> allMetrics() const;
+    void renderAllMetrics();
     void renderConfiguration();
     void render();
     void appendLogChunk(const std::string& chunk);
 };
 ```
 
-Membres directs : 31 donnée(s), 45 méthode(s), 4 type imbriqué(s).
+Membres directs : 36 donnée(s), 52 méthode(s), 4 type imbriqué(s).
 
 Les types imbriqués ont leur propre entrée dans cette page lorsqu’ils possèdent une définition.
 
-<a id="type-l200-csvrecord"></a>
+<a id="type-l231-csvrecord"></a>
 
 ## `HtopDisplay::CsvRecord`
 
-Source : [src/HtopDisplay.hpp, ligne 200](../../../src/HtopDisplay.hpp#L200).
+Source : [src/HtopDisplay.hpp, ligne 231](../../../src/HtopDisplay.hpp#L231).
 
 Commentaire de la source : « CSV export (mêmes colonnes que Visualizer::saveLossHistory) ». Ce type regroupe notamment `step`, `epoch`, `total_epochs`, `batch`, `total_batches`, `loss`, `avg_loss`.
 
@@ -223,11 +236,11 @@ public:
 
 Membres directs : 34 donnée(s).
 
-<a id="type-l303-stats"></a>
+<a id="type-l334-stats"></a>
 
 ## `HtopDisplay::Stats`
 
-Source : [src/HtopDisplay.hpp, ligne 303](../../../src/HtopDisplay.hpp#L303).
+Source : [src/HtopDisplay.hpp, ligne 334](../../../src/HtopDisplay.hpp#L334).
 
 Commentaire de la source : « Statistiques ». Ce type regroupe notamment `current_epoch`, `total_epochs`, `current_batch`, `total_batches`, `current_loss`, `avg_loss`, `kl_divergence`.
 
@@ -251,6 +264,7 @@ public:
     float spatial_coherence;
     float temporal_consistency;
     float mse_loss;
+    float kl_beta_effective;
     float grad_norm;
     float grad_max;
     float learning_rate;
@@ -273,5 +287,27 @@ public:
 };
 ```
 
-Membres directs : 32 donnée(s).
+Membres directs : 33 donnée(s).
 
+<a id="type-l856-terminalmetric"></a>
+
+## `HtopDisplay::TerminalMetric`
+
+Source : [src/HtopDisplay.hpp, ligne 856](../../../src/HtopDisplay.hpp#L856).
+
+Ce type regroupe notamment `name`, `value`, `reference`.
+
+Nature : `struct`, définition nommée.
+
+Prototype de définition et membres directs ; corps des méthodes et initialisations complexes élidés :
+
+```cpp
+struct TerminalMetric {
+public:
+    std::string name;
+    double value;
+    double reference = 0.;
+};
+```
+
+Membres directs : 3 donnée(s).

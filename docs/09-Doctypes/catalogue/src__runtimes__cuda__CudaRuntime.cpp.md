@@ -6,17 +6,17 @@
 
 ## Types de ce fichier
 
-- [`CudaRuntime::Impl`](#type-l37-cudaruntime-impl) — ligne 37.
-- [`CudaRuntime::Impl::DeviceBuf`](#type-l41-devicebuf) — ligne 41.
-- [`CudaRuntime::Impl::CachedBuf`](#type-l84-cachedbuf) — ligne 84.
+- [`CudaRuntime::Impl`](#type-l38-cudaruntime-impl) — ligne 38.
+- [`CudaRuntime::Impl::DeviceBuf`](#type-l42-devicebuf) — ligne 42.
+- [`CudaRuntime::Impl::CachedBuf`](#type-l85-cachedbuf) — ligne 85.
 
-<a id="type-l37-cudaruntime-impl"></a>
+<a id="type-l38-cudaruntime-impl"></a>
 
 ## `CudaRuntime::Impl`
 
-Source : [src/runtimes/cuda/CudaRuntime.cpp, ligne 37](../../../src/runtimes/cuda/CudaRuntime.cpp#L37).
+Source : [src/runtimes/cuda/CudaRuntime.cpp, ligne 38](../../../src/runtimes/cuda/CudaRuntime.cpp#L38).
 
-Ce type regroupe notamment `handle`, `linear_scratch`, `linear_scratch_mutex`, `training_scratch`, `training_scratch_mutex`, `ones_ready_count`, `device_bias`.
+Ce type regroupe notamment `handle`, `linear_scratch`, `linear_scratch_mutex`, `parameter_cache`, `training_scratch`, `training_scratch_mutex`, `ones_ready_count`.
 
 Nature : `struct`, définition nommée.
 
@@ -30,6 +30,7 @@ public:
     struct CachedBuf { /* définition ou initialisation détaillée dans la source */ } ;
     std::array<DeviceBuf, 6> linear_scratch;
     std::mutex linear_scratch_mutex;
+    Mimir::GpuMemory::ExactParameterCache<DeviceBuf> parameter_cache;
     std::array<DeviceBuf, 2> training_scratch;
     std::mutex training_scratch_mutex;
     size_t ones_ready_count = 0;
@@ -40,15 +41,15 @@ public:
 };
 ```
 
-Membres directs : 10 donnée(s), 2 type imbriqué(s).
+Membres directs : 11 donnée(s), 2 type imbriqué(s).
 
 Les types imbriqués ont leur propre entrée dans cette page lorsqu’ils possèdent une définition.
 
-<a id="type-l41-devicebuf"></a>
+<a id="type-l42-devicebuf"></a>
 
 ## `CudaRuntime::Impl::DeviceBuf`
 
-Source : [src/runtimes/cuda/CudaRuntime.cpp, ligne 41](../../../src/runtimes/cuda/CudaRuntime.cpp#L41).
+Source : [src/runtimes/cuda/CudaRuntime.cpp, ligne 42](../../../src/runtimes/cuda/CudaRuntime.cpp#L42).
 
 Ce type regroupe notamment `ptr`, `bytes`, `operator`. Ses opérations déclarées comprennent `~DeviceBuf`, `DeviceBuf`, `reset`, `alloc`, `copyFromHost`, `copyToHost`.
 
@@ -74,11 +75,11 @@ public:
 
 Membres directs : 3 donnée(s), 7 méthode(s).
 
-<a id="type-l84-cachedbuf"></a>
+<a id="type-l85-cachedbuf"></a>
 
 ## `CudaRuntime::Impl::CachedBuf`
 
-Source : [src/runtimes/cuda/CudaRuntime.cpp, ligne 84](../../../src/runtimes/cuda/CudaRuntime.cpp#L84).
+Source : [src/runtimes/cuda/CudaRuntime.cpp, ligne 85](../../../src/runtimes/cuda/CudaRuntime.cpp#L85).
 
 Ce type regroupe notamment `buf`, `count`. Ses opérations déclarées comprennent `ensure`.
 
@@ -96,4 +97,3 @@ public:
 ```
 
 Membres directs : 2 donnée(s), 1 méthode(s).
-

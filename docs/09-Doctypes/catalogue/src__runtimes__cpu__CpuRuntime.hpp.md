@@ -43,11 +43,11 @@ public:
     bool backwardLayer( const std::vector<const std::vector<float>*>& inputs, const std::vector<const std::vector<float>*>& grad_outputs, std::vector<std::vector<float>>& grad_inputs, Layer& layer, bool training ) override;
     RuntimeCapabilityLevel queryPointwiseFusionCapability( const std::vector<const Layer*>&,bool backward,bool training) const override;
     bool pointwiseFusionForward(const std::vector<const Layer*>&,const std::vector<float>&, std::vector<std::vector<float>>&,bool retain,bool training) override;
+    bool producerFusionForward(const std::vector<const Layer*>&, const std::vector<const std::vector<float>*>&,std::vector<std::vector<float>>&,bool,bool) override;
     bool pointwiseFusionBackward(const std::vector<const Layer*>&, const std::vector<const std::vector<float>*>&,const std::vector<float>&,std::vector<float>&) override;
 private:
     bool initialized_ = false;
 };
 ```
 
-Membres directs : 1 donnée(s), 21 méthode(s).
-
+Membres directs : 1 donnée(s), 22 méthode(s).

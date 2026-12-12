@@ -108,7 +108,8 @@ class NotebookIntegrity(unittest.TestCase):
                     self.assertEqual(hashlib.sha256(archive.extractfile(path).read()).hexdigest(), expected_digest, path)
                     if current_snapshot:
                         self.assertEqual(hashlib.sha256((ROOT / path).read_bytes()).hexdigest(), expected_digest, path)
-                self.assertEqual(archive.extractfile('VERSION').read().decode().strip(), (ROOT / 'VERSION').read_text().strip())
+                if current_snapshot:
+                    self.assertEqual(archive.extractfile('VERSION').read().decode().strip(), (ROOT / 'VERSION').read_text().strip())
             build = next(s for s in code if s.startswith('TEST_TARGETS='))
             validation = next(s for s in code if 'REFERENCE_TARGETS=' in s)
             for target in expected:

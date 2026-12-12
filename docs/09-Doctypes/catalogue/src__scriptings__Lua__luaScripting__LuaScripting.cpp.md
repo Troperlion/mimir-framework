@@ -42,4 +42,3 @@ Prototype de définition et membres directs ; corps des méthodes et initialisat
 template <typename T> struct _mimir_has_overrides_enabled<T, std::void_t<decltype(std::declval<T>().overrides_enabled)>> : std::true_type {
 };
 ```
-

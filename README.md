@@ -14,13 +14,21 @@
 | `develop` | [![unit-tests develop](https://github.com/brit45/mimir-framework/actions/workflows/unit-tests.yml/badge.svg?branch=develop)](https://github.com/brit45/mimir-framework/actions/workflows/unit-tests.yml) | [![publish-wiki develop](https://github.com/brit45/mimir-framework/actions/workflows/wiki.yml/badge.svg?branch=develop)](https://github.com/brit45/mimir-framework/actions/workflows/wiki.yml) |
 
 Version engine : **3.7.0**
-Révision documentation : **2026-12-04**
+Révision documentation : **2026-12-12**
 
 Consultez d'abord l'[état réel du projet](./docs/00-PROJECT-STATUS.md) : cette
 page distingue les chemins stables, partiels, expérimentaux, placeholders et
 matériels testés dans le checkout courant.
 
-**Mímir est un AI Engine C++ de conception, d'entraînement et d'analyse de systèmes IA, pilotable par Lua, JavaScript ou JSON, avec runtime, mémoire, dataset, visualisation et sérialisation intégrés, dans une approche CPU-first orientée recherche et expérimentation.**
+**Mímir est un AI Engine C++ de conception, d'entraînement et d'analyse de systèmes IA, pilotable par Lua, JavaScript, Rust, C#, REST ou JSON, avec runtime, mémoire, dataset, visualisation et sérialisation intégrés, dans une approche CPU-first orientée recherche et expérimentation.**
+
+Les évolutions en cours sont détaillées dans le [CHANGELOG](CHANGELOG.md#non-publié) :
+[bridges et aides IDE](docs/03-API-Reference/27-Bridge-Parity.md),
+[adaptateurs LoRA/DoRA](docs/03-API-Reference/26-LoRA-DoRA.md),
+[entraînement Lumen et sélection des descriptions](docs/02-User-Guide/04-Training.md),
+[samplers de diffusion](docs/03-API-Reference/25-Diffusion-Sampling.md),
+[profils natifs et firmware](firmware/README.md) et
+[Arcade](examples/arcade/README.md).
 
 Les architectures DL sont définies en C/C++ dans une classe dérivée de `Model`.
 Pour prototyper directement dans un script, JavaScript propose aussi

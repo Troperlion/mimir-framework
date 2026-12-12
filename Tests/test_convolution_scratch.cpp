@@ -104,8 +104,38 @@ int main() {
         layer.weights.assign(size_t(256)*128*9+256,.01f);
         std::vector<float> x(size_t(128)*32*32,.02f),go(size_t(256)*32*32,.01f),dx;
         CpuConvolution::backward(x,go,dx,layer,32,32,128,256,3,1,1,1);
-        require(dx.size()==x.size()&&guard.getCurrentBytes()==0);
+        require(dx.size()==x.size());
+        // Small CPU-cache tiles may remain idle in the reusable scratch pool.
+        // Account for them, then verify that clearing the pool frees everything.
+        require(guard.getCurrentBytes()==RuntimeScratch::Pool::local().cachedBytes());
+        require(guard.getCurrentBytes()<=RuntimeScratch::Pool::budget());
         require(guard.getPeakBytes()<=(6u<<20));
+        RuntimeScratch::Pool::local().clear();
+        require(guard.getCurrentBytes()==0);
+        guard.setLimit(previous_limit);
+    }
+    // Long dataset contexts used to churn scratch allocations above 64 MiB.
+    {
+        auto& guard=MemoryGuard::instance();
+        auto& pool=RuntimeScratch::Pool::local();pool.clear();
+        const size_t previous_limit=guard.getLimit();guard.setLimit(size_t(2)<<30);
+        const size_t large=size_t(80)<<20;
+        {
+            RuntimeScratch::FloatBuffer buffer;buffer.resizeUninitialized(large/sizeof(float));
+            buffer[0]=42.f;buffer[buffer.size()-1]=17.f;
+        }
+        require(pool.cachedBytes()==large);
+        const auto allocations=guard.getAllocationsCount();
+        for(int trial=0;trial<18;++trial) {
+            RuntimeScratch::FloatBuffer buffer;buffer.resizeUninitialized(large/sizeof(float));
+            require(buffer[0]==42.f && buffer[buffer.size()-1]==17.f);
+        }
+        require(guard.getAllocationsCount()==allocations);
+        // A reduced limit evicts the former working set on the next request.
+        guard.setLimit(size_t(32)<<20);
+        {RuntimeScratch::FloatBuffer small(16);}
+        require(pool.cachedBytes()<=pool.budget());
+        pool.clear();require(guard.getCurrentBytes()==0);
         guard.setLimit(previous_limit);
     }
     RuntimeLayerOps::setHardwareAcceleration(true);

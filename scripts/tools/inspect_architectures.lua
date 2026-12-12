@@ -18,6 +18,7 @@
 --   -d, --dtypes            Liste les dtypes pris en charge par le framework
 --   --optimizers            Liste les algorithmes d'optimisation disponibles
 --   --recon-losses          Liste les fonctions de reconstruction disponibles
+--   --samplers / --schedulers Catalogue natif de diffusion (découverte sans modèle)
 --   --all                   Tous les rapports (toutes architectures sans --list), sans export
 --   --json                  Export JSON complet du registre (toutes archs + params)
 --   -h, --help              Affiche cette aide
@@ -218,6 +219,8 @@ local function parse_flags(argv)
     runtime    = Args.has(opts_long, "runtime"),
     optimizers = Args.has(opts_long, "optimizers"),
     recon_losses = Args.has(opts_long, "recon-losses"),
+    samplers = Args.has(opts_long,"samplers") or Args.has(opts_long,"sampling"),
+    schedulers = Args.has(opts_long,"schedulers") or Args.has(opts_long,"sampling"),
     json_out   = Args.has(opts_long, "json"),
     arch       = Args.get_str(opts_long, "list", nil),
     export_path= Args.get_str(opts_long, "export", nil),
@@ -247,6 +250,7 @@ local function parse_flags(argv)
     opts.show_archs, opts.params, opts.layers, opts.stats = true, true, true, true
     opts.ops, opts.runtime, opts.dtypes = true, true, true
     opts.optimizers, opts.recon_losses = true, true
+    opts.samplers, opts.schedulers = true, true
   end
   return opts
 end
@@ -467,6 +471,24 @@ local RECON_LOSSES = {
   { name = "bce", aliases = {}, parameter = "-", description = "Entropie croisée binaire" },
   { name = "ce", aliases = {"cross_entropy", "cross-entropy", "xent"}, parameter = "-", description = "Entropie croisée des tokens depuis les logits (VAEText)" },
 }
+
+local function sampling_catalog()
+  assert(Mimir.Sampling and type(Mimir.Sampling.catalog)=="function", "Catalogue Sampling absent : recompiler Mímir.")
+  return assert(Mimir.Sampling.catalog())
+end
+local function list_sampling(category)
+  local rows=sampling_catalog()[category]
+  log("\n"..colorize("* Diffusion : "..category,C.bold,C.blue))
+  log(make_table({{key="name",title="Nom",max=32},{key=category=="samplers" and "requirement" or "parameters",title="Contrat / paramètres",max=64}},
+    (function()
+      local result={}
+      for _,entry in ipairs(rows) do
+        local row={};for k,v in pairs(entry)do row[k]=type(v)=="table" and table.concat(v,", ") or tostring(v) end
+        result[#result+1]=row
+      end
+      return result
+    end)()))
+end
 
 local function list_optimizers()
   log("\n" .. colorize("* Algorithmes d'optimisation disponibles :", C.bold, C.blue))
@@ -1135,14 +1157,6 @@ local function export_architecture_checkpoint(arch, export_path)
   return true
 end
 
--- --json: exporte tout le registre en JSON (stdout).
-local function export_json()
-  local entries, err = Mimir.Architectures.info()
-  if type(entries) ~= "table" then
-    log(colorize("[ERROR] ", C.bold, C.red) .. tostring(err))
-    return false
-  end
-
   -- Sérialisation JSON minimale (pas de dépendance externe).
   local function to_json(v, indent)
     indent = indent or 0
@@ -1184,6 +1198,15 @@ local function export_json()
       end
     end
     return '"[unsupported:' .. t .. ']"'
+  end
+
+
+-- --json: exporte tout le registre en JSON (stdout).
+local function export_json()
+  local entries, err = Mimir.Architectures.info()
+  if type(entries) ~= "table" then
+    log(colorize("[ERROR] ", C.bold, C.red) .. tostring(err))
+    return false
   end
 
   -- Construire la structure complète.
@@ -1231,6 +1254,7 @@ local function export_json()
     registry = registry,
     optimizers = OPTIMIZERS,
     recon_losses = RECON_LOSSES,
+    sampling = sampling_catalog(),
     runtime = collect_runtime_info(),
     ops = ops_summary,
     ops_compact = ops_compact,
@@ -1267,6 +1291,15 @@ if opts.help then
 end
 
 -- --json : export complet, indépendant des autres flags.
+if opts.json_out and (opts.samplers or opts.schedulers) and not opts.all and not opts.arch and not opts.show_archs then
+  local catalog=sampling_catalog()
+  local report={defaults=catalog.defaults,model_config_keys=catalog.model_config_keys}
+  if opts.samplers then report.samplers=catalog.samplers end
+  if opts.schedulers then report.schedulers=catalog.schedulers end
+  io.write(to_json(report,0).."\n")
+  return
+end
+
 if opts.json_out then
   export_json()
   return
@@ -1274,7 +1307,7 @@ end
 
 -- Aucun flag utile : on affiche l'aide.
 if not opts.show_archs and not opts.arch and not opts.dtypes and not opts.optimizers
-  and not opts.recon_losses and not opts.ops and not opts.runtime and not opts.export_path then
+  and not opts.recon_losses and not opts.samplers and not opts.schedulers and not opts.ops and not opts.runtime and not opts.export_path then
   print_usage()
   return
 end
@@ -1295,6 +1328,9 @@ end
 if opts.recon_losses and not opts.show_archs then
   list_recon_losses()
 end
+
+if opts.samplers or opts.show_archs then list_sampling("samplers") end
+if opts.schedulers or opts.show_archs then list_sampling("schedulers") end
 
 if opts.runtime then
   show_runtime()

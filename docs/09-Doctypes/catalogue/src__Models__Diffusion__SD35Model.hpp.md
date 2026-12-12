@@ -6,14 +6,14 @@
 
 ## Types de ce fichier
 
-- [`SD35Model`](#type-l15-sd35model) — ligne 15.
-- [`SD35Model::Config`](#type-l17-config) — ligne 17.
+- [`SD35Model`](#type-l16-sd35model) — ligne 16.
+- [`SD35Model::Config`](#type-l18-config) — ligne 18.
 
-<a id="type-l15-sd35model"></a>
+<a id="type-l16-sd35model"></a>
 
 ## `SD35Model`
 
-Source : [src/Models/Diffusion/SD35Model.hpp, ligne 15](../../../src/Models/Diffusion/SD35Model.hpp#L15).
+Source : [src/Models/Diffusion/SD35Model.hpp, ligne 16](../../../src/Models/Diffusion/SD35Model.hpp#L16).
 
 Commentaire de la source : « SD35Model Pour l&#x27;instant: squelette/placeholder destiné à exposer une architecture &quot;sd3_5&quot; via le registry, afin de brancher progressivement la compatibilité SD3.5.  Une implémentation SD3.5 complète nécessitera: - un backbone type MMDiT/Transformer multi-modal - cross-attention fonctionnel - embeddings/positional encodings spécifiques - modulation AdaLN / gating, etc. ». Ce type regroupe notamment `cfg_`. Ses opérations déclarées comprennent `SD35Model`, `buildFromConfig`, `getConfig`, `buildInto`. Ses bases déclarées sont `public Model`.
 
@@ -38,11 +38,11 @@ Membres directs : 1 donnée(s), 4 méthode(s), 1 type imbriqué(s).
 
 Les types imbriqués ont leur propre entrée dans cette page lorsqu’ils possèdent une définition.
 
-<a id="type-l17-config"></a>
+<a id="type-l18-config"></a>
 
 ## `SD35Model::Config`
 
-Source : [src/Models/Diffusion/SD35Model.hpp, ligne 17](../../../src/Models/Diffusion/SD35Model.hpp#L17).
+Source : [src/Models/Diffusion/SD35Model.hpp, ligne 18](../../../src/Models/Diffusion/SD35Model.hpp#L18).
 
 Ce type regroupe notamment `stub_only`, `q_len`, `kv_len`, `d_model`, `num_heads`, `num_layers`, `mlp_hidden`.
 
@@ -61,8 +61,9 @@ public:
     int num_layers = 2;
     int mlp_hidden = 256;
     bool causal = false;
+    std::string sampler = "ddim";
+    std::string scheduler = "normal";
 };
 ```
 
-Membres directs : 8 donnée(s).
-
+Membres directs : 10 donnée(s).

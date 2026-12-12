@@ -81,12 +81,12 @@ inline void drawBreakout(sf::RenderTarget& target,const sf::Font& font,const Bre
     boardBox(target,640,598,232,42,{30,34,57},violet);
     boardText(target,font,"S : UN PAS D’APPRENTISSAGE",650,612,11,violet);
     boardText(target,font,"R : nouvel essai, mêmes poids",640,665,11);
-    boardText(target,font,"N : nouveau modèle aléatoire",640,690,11,gold);
+    boardText(target,font,"N : modèle commun neuf pour tous",640,690,11,gold);
     boardText(target,font,session.loaded?"Apprentissage repris":"Départ neuf, sans préentraînement",640,725,11,muted);
 
     boardBox(target,912,126,336,630,{16,24,43});
     boardText(target,font,"DÉCISIONS DU MODÈLE",930,145,17,cyan);
-    boardText(target,font,"Double DQN · mémoire des expériences",930,179,12,muted);
+    boardText(target,font,"Q commun · mémoire des expériences",930,179,12,muted);
     boardText(target,font,"Gain estimé pour chaque commande",930,201,11,muted);
     const char* labels[]={"GAUCHE","ATTENDRE","DROITE"};
     const int proposed=int(std::max_element(session.scores.begin(),session.scores.end())-session.scores.begin());
@@ -128,6 +128,6 @@ inline void drawBreakout(sf::RenderTarget& target,const sf::Font& font,const Bre
         boardText(target,font,world.done?(world.won?"TOUTES LES BRIQUES CASSÉES":"FIN DE L’ESSAI"):"PRÊT À CASSER DES BRIQUES",116,371,20,world.done?gold:violet);
         boardText(target,font,world.done?(session.human?"R : rejouer en conservant l’apprentissage":"L’IA recommence en conservant ses expériences."):"ESPACE : démarrer · TAB : jouer vous-même",116,416,12);
     }
-    boardText(target,font,"F1–F9 : jeux    ESPACE : pause    S : un pas    TAB : humain/IA    ← → / SOURIS : raquette    R : réessayer    N : poids neufs",34,782,12,muted);
+    boardText(target,font,"F1–F10 : jeux    ESPACE : pause    S : un pas    TAB : humain/IA    ← → / SOURIS : raquette    R : réessayer    N : poids neufs",34,782,12,muted);
 }
 } // namespace arcade

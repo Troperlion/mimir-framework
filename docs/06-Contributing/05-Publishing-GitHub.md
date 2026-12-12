@@ -41,6 +41,7 @@ privé ne l'est pas.
 jq empty configs/*.json
 ./scripts/tools/verify_api_sync.sh
 ./scripts/tools/verify_docs.py
+python3 scripts/tests/test_verify_docs.py
 cmake --build build -j"$(nproc)"
 ctest --test-dir build --output-on-failure
 ```
@@ -48,6 +49,29 @@ ctest --test-dir build --output-on-failure
 Si un backend optionnel n'est pas disponible, indiquez clairement la matrice
 testée dans la pull request. Ne transformez pas un test CPU en revendication de
 support matériel.
+
+Le vérificateur de documentation couvre les Markdown actifs de tout le dépôt,
+dont les README d'exemples, d'outils et d'IDE. Les liens de fichiers sont
+relatifs au document qui les porte ; les chemins des configurations et commandes
+sont relatifs à la racine du projet. Les URL des services externes, les routes
+HTTP et les chemins absolus intentionnels des fixtures ne sont pas des liens
+vers des fichiers du dépôt. Les archives conservent leur contenu historique.
+
+## Publier `develop` sur deux remotes
+
+Après validation du commit et vérification des URL de `origin` et `troperlion` :
+
+```bash
+git push origin develop
+git push troperlion develop
+git rev-parse develop
+git ls-remote origin refs/heads/develop
+git ls-remote troperlion refs/heads/develop
+```
+
+Les deux références distantes doivent correspondre au commit local publié.
+Un refus de fast-forward doit être résolu en intégrant les changements distants,
+sans écraser l'historique de l'autre dépôt.
 
 ## Pull request reproductible
 

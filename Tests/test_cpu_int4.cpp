@@ -42,6 +42,7 @@ int main(){try{
   mode(backend);try{(void)RuntimeCpuInt4::selectedBackend();}catch(const std::invalid_argument&){check(std::string(backend)=="avx2","portable packed INT4 unavailable");continue;}
   for(auto k:{std::size_t(0),std::size_t(1),std::size_t(7),std::size_t(8),std::size_t(9),std::size_t(31),std::size_t(32),std::size_t(33),std::size_t(129)}){parity(backend,3,5,k);parity(backend,1,5,k);cases+=2;}
  }
+ parity("auto",16,193,65);parity("auto",7,17,129);
  mode("auto");float a[3]={1,2,3},scale=1,c=41;std::uint8_t packed[2]={0x89,0xf7};
  auto failed=[&](){bool rejected=false;try{RuntimeCpuInt4::matmul(a,3,packed,2,&scale,1,&c,1,1,1,3);}catch(const std::exception&){rejected=true;}check(rejected && c==41,"failed INT4 operation changed caller output");};
  scale=0;failed();scale=-1;failed();scale=std::numeric_limits<float>::quiet_NaN();failed();scale=std::numeric_limits<float>::infinity();failed();scale=1;

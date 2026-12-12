@@ -6,13 +6,13 @@
 
 ## Types de ce fichier
 
-- [`VizTextPayload::Payload`](#type-l17-payload) — ligne 17.
+- [`VizTextPayload::Payload`](#type-l18-payload) — ligne 18.
 
-<a id="type-l17-payload"></a>
+<a id="type-l18-payload"></a>
 
 ## `VizTextPayload::Payload`
 
-Source : [src/VizTextPayload.hpp, ligne 17](../../../src/VizTextPayload.hpp#L17).
+Source : [src/VizTextPayload.hpp, ligne 18](../../../src/VizTextPayload.hpp#L18).
 
 Ce type regroupe notamment `prompt`, `tags`, `tokens`, `encoding`.
 
@@ -31,4 +31,3 @@ public:
 ```
 
 Membres directs : 4 donnée(s).
-

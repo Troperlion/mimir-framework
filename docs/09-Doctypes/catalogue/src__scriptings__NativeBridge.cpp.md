@@ -6,42 +6,14 @@
 
 ## Types de ce fichier
 
-- [`<namespace anonyme@L24>::ContextScope`](#type-l27-contextscope) — ligne 27.
-- [`<namespace anonyme@L24>::Descriptor`](#type-l49-descriptor) — ligne 49.
-- [`<namespace anonyme@L24>::Values`](#type-l54-values) — ligne 54.
-- [`<fonction execute@L210>::<fonction bloc@L215>::StackScope`](#type-l217-stackscope) — ligne 217.
-- [`<fonction execute@L210>::<fonction bloc@L215>::ChildProcess`](#type-l269-childprocess) — ligne 269.
+- [`<namespace anonyme@L25>::Descriptor`](#type-l26-descriptor) — ligne 26.
+- [`<fonction execute@L48>::<fonction bloc@L50>::ChildProcess`](#type-l81-childprocess) — ligne 81.
 
-<a id="type-l27-contextscope"></a>
+<a id="type-l26-descriptor"></a>
 
-## `<namespace anonyme@L24>::ContextScope`
+## `<namespace anonyme@L25>::Descriptor`
 
-Source : [src/scriptings/NativeBridge.cpp, ligne 27](../../../src/scriptings/NativeBridge.cpp#L27).
-
-Ce type regroupe notamment `external`, `lua`. Ses opérations déclarées comprennent `exchange`, `ContextScope`, `~ContextScope`.
-
-Nature : `struct`, définition nommée.
-
-Prototype de définition et membres directs ; corps des méthodes et initialisations complexes élidés :
-
-```cpp
-struct ContextScope {
-public:
-    ScriptingContext& external;
-    ScriptingContext& lua = LuaContext::getInstance();
-    void exchange();
-    explicit ContextScope(ScriptingContext& context);
-    ~ContextScope();
-};
-```
-
-Membres directs : 2 donnée(s), 3 méthode(s).
-
-<a id="type-l49-descriptor"></a>
-
-## `<namespace anonyme@L24>::Descriptor`
-
-Source : [src/scriptings/NativeBridge.cpp, ligne 49](../../../src/scriptings/NativeBridge.cpp#L49).
+Source : [src/scriptings/NativeBridge.cpp, ligne 26](../../../src/scriptings/NativeBridge.cpp#L26).
 
 Ce type regroupe notamment `fd`. Ses opérations déclarées comprennent `~Descriptor`.
 
@@ -59,61 +31,11 @@ public:
 
 Membres directs : 1 donnée(s), 1 méthode(s).
 
-<a id="type-l54-values"></a>
+<a id="type-l81-childprocess"></a>
 
-## `<namespace anonyme@L24>::Values`
+## `<fonction execute@L48>::<fonction bloc@L50>::ChildProcess`
 
-Source : [src/scriptings/NativeBridge.cpp, ligne 54](../../../src/scriptings/NativeBridge.cpp#L54).
-
-Ce type regroupe notamment `L`, `refs`, `session`. Ses opérations déclarées comprennent `~Values`, `read`, `push`, `call`.
-
-Nature : `struct`, définition nommée.
-
-Prototype de définition et membres directs ; corps des méthodes et initialisations complexes élidés :
-
-```cpp
-struct Values {
-public:
-    lua_State* L;
-    std::vector<int> refs;
-    std::string session;
-    ~Values();
-    json read(int index, int depth = 0);
-    void push(const json& value, int depth = 0);
-    json call(const json& request);
-};
-```
-
-Membres directs : 3 donnée(s), 4 méthode(s).
-
-<a id="type-l217-stackscope"></a>
-
-## `<fonction execute@L210>::<fonction bloc@L215>::StackScope`
-
-Source : [src/scriptings/NativeBridge.cpp, ligne 217](../../../src/scriptings/NativeBridge.cpp#L217).
-
-Ce type regroupe notamment `state`, `top`. Ses opérations déclarées comprennent `~StackScope`. Ce type est local à une fonction ou un bloc de cette unité de compilation.
-
-Nature : `struct`, définition locale.
-
-Prototype de définition et membres directs ; corps des méthodes et initialisations complexes élidés :
-
-```cpp
-struct StackScope {
-public:
-    lua_State* state;
-    int top;
-    ~StackScope();
-};
-```
-
-Membres directs : 2 donnée(s), 1 méthode(s).
-
-<a id="type-l269-childprocess"></a>
-
-## `<fonction execute@L210>::<fonction bloc@L215>::ChildProcess`
-
-Source : [src/scriptings/NativeBridge.cpp, ligne 269](../../../src/scriptings/NativeBridge.cpp#L269).
+Source : [src/scriptings/NativeBridge.cpp, ligne 81](../../../src/scriptings/NativeBridge.cpp#L81).
 
 Ce type regroupe notamment `pid`, `channel`. Ses opérations déclarées comprennent `~ChildProcess`. Ce type est local à une fonction ou un bloc de cette unité de compilation.
 
@@ -131,4 +53,3 @@ public:
 ```
 
 Membres directs : 2 donnée(s), 1 méthode(s).
-

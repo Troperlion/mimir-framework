@@ -221,7 +221,7 @@ void LuaScripting::registerAPI() {
     
     lua_pushcfunction(L, lua_loadModel);
     lua_setfield(L, -2, "load");
-    
+
     lua_pushcfunction(L, lua_createAdapter);
     lua_setfield(L, -2, "create_adapter");
     lua_pushcfunction(L, lua_adapterInfo);
@@ -341,6 +341,14 @@ void LuaScripting::registerAPI() {
     lua_setfield(L, -2, "now");
     lua_setfield(L, -2, "Benchmark");
     
+    // Static native sampling catalog; no model instantiation is required.
+    lua_newtable(L);
+    lua_pushcfunction(L,lua_samplingConfigure);lua_setfield(L,-2,"configure");
+    lua_pushcfunction(L,lua_samplingCatalog);lua_setfield(L,-2,"catalog");
+    lua_pushcfunction(L,lua_samplingSelect);lua_setfield(L,-2,"select");
+    lua_pushcfunction(L,lua_samplingSchedule);lua_setfield(L,-2,"schedule");
+    lua_setfield(L,-2,"Sampling");
+
     // ========== Sous-table "Mimir.Architectures" ==========
     lua_newtable(L);
 

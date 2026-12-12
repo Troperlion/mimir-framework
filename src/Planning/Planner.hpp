@@ -902,6 +902,8 @@ inline std::string dump_execution_plan_json(const ExecutionPlan& plan) {
     out << "],\"stats\":{\"tensor_logical_bytes\":" << plan.stats.tensor_logical_bytes
         << ",\"tensor_physical_peak\":" << plan.stats.tensor_physical_peak
         << ",\"buffer_reuse_saved\":" << plan.stats.buffer_reuse_saved
+        << ",\"buffer_reuse_count\":" << plan.stats.buffer_reuse_count
+        << ",\"buffer_reuse_bytes\":" << plan.stats.buffer_reuse_bytes
         << ",\"transfer_bytes\":" << plan.stats.transfer_bytes
         << ",\"scratch_peak\":" << plan.stats.scratch_peak << "}}";
     return out.str();

@@ -96,7 +96,7 @@ try:
             key(window, ord("s"))
             key(window, 0xffbe)  # F1: leave the paused Breakout game untouched.
             time.sleep(0.3)
-            click(window, 470 + 8 * 86 + 40, 55)  # Select F9 with the mouse.
+            click(window, 420 + 8 * 82 + 40, 55)  # Select F9 with the mouse.
 
         switched = launch_board_window(
             ["--game", "catch", "--player-profile", str(profiles), "--frames", "180"], switch)

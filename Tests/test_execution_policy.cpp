@@ -75,7 +75,8 @@ int main(){try{
 #ifdef _OPENMP
     // Keep every assertion inside the process/Colab thread and affinity
     // budget. A one-CPU job cannot exercise a two- or four-worker choice.
-    omp_set_num_threads(std::max(1,std::min({4,omp_get_max_threads(),omp_get_thread_limit()})));
+    const int full_budget=std::max(1,std::min({12,omp_get_max_threads(),omp_get_thread_limit()}));
+    omp_set_num_threads(std::min(4,full_budget));
     candidates=Policy::cpuCandidates();worker_budget=candidates.back();
     omp_set_num_threads(worker_budget);
     exact_workers=std::find(candidates.begin(),candidates.end(),2)!=candidates.end()?2:1;
@@ -157,6 +158,11 @@ int main(){try{
         check(Policy::vaeConvolutionWorkers(128,64*1024*1024)==worker_budget,"large VAE ND convolution ignored worker budget");
         check(Policy::vaeConvolutionWorkers(2,64*1024*1024)==std::min(2,worker_budget),"ND convolution exceeded independent tasks");
         check(Policy::vaeMatmulWorkers(2,4096,4096)==std::min(2,worker_budget),"VAE worker count exceeded independent rows");
+        // Exercise budgets above four: the old fallback silently capped these.
+        omp_set_num_threads(full_budget);
+        check(Policy::vaeMatmulWorkers(4096,4096,4096)==full_budget,"VAE matmul capped below available threads");
+        check(Policy::vaeConvolutionWorkers(4096,size_t(4096)*1024*1024)==full_budget,"VAE convolution capped below available threads");
+        omp_set_num_threads(worker_budget);
         std::vector<int> nested(4);
         RuntimeParallel::forEach(4,worker_budget,[&](size_t i){nested[i]=Policy::vaeMatmulWorkers(1024,1024,1024);});
         for(int value:nested)check(value==1,"VAE fallback created nested teams");

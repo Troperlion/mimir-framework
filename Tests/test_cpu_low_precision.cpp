@@ -56,6 +56,18 @@ int main(){try{
   else floats(backend,kind,17,19,137);
  }
  floats("auto",LP::Kind::BF16,1,1025,65);floats("auto",LP::Kind::F16,1,1025,65);
+ // Small GEMV must not silently choose the slow scalar expansion. Batched
+ // shapes use the packed FP32 fallback when no native matrix ISA is present.
+ mode("auto");
+ if(LP::compiledBackend("avx2") && RuntimeSimd::supported(RuntimeSimd::Isa::AVX2) && RuntimeSimd::features().fma && RuntimeSimd::features().f16c){
+  RuntimeSimd::requestIsa(RuntimeSimd::Isa::AVX2);
+  for(auto kind:{LP::Kind::BF16,LP::Kind::F16}){
+   check(std::strcmp(LP::selectedBackend(kind,1,256,256),"avx2")==0,"small GEMV selected scalar expansion");
+   check(std::strcmp(LP::selectedBackend(kind,16,256,256),"fp32")==0,"batched GEMM lost packed FP32 fallback");
+   floats("auto",kind,1,256,256);floats("auto",kind,16,256,65);
+  }
+  RuntimeSimd::clearIsaRequest();
+ }
  mode("auto");std::int8_t a[3]={1,-128,127},b[3]={1,-128,127};std::int64_t output=99;
  bool rejected=false;try{LP::matmulInt8(a,2,b,3,&output,1,1,1,3);}catch(const std::invalid_argument&){rejected=true;}check(rejected && output==99,"bad geometry modified caller output");
  rejected=false;try{LP::matmulInt8(a,3,b,3,&output,1,std::numeric_limits<std::size_t>::max(),2,2);}catch(const std::invalid_argument&){rejected=true;}check(rejected && output==99,"overflow geometry modified caller output");

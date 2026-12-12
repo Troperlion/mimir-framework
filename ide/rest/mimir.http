@@ -2272,11 +2272,12 @@ Content-Type: application/json
 
 {"args":[]}
 
-### Mimir.Model.lumen_text2img(prompt, seed, steps, guidance)
+### Mimir.Model.lumen_text2img(prompt, seed, steps, guidance, sampling)
 # 1. prompt: string (required)
 # 2. seed: integer (optional)
 # 3. steps: integer (optional)
 # 4. guidance: number (optional)
+# 5. sampling: table (optional)
 POST {{baseUrl}}/call/Model/lumen_text2img
 Authorization: Bearer {{token}}
 Content-Type: application/json
@@ -2300,7 +2301,7 @@ Content-Type: application/json
 # 1. image: integer[] (required)
 # 2. prompt: string (required)
 # 3. seed: integer (required)
-# 4. options: LumenStepMonitorOptions (optional)
+# 4. options: LumenValidationOptions (optional)
 POST {{baseUrl}}/call/Model/lumen_validate_step
 Authorization: Bearer {{token}}
 Content-Type: application/json
@@ -2419,6 +2420,39 @@ Content-Type: application/json
 
 ### Mimir.Model.zero_grads()
 POST {{baseUrl}}/call/Model/zero_grads
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{"args":[]}
+
+### Mimir.Sampling.catalog()
+POST {{baseUrl}}/call/Sampling/catalog
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{"args":[]}
+
+### Mimir.Sampling.configure(overrides)
+# 1. overrides: DiffusionSamplingOptions (required)
+POST {{baseUrl}}/call/Sampling/configure
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{"args":[]}
+
+### Mimir.Sampling.schedule(options, vp)
+# 1. options: DiffusionSamplingOptions (optional)
+# 2. vp: table (optional)
+POST {{baseUrl}}/call/Sampling/schedule
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{"args":[]}
+
+### Mimir.Sampling.select(model_config, overrides)
+# 1. model_config: table (optional)
+# 2. overrides: DiffusionSamplingOptions (optional)
+POST {{baseUrl}}/call/Sampling/select
 Authorization: Bearer {{token}}
 Content-Type: application/json
 

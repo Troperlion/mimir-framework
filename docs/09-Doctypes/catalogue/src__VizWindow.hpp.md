@@ -50,4 +50,3 @@ protected:
 ```
 
 Membres directs : 1 donnée(s), 21 méthode(s).
-

@@ -1,5 +1,6 @@
 #pragma once
 #include "environment.hpp"
+#include "shared_model.hpp"
 #include "Model.hpp"
 #include "Serialization/Serialization.hpp"
 #include <cstring>
@@ -25,9 +26,11 @@ inline void require(bool condition, const std::string& reason) {
 
 struct Agent {
     Game game;
-    std::unique_ptr<Model> model;
-    Optimizer optimizer;
-    explicit Agent(unsigned seed=42,Game selected=Game::Catch):game(selected) {
+    std::shared_ptr<Model> model;
+    Optimizer localOptimizer;
+    Optimizer& optimizer;
+    explicit Agent(unsigned seed=42,Game selected=Game::Catch):game(selected),optimizer(sharedArcade?sharedArcade->optimizer:localOptimizer) {
+        if(sharedArcade){model=sharedArcade->model;return;}
         model=std::make_unique<Model>(); model->setName(game==Game::Catch?"neon_catch_dqn_v2":game==Game::Rally?"neon_rally_dqn_v1":"snake_trials_dqn_v1");
         model->modelConfig={{"type","arcade_dqn"},{"arcade_contract",contractFor(game)},
             {"input_dim",observationSize},{"output_dim",actionCount},{"grad_clip_norm",5.f}};
@@ -51,7 +54,7 @@ struct Agent {
     }
     std::vector<float> forward(const std::vector<float>& x,bool training=false) {
         require(!x.empty() && x.size()%observationSize==0,"Observation arcade invalide");
-        auto out=model->forwardPass(x,training);
+        auto out=arcadeForward(*model,game,SharedTask::Action,x,observationSize,actionCount,training);
         require(out.size()==x.size()/observationSize*actionCount,"Sortie DQN invalide");
         for(float v:out) require(std::isfinite(v),"Q non fini");
         return out;
@@ -61,6 +64,7 @@ struct Agent {
         return int(std::max_element(q.begin(),q.end())-q.begin());
     }
     void copyFrom(const Agent& other) {
+        if(isSharedModel(*model))return;
         require(game==other.game,"Reseaux de jeux differents");
         auto& dst=model->getMutableLayers(); const auto& src=other.model->getLayers();
         require(dst.size()==src.size(),"Topologie cible invalide");
@@ -77,6 +81,7 @@ struct Agent {
         return h;
     }
     void save(const fs::path& p,bool optimizerState=false) {
+        if(isSharedModel(*model)){writeJson(p/"shared_ref.json",{{"contract","arcade_shared_v1"}});return;}
         Mimir::Serialization::SaveOptions o;
         o.format=Mimir::Serialization::CheckpointFormat::RawFolder;
         o.save_tokenizer=o.save_encoder=false; o.save_optimizer=optimizerState; o.include_git_info=false;
@@ -86,6 +91,7 @@ struct Agent {
         writeJson(p/"arcade.json",{{"contract",contractFor(game)},{"fingerprint",fingerprint()}});
     }
     void load(const fs::path& p,bool optimizerState=false) {
+        if(isSharedModel(*model)){require(readJson(p/"shared_ref.json").at("contract")=="arcade_shared_v1","Ancien modele individuel incompatible avec le modele commun");return;}
         const auto meta=readJson(p/"arcade.json");
         require(meta.at("contract")==contractFor(game),"Checkpoint d'un autre jeu ou format");
         Mimir::Serialization::LoadOptions o;

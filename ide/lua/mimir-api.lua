@@ -424,6 +424,9 @@ function Mimir.Benchmark.now() end
 ---@field hidden_dim? int
 
 ---@class LumenDiffusionConfig: ModelConfig
+---@field text_causal_checkpoint? string Checkpoint RawFolder CausalLM préentraîné, tokenizer identique requis.
+---@field reflection? boolean Utiliser les révisions latentes entraînées du CausalLM (défaut true).
+---@field dynamic_text_seq_len? boolean Ajuster la séquence à chaque prompt (défaut true).
 ---@field image_w? int
 ---@field image_h? int
 ---@field image_c? int
@@ -661,6 +664,8 @@ function Mimir.Benchmark.now() end
 ---@field scale float
 
 ---@class LumenStepStats
+---@field context_tokens integer @Longueur effective du conditionnement
+---@field mask_pixels integer @Pixels du masque image transmis à la loss latente
 ---@field skeleton_region_count integer @Régions des points, segments et associations du squelette
 ---@field mse_unweighted float @MSE globale avant pondération spatiale
 ---@field bbox_count integer
@@ -673,6 +678,10 @@ function Mimir.Benchmark.now() end
 ---@field kl_beta_effective float
 ---@field grad_norm float
 ---@field grad_max_abs float
+---@field text_only_conditioning boolean
+---@field has_text_description boolean
+---@field text_reconstruction_mae float
+---@field text_reconstruction_mse float
 ---@field reconstruction_mae float
 ---@field reconstruction_mse float
 ---@field wasserstein float
@@ -685,6 +694,9 @@ function Mimir.Benchmark.now() end
 ---@field learning_rate? float @LR réellement appliqué après contrôle live Viz
 
 ---@class LumenStepMonitorOptions
+---@field text_only? boolean @Utilise la description seule en contexte ; conserve la supervision spatiale.
+---@field drop_conditioning? boolean
+---@field mask? integer[] @Masque monochrome image_w*image_h, valeurs 0..255 ; premier plan non nul pondéré 4:1, réduit par aire vers les latents
 ---@field annotation? DatasetAnnotation
 ---@field bbox_loss_weight? number @Défaut 1 ; 0 désactive la pondération
 ---@field epoch? integer
@@ -708,6 +720,41 @@ function Mimir.Benchmark.now() end
 ---@field discriminator_channels? integer @Largeur du discriminateur (16)
 ---@field content_weight? number @Poids L1 (10)
 ---@field discriminator_lr? number @SGD discriminateur (0.001)
+---@field real_label? number @Cible réelle du discriminateur dans ]0,1] (0.9).
+---@field grad_clip_norm? number @Borne L2 des gradients G/D (5 ; 0 désactive).
+
+---@class DiffusionSamplingOptions
+---@field sampler? string @Nom canonique ou alias du catalogue natif.
+---@field scheduler? string
+---@field steps? integer
+---@field seed? integer
+---@field order? integer
+---@field eta? number
+---@field noise_scale? number
+---@field rho? number
+---@field beta_alpha? number
+---@field beta_beta? number
+Mimir.Sampling = {}
+---Catalogue statique natif : samplers, schedulers, defaults, model_config_keys.
+---@return table? catalog
+---@return string? error
+function Mimir.Sampling.catalog() end
+---Appliquer une sélection au modèle courant ; conservée dans son checkpoint.
+---@param overrides DiffusionSamplingOptions
+---@return DiffusionSamplingOptions? selected
+---@return string? error
+function Mimir.Sampling.configure(overrides) end
+---Valider et résoudre model_config.sampler / scheduler + overrides ; aucun modèle nécessaire.
+---@param model_config? table
+---@param overrides? DiffusionSamplingOptions
+---@return DiffusionSamplingOptions? selected
+---@return string? error
+function Mimir.Sampling.select(model_config, overrides) end
+---@param options? DiffusionSamplingOptions
+---@param vp? table @diffusion_steps, beta_start, beta_end.
+---@return number[]? sigmas @Ordre décroissant ; dernier élément nul.
+---@return string? error
+function Mimir.Sampling.schedule(options, vp) end
 
 ---@class MimirModelAPI
 Mimir.Model = {}
@@ -906,6 +953,8 @@ function Mimir.Model.train(epochs, learning_rate) end
 ---@field optimizer? string @Défaut adamw
 ---@field loss_weights? number[] @Masque ou pondération supplémentaire
 ---@field text_ids? integer[] @Conditionnement VAE optionnel
+---@field real_label? number @GanStyle : cible réelle du discriminateur dans ]0,1].
+---@field grad_clip_norm? number @GanStyle : borne L2 des gradients ; 0 désactive le clipping.
 
 ---Entraîner un modèle de vision natif avec des tensors dans son format d'entrée/sortie.
 ---@param input number[] @Valeurs déjà normalisées ; disposition attendue par le modèle
@@ -1112,15 +1161,22 @@ function Mimir.Model.lumen_train_step(image, prompt, seed, learning_rate, optimi
 ---@return integer|string width_or_error
 ---@return integer? height
 ---@return integer? channels
-function Mimir.Model.lumen_text2img(prompt, seed, steps, guidance) end
+---@param sampling? table @sampler, scheduler, eta, noise_scale, rho, order, beta_alpha, beta_beta ; absent conserve le choix enregistré du modèle.
+function Mimir.Model.lumen_text2img(prompt, seed, steps, guidance, sampling) end
 
----Effectuer une validation Lumen et publier ses previews vers Viz.
+---@class LumenValidationOptions: LumenStepMonitorOptions
+---@field sampler? string @Sampler natif de génération.
+---@field scheduler? string @Scheduler de bruit natif.
+---@field sample_steps? integer @Étapes de génération depuis les annotations (défaut 30).
+---@field guidance? number @Guidage du contexte annoté (défaut 1).
+
+---Valider la génération depuis les annotations et du bruit, comparer à l'image cible et publier vers Viz.
 ---@param image integer[]
 ---@param prompt string
 ---@param seed integer
 ---@return LumenStepStats|nil stats
 ---@return string? err
----@param options? LumenStepMonitorOptions @Annotation et pondération spatiale
+---@param options? LumenValidationOptions @Annotations, pondération spatiale et paramètres de génération
 function Mimir.Model.lumen_validate_step(image, prompt, seed, options) end
 
 ---Step optimiseur (si exposé). Le LR peut être transmis.
@@ -1834,6 +1890,8 @@ function Mimir.Tokenizer.extract_keywords(text, top_k) end
 ---@field bbox? number[] @Coordonnées [x_min, y_min, x_max, y_max] dans [0,1]
 
 ---@class DatasetAnnotation
+---@field identity? {name: string, work?: string}
+---@field character? {species?: string, locomotion_category?: string, anatomy?: string}
 ---@field image string @Nom de fichier de l'image associée
 ---@field captions {primary: string, alternatives?: string[]}
 ---@field entities? DatasetAnnotationEntity[]

@@ -6,17 +6,24 @@ const path = require('node:path');
 const assert = require('node:assert/strict');
 const crypto = require('node:crypto');
 const net = require('node:net');
+const http = require('node:http');
 const sleep = ms => new Promise(r=>setTimeout(r,ms));
 async function port() {const s=net.createServer();await new Promise(r=>s.listen(0,'127.0.0.1',r));const p=s.address().port;await new Promise(r=>s.close(r));return p;}
 (async()=>{
- const temp=fs.mkdtempSync(path.join(os.tmpdir(),'annotator-browser-'));let php,chrome,ws;
+ const temp=fs.mkdtempSync(path.join(os.tmpdir(),'annotator-browser-'));let php,chrome,ws,ollama;
  try {
   const source=path.join(temp,'source');fs.mkdirSync(source);fs.writeFileSync(path.join(source,'document.txt'),'Bonjour 😀 dataset.');
   fs.writeFileSync(path.join(source,'photo.png'),Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGP4z8AAAAMBAQDJ/pLvAAAAAElFTkSuQmCC','base64'));
   const wave=Buffer.alloc(44+32000);wave.write('RIFF');wave.writeUInt32LE(wave.length-8,4);wave.write('WAVEfmt ',8);wave.writeUInt32LE(16,16);wave.writeUInt16LE(1,20);wave.writeUInt16LE(1,22);wave.writeUInt32LE(8000,24);wave.writeUInt32LE(16000,28);wave.writeUInt16LE(2,32);wave.writeUInt16LE(16,34);wave.write('data',36);wave.writeUInt32LE(32000,40);fs.writeFileSync(path.join(source,'voice.wav'),wave);
   if(fs.existsSync('/usr/bin/ffmpeg')) {const r=spawnSync('/usr/bin/ffmpeg',['-v','error','-f','lavfi','-i','color=c=black:s=32x24:d=2','-c:v','libvpx','-y',path.join(source,'clip.webm')]);assert.equal(r.status,0);}
+  ollama=http.createServer((request,response)=>{
+    response.setHeader('Content-Type','application/json');
+    if(request.url==='/api/tags')response.end(JSON.stringify({models:[{name:'qwen3-vl:2b'},{name:'test-model:latest'}]}));
+    else {response.statusCode=404;response.end('{}');}
+  });
+  await new Promise(resolve=>ollama.listen(0,'127.0.0.1',resolve));
   const httpPort=await port(),debugPort=await port();fs.mkdirSync(path.join(temp,'sessions'));
-  php=spawn(process.env.PHP_BIN || 'php',['-d',`session.save_path=${temp}/sessions`,'-S',`127.0.0.1:${httpPort}`,'-t',path.resolve(__dirname,'..')],{stdio:'ignore'});
+  php=spawn(process.env.PHP_BIN || 'php',['-d',`session.save_path=${temp}/sessions`,'-S',`127.0.0.1:${httpPort}`,'-t',path.resolve(__dirname,'..')],{stdio:'ignore',env:{...process.env,ANNOTATOR_OLLAMA_URL:`http://127.0.0.1:${ollama.address().port}`}});
   chrome=spawn(process.env.CHROME_BIN || '/usr/bin/google-chrome',['--headless=new','--no-sandbox','--disable-gpu','--no-first-run',`--user-data-dir=${temp}/chrome`,`--remote-debugging-port=${debugPort}`],{stdio:'ignore'});
   let target;
   for(let i=0;i<100;i++){try{const res=await fetch(`http://127.0.0.1:${debugPort}/json`);target=(await res.json()).find(t=>t.type==='page');if(target)break;}catch{}await sleep(100);}
@@ -43,6 +50,10 @@ async function port() {const s=net.createServer();await new Promise(r=>s.listen(
   };
   await send('Runtime.enable');await send('Page.navigate',{url:`http://127.0.0.1:${httpPort}`});await wait("typeof csrf !== 'undefined' && document.readyState === 'complete'");
   assert.equal(await evaluate("$('dataset-type').required && !$('dataset-type').value"),true);
+  await evaluate("$('page-config').click()");
+  await wait("$('agent-status').textContent==='Réglages chargés.'");
+  assert.equal(await evaluate("!$('workspace').hidden && !$('configuration-page').hidden"),true);
+  await evaluate("$('page-files').click()");
   assert.equal(await evaluate("$('convert-png').getClientRects().length>0 && !$('convert-png').closest('details') && $('convert-png').disabled"),true,'The PNG conversion action is visible before a dataset is opened');
   for(const width of [390,780,1280]) {
     await send('Emulation.setDeviceMetricsOverride',{width,height:900,deviceScaleFactor:1,mobile:false});
@@ -63,13 +74,22 @@ async function port() {const s=net.createServer();await new Promise(r=>s.listen(
   await wait("!busy && img.complete && img.naturalWidth>0 && !$('annotation-page').hidden");
   await evaluate("$('page-files').click()");
   assert.equal(await evaluate("!$('filesystem-page').hidden && $('annotation-page').hidden"),true);
+  assert.equal(await evaluate("$('page-breadcrumb').textContent"),'MIMIR / FILESYSTEM');
+  assert.equal(await evaluate('document.title'),'MIMIR / FILESYSTEM');
   await evaluate("$('page-annotation').click()");
   assert.deepEqual(await evaluate("[ $('filesystem-page').hidden, $('annotation-page').hidden ]"),[true,false]);
   assert.equal(await evaluate("!Object.hasOwn(annotation,'identity') && $('identity-name').value===''"),true,'Unrecognized identity stays empty');
-  assert.equal(await evaluate('document.title'),'MIMIR / DATASET / FILESYSTEM / photo.jpg');
+  assert.equal(await evaluate('document.title'),'MIMIR / DATASET / photo.jpg');
+  assert.equal(await evaluate("$('page-breadcrumb').textContent"),'MIMIR / DATASET / photo.jpg');
+  assert.equal(await evaluate("document.querySelector('.page-breadcrumb img').complete && document.querySelector('.page-breadcrumb img').naturalWidth>0"),true);
   assert.equal(await evaluate("$('dataset-files').textContent.includes('photo.jpg')"),true);
   assert.equal(await evaluate("$('dataset-files').textContent.includes('À vérifier')"),true);
-  assert.deepEqual(await evaluate(`(async()=>{const original=img.src,source=document.createElement('canvas');source.width=1024;source.height=1024;img.src=source.toDataURL('image/png');await img.decode();const uri=visionDetectionPreview(),preview=new Image();preview.src=uri;await preview.decode();img.src=original;await img.decode();return [preview.naturalWidth,preview.naturalHeight]})()`),[768,768]);
+  for(const [width,height] of [[512,256],[1024,1024],[2040,2880],[2880,2040],[2048,2048],[4096,256],[256,4096]]) {
+    const scale=Math.min(1,1024/Math.max(width,height));
+    const expected=[Math.max(1,Math.round(width*scale)),Math.max(1,Math.round(height*scale))];
+    const sizes=await evaluate(`(async()=>{const original=img.src,source=document.createElement('canvas');source.width=${width};source.height=${height};img.src=source.toDataURL('image/png');await img.decode();const sizes=[];for(const uri of [visionDetectionPreview(),skeletonVisionCrop([0,0,1,1]).image_data]){const preview=new Image();preview.src=uri;await preview.decode();sizes.push([preview.naturalWidth,preview.naturalHeight]);}img.src=original;await img.decode();return sizes})()`);
+    assert.deepEqual(sizes,[expected,expected],`${width}x${height} detection and pose previews`);
+  }
   const fitWidth=await evaluate('canvas.clientWidth');
   await evaluate("$('zoom-in').click()");
   assert.ok(await evaluate('canvas.clientWidth')>fitWidth,'image and annotation layer zoom together');
@@ -109,46 +129,137 @@ async function port() {const s=net.createServer();await new Promise(r=>s.listen(
   assert.equal(await evaluate('JSON.stringify(annotation)'),modelBefore);
   await evaluate("for(const kind of ['boxes','masks','skeletons','relations'])if(!$('overlay-'+kind).checked)$('overlay-'+kind).click()");
   await evaluate("$('editor-tab-description').click()");
+  await evaluate("$('page-config').click()");
+  await wait("$('agent-status').textContent==='Réglages chargés.'");
+  assert.equal(await evaluate("$('configuration-page').hidden"),false);
+  assert.equal(await evaluate("$('page-breadcrumb').textContent"),'MIMIR / CONFIGURATION');
+  assert.equal(await evaluate('document.title'),'MIMIR / CONFIGURATION');
+  assert.equal(await evaluate("$('agent-model').tagName"),'SELECT');
+  assert.deepEqual(await evaluate("Array.from($('agent-model').options,o=>o.value)"),['qwen3-vl:2b','test-model:latest']);
+  assert.equal(await evaluate("$('agent-system-prompt').value.includes('Analyse attentivement') && $('agent-system-prompt').value.includes('character.anatomy')"),true);
+
+  await evaluate("$('agent-context').value='32768';$('agent-resize-height').value='512';$('agent-model').value='test-model:latest';$('agent-system-prompt').value='Consignes système personnalisées';$('agent-pose').checked=false;$('agent-save').click()");
+  await wait("!busy && $('agent-status').textContent.includes('appliqués')");
+  await evaluate("$('agent-context').value='1024';$('agent-reload').click()");
+  await wait('!busy');
+  assert.equal(await evaluate("$('agent-context').value"),'32768');
+  assert.equal(await evaluate("$('agent-model').value"),'test-model:latest');
+  assert.equal(await evaluate("$('agent-system-prompt').value"),'Consignes système personnalisées');
+  assert.equal(await evaluate("$('agent-pose').checked"),false);
+  const savedAgents=JSON.parse(fs.readFileSync(path.join(await evaluate('dataset.root'),'dataset.index.json'),'utf8')).annotator.agent_settings;
+  assert.equal(savedAgents.model,'test-model:latest');
+  assert.equal(savedAgents.system_prompt,'Consignes système personnalisées');
+  assert.equal(savedAgents.context,32768);
+  assert.equal(savedAgents.resize_height,512);
+  assert.equal(await evaluate("$('agent-resize-height').value"),'512');
+  assert.equal(savedAgents.pose_enabled,false);
+  for(const [width,height] of [[2040,2880],[2880,2040],[4096,256],[256,128]]) {
+    const scale=Math.min(1,1024/width,512/height),expected=[Math.max(1,Math.round(width*scale)),Math.max(1,Math.round(height*scale))];
+    const sizes=await evaluate(`(async()=>{const original=img.src,source=document.createElement('canvas');source.width=${width};source.height=${height};img.src=source.toDataURL();await img.decode();const sizes=[];for(const uri of [visionDetectionPreview(),skeletonVisionCrop([0,0,1,1]).image_data]){const image=new Image();image.src=uri;await image.decode();sizes.push([image.naturalWidth,image.naturalHeight]);}img.src=original;await img.decode();return sizes})()`);
+    assert.deepEqual(sizes,[expected,expected],'Configured height applies to detection and pose without upscaling');
+  }
+  console.log('PASS: Chrome custom resize height persisted in the index, reloaded in the form and applied to detection and pose for all ratios.');
+  console.log('PASS: Chrome lists Ollama models in a select, displays the actual default prefill prompt, and persists edits in the dataset index.');
+
+  await evaluate("$('agent-pose').checked=true;$('agent-save').click()");await wait('!busy');
+  await evaluate("selectWorkspacePage('annotation');selectEditorTab('description')");
   await evaluate(`
     window.detectionSnapshot={annotation:structuredClone(annotation),dirty,api};
     annotation.captions.primary='Description rédigée manuellement';
+    delete annotation.identity;annotation.character={species:'',locomotion_category:'',anatomy:''};
     annotation.entities=[{id:'already_done',phrase:'Élément déjà annoté',role:'object',bbox:[.1,.1,.4,.4],custom:'keep'}];
-    annotation.attributes=[{entity:'already_done',property:'état',value:'validé'}];annotation.relations=[];
+    annotation.attributes=[{entity:'already_done',property:'état',value:'validé'}];annotation.relations=[{subject:'already_done',predicate:'chevauche',object:'already_done'}];
     annotation.lighting={description:'',source:'source déjà renseignée',target:''};annotation.composition={description:''};
-    annotation.quality={caption_verified:true,relations_verified:false};dirty=false;renderForm();
+    annotation.quality={caption_verified:true,relations_verified:true};dirty=false;renderForm();
+    annotationSnapshot=savedAnnotationSnapshot=JSON.stringify(annotation);annotationUndo=[];annotationRedo=[];
     window.detectRequest=null;
     api=async(name,payload)=>{window.detectRequest={name,payload};return {annotation:{
       captions:{primary:'Description générée'},prefill_source:'ollama_vision',
       identity:{name:'Sakura Haruno',work:'Naruto'},
+      character:{species:'humaine',locomotion_category:'bipède',anatomy:'Une tête, deux bras et deux jambes visibles.'},
       lighting:{description:'Éclairage suggéré',source:'source suggérée',target:'sujet'},
       composition:{description:'Composition suggérée'},
       entities:[
         {id:'duplicate',phrase:'Autre libellé',role:'object',bbox:[.1,.1,.4,.4]},
         {id:'new',phrase:'Nouvel élément',role:'object',bbox:[.6,.6,.8,.8]}
+      ],
+      attributes:[
+        {entity:'duplicate',property:'couleur',value:'rouge'},
+        {entity:'new',property:'forme',value:'ronde'},
+        {entity:'duplicate',property:'couleur',value:'rouge'},
+        {entity:'missing',property:'couleur',value:'invalide'}
+      ],
+      relations:[
+        {subject:'duplicate',predicate:'devant',object:'new'},
+        {subject:'duplicate',predicate:'devant',object:'new'},
+        {subject:'duplicate',predicate:'devant',object:'missing'}
       ]
     }}};
     $('detect-media').click();
   `);
   await wait('!busy');
   assert.equal(await evaluate("detectRequest.name==='detect' && detectRequest.payload.image_data.startsWith('data:image/jpeg;base64,')"),true);
+  assert.equal(await evaluate('annotation.captions.primary'),'Description générée');
+  assert.equal(await evaluate("$('caption').value"),'Description générée');
+  assert.equal(await evaluate('annotation.quality.caption_verified'),false);
+  assert.equal(await evaluate('annotation.quality.relations_verified'),false);
+  assert.deepEqual(await evaluate('annotation.attributes'),[
+    {entity:'already_done',property:'état',value:'validé'},
+    {entity:'already_done',property:'couleur',value:'rouge'},
+    {entity:'detected_1',property:'forme',value:'ronde'}
+  ]);
+  assert.deepEqual(await evaluate('annotation.relations'),[
+    {subject:'already_done',predicate:'chevauche',object:'already_done'},
+    {subject:'already_done',predicate:'devant',object:'detected_1'}
+  ]);
+  assert.equal(await evaluate("$('attributes').children.length"),3);
+  assert.equal(await evaluate("$('relations').children.length"),2);
+  await evaluate('restoreAnnotationHistory(true)');
   assert.equal(await evaluate('annotation.captions.primary'),'Description rédigée manuellement');
+  assert.equal(await evaluate('annotation.attributes.length'),1);
+  await evaluate('restoreAnnotationHistory(false)');
+  assert.equal(await evaluate('annotation.captions.primary'),'Description générée');
   assert.deepEqual(await evaluate('annotation.identity'),{name:'Sakura Haruno',work:'Naruto'});
   assert.equal(await evaluate("$('identity-name').value"),'Sakura Haruno');
   assert.equal(await evaluate("$('identity-work').value"),'Naruto');
+  assert.deepEqual(await evaluate('annotation.character'),{species:'humaine',locomotion_category:'bipède',anatomy:'Une tête, deux bras et deux jambes visibles.'});
+  assert.equal(await evaluate("$('character-species').value"),'humaine');
+  assert.equal(await evaluate("$('character-locomotion').value"),'bipède');
+  assert.equal(await evaluate("$('character-anatomy').value"),'Une tête, deux bras et deux jambes visibles.');
+  assert.equal(await evaluate("$('message').textContent.includes('5 champ(s) d’identification complété(s)')"),true);
+  await evaluate("$('character-species').value='Espèce manuelle';$('character-species').dispatchEvent(new Event('input'))");
+
   await evaluate("$('identity-name').value='Manual';$('identity-name').dispatchEvent(new Event('input'))");
   assert.deepEqual(await evaluate('annotation.identity'),{name:'Manual',work:'Naruto'});
   assert.equal(await evaluate('dirty'),true,'Manual identity edits mark the annotation dirty');
-  await evaluate("$('detect-media').click()");await wait('!busy');
+  await evaluate("annotation.captions.primary='Description manuelle à remplacer à nouveau';changed();$('detect-media').click()");await wait('!busy');
+  assert.deepEqual(await evaluate('detectRequest.payload.context.identity'),{name:'Manual',work:'Naruto'});
+  assert.equal(await evaluate('annotation.character.species'),'Espèce manuelle');
+  assert.equal(await evaluate("$('character-species').value"),'Espèce manuelle');
+  assert.equal(await evaluate('detectRequest.payload.context.captions.primary'),'Description manuelle à remplacer à nouveau');
+  assert.equal(await evaluate('annotation.captions.primary'),'Description générée');
+  assert.equal(await evaluate('annotation.attributes.length'),3,'Attributes are not duplicated on another detection');
+  assert.equal(await evaluate('annotation.relations.length'),2,'Relations are not duplicated on another detection');
   assert.deepEqual(await evaluate('annotation.identity'),{name:'Manual',work:'Naruto'},'A later suggestion does not overwrite a manual identity');
   assert.deepEqual(await evaluate('annotation.entities[0]'),{id:'already_done',phrase:'Élément déjà annoté',role:'object',bbox:[.1,.1,.4,.4],custom:'keep'});
   assert.equal(await evaluate('annotation.entities.length'),2,'A matching detected box is not duplicated');
   assert.equal(await evaluate("annotation.entities[1].phrase"),'Nouvel élément');
   assert.equal(await evaluate("annotation.attributes[0].value"),'validé');
-  assert.equal(await evaluate("annotation.quality.caption_verified"),true);
+  assert.equal(await evaluate("annotation.quality.caption_verified"),false);
   assert.equal(await evaluate("annotation.lighting.description"),'Éclairage suggéré');
   assert.equal(await evaluate("annotation.lighting.source"),'source déjà renseignée');
   assert.equal(await evaluate("annotation.composition.description"),'Composition suggérée');
+  await evaluate(`$('identity-name').value='';$('identity-work').value='Œuvre saisie sans personnage';$('identity-work').dispatchEvent(new Event('input'))`);
+  assert.deepEqual(await evaluate('annotation.identity'),{name:'',work:'Œuvre saisie sans personnage'});
+  await evaluate("$('detect-media').click()");await wait('!busy');
+  assert.deepEqual(await evaluate('detectRequest.payload.context.identity'),{name:'',work:'Œuvre saisie sans personnage'});
+  assert.deepEqual(await evaluate('annotation.identity'),{name:'Sakura Haruno',work:'Œuvre saisie sans personnage'});
+  await evaluate(`$('identity-name').value='Personnage saisi seul';$('identity-work').value='';$('identity-name').dispatchEvent(new Event('input'))`);
+  await evaluate("$('detect-media').click()");await wait('!busy');
+  assert.deepEqual(await evaluate('detectRequest.payload.context.identity'),{name:'Personnage saisi seul'});
+  assert.deepEqual(await evaluate('annotation.identity'),{name:'Personnage saisi seul',work:'Naruto'});
   await evaluate('annotation=detectionSnapshot.annotation;dirty=detectionSnapshot.dirty;annotationSnapshot=savedAnnotationSnapshot=JSON.stringify(annotation);annotationUndo=[];annotationRedo=[];api=detectionSnapshot.api;renderForm();selectEditorTab("entities");draw();delete window.detectionSnapshot');
+  console.log('PASS: Chrome repeated description rewriting, remapped attributes/relations, deduplication, verification flags and undo/redo.');
   await evaluate(`
     window.historyBaseline=JSON.stringify(annotation);
     annotation.captions.primary='Historique à annuler';changed();
@@ -160,9 +271,26 @@ async function port() {const s=net.createServer();await new Promise(r=>s.listen(
   await evaluate("$('redo').click()");
   assert.equal(await evaluate('annotation.captions.primary'),'Historique à annuler');
   await evaluate(`
+    window.failedDetectionSnapshot={api,annotation:JSON.stringify(annotation),dirty,undo:annotationUndo.length,redo:annotationRedo.length};
+    api=async()=>({annotation:{captions:{primary:'nom du fichier'},prefill_source:'filename',
+      entities:[{id:'bogus',phrase:'invalide',role:'object',bbox:[0,0,1,1]}],
+      detection_failed:true,detection_warning:'Ollama : request (7061 tokens) exceeds the available context size (4096 tokens), try increasing it'}});
+    $('detect-media').click();
+  `);
+  await wait('!busy');
+  assert.equal(await evaluate('JSON.stringify(annotation)'),await evaluate('failedDetectionSnapshot.annotation'));
+  assert.equal(await evaluate('dirty'),await evaluate('failedDetectionSnapshot.dirty'));
+  assert.equal(await evaluate('annotationUndo.length'),await evaluate('failedDetectionSnapshot.undo'));
+  assert.equal(await evaluate('annotationRedo.length'),await evaluate('failedDetectionSnapshot.redo'));
+  assert.equal(await evaluate("$('message').className"),'error');
+  assert.equal(await evaluate("$('message').textContent.includes('7061') && !$('message').textContent.includes('réécrite')"),true);
+  await evaluate('api=failedDetectionSnapshot.api;delete window.failedDetectionSnapshot');
+  assert.equal(await evaluate("$('image-analysis-overlay').hidden && !$('caption').matches(':disabled')"),true);
+  console.log('PASS: Chrome rejected detection preserves caption, fields, verification and undo history; no false success.');
+  await evaluate(`
     annotation=JSON.parse(historyBaseline);annotationSnapshot=historyBaseline;savedAnnotationSnapshot=historyBaseline;
     annotationUndo=[];annotationRedo=[];dirty=false;renderForm();draw();updateHistoryButtons();delete window.historyBaseline;
-    window.cancelSnapshot={api,annotation:JSON.stringify(annotation)};
+    window.cancelSnapshot={api,annotation:JSON.stringify(annotation),tab:document.querySelector('.editor-tabs [aria-selected="true"]').id.replace('editor-tab-','')};
     api=(name,payload,{signal}={})=>new Promise((resolve,reject)=>{
       signal.addEventListener('abort',()=>reject(new DOMException('Aborted','AbortError')),{once:true});
     });
@@ -170,11 +298,37 @@ async function port() {const s=net.createServer();await new Promise(r=>s.listen(
   `);
   await wait("!$('ollama-progress').hidden && activeOllamaRequest");
   assert.equal(await evaluate("getComputedStyle($('ollama-progress')).display!=='none' && $('ollama-progress').querySelector('.spinner')!==null"),true);
+  assert.equal(await evaluate("!$('image-analysis-overlay').hidden && $('stage').getAttribute('aria-busy')==='true'"),true);
+  assert.equal(await evaluate("getComputedStyle(document.querySelector('.image-analysis-sweep')).animationName"),'image-analysis-scan');
+  const scanStart=await evaluate("getComputedStyle(document.querySelector('.image-analysis-sweep')).transform");
+  await sleep(100);
+  assert.notEqual(await evaluate("getComputedStyle(document.querySelector('.image-analysis-sweep')).transform"),scanStart);
+  for(const tab of ['description','entities','relations','context']) {
+    const xy=await evaluate(`(()=>{const b=$('editor-tab-${tab}');b.scrollIntoView({block:'center'});const r=b.getBoundingClientRect();return {x:r.x+r.width/2,y:r.y+r.height/2};})()`);
+    await send('Input.dispatchMouseEvent',{type:'mousePressed',...xy,button:'left',clickCount:1});
+    await send('Input.dispatchMouseEvent',{type:'mouseReleased',...xy,button:'left',clickCount:1});
+    assert.equal(await evaluate(`$('editor-tab-${tab}').getAttribute('aria-selected')==='true' && !$('editor-panel-${tab}').hidden`),true,`Tab ${tab} accessible during Ollama analysis`);
+    assert.equal(await evaluate(`Array.from($('editor-panel-${tab}').querySelectorAll('input,textarea,select,button')).every(control=>control.matches(':disabled'))`),true);
+  }
+  await send('Input.dispatchKeyEvent',{type:'keyDown',key:'Home',code:'Home'});
+  assert.equal(await evaluate("$('editor-tab-description').getAttribute('aria-selected')"),'true');
+  await evaluate("$('caption').focus();$('caption-verified').click();$('add-entity').click();$('add-relation').click()");
+  assert.equal(await evaluate("document.activeElement.id==='caption'"),false,'Disabled fields cannot receive keyboard focus');
+  await send('Input.insertText',{text:'Blocked modification'});
+  assert.equal(await evaluate('JSON.stringify(annotation)'),await evaluate('cancelSnapshot.annotation'));
+  await send('Emulation.setEmulatedMedia',{features:[{name:'prefers-reduced-motion',value:'reduce'}]});
+  assert.equal(await evaluate("getComputedStyle(document.querySelector('.image-analysis-sweep')).animationName"),'none');
+  await send('Emulation.setEmulatedMedia',{features:[]});
+
   await evaluate("$('cancel-ollama').click()");
   await wait("!busy && $('ollama-progress').hidden");
+  assert.equal(await evaluate("$('image-analysis-overlay').hidden && !$('stage').hasAttribute('aria-busy') && !$('caption').matches(':disabled')"),true);
+  assert.equal(await evaluate("Array.from(document.querySelectorAll('.editor-fields')).every(fields=>!fields.disabled)"),true);
+  console.log('PASS: Chrome animated Ollama overlay, mouse/keyboard tab navigation during analysis, blocked field edits, reduced motion and unlock on cancellation.');
+
   assert.equal(await evaluate('JSON.stringify(annotation)'),await evaluate('cancelSnapshot.annotation'));
   assert.equal(await evaluate("$('message').textContent"),'Requête Ollama annulée.');
-  await evaluate("api=cancelSnapshot.api;delete window.cancelSnapshot");
+  await evaluate("api=cancelSnapshot.api;selectEditorTab(cancelSnapshot.tab);delete window.cancelSnapshot");
   if(process.env.ANNOTATOR_SCREENSHOT){const shot=await send('Page.captureScreenshot',{format:'png'});fs.writeFileSync(process.env.ANNOTATOR_SCREENSHOT,Buffer.from(shot.data,'base64'));}
   console.log('PASS: Chrome identity/role colors, live relation arrows/labels, layer and entity visibility, clear canvas, hidden hit testing, annotation immutability.');
   // Anatomical preset and real canvas mesh, including the overlapping head/nose hit.
@@ -624,5 +778,5 @@ async function port() {const s=net.createServer();await new Promise(r=>s.listen(
   await evaluate('pngProgressObserver.disconnect()');
   assert.deepEqual(errors,[]);
   console.log('PASS: Chrome visible PNG conversion action, live per-file progress, preserved selection/annotations/dimensions/stance, unchanged PNG/masks, source backups, indexed hashes, per-file errors, lost-final-response recovery and real cancellation/resume.');
- } finally {ws?.close();chrome?.kill();php?.kill();await sleep(300);fs.rmSync(temp,{recursive:true,force:true,maxRetries:4,retryDelay:100});}
+ } finally {ws?.close();chrome?.kill();php?.kill();ollama?.close();await sleep(300);fs.rmSync(temp,{recursive:true,force:true,maxRetries:4,retryDelay:100});}
 })().catch(e=>{console.error(e);process.exitCode=1;});

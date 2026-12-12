@@ -4066,11 +4066,12 @@ inline bool cpu_backward_layer(
                 float* MIMIR_CPU_SCRATCH_RESTRICT dS=dS_slice.data();
                 auto dKV_slice=workspace.take(static_cast<size_t>(kv_len) * static_cast<size_t>(2 * embed_dim));
                 float* MIMIR_CPU_SCRATCH_RESTRICT dKV=dKV_slice.data();
-                std::fill_n(Q,Q_slice.size(),0.0f);
-                std::fill_n(KV,KV_slice.size(),0.0f);
+                // Q/KV projections, attention probabilities/context, dAtt,
+                // dP/dS and packed dKV are fully overwritten in both paths.
+                // Keep zeroing only dQ/dK/dV, whose scalar path accumulates.
                 if(optimized) {
                     RuntimeSimd::matmul(Q,q_in.data(),Wq,query_len,embed_dim,embed_dim,false,false,
-                        RuntimeParallel::workers(size_t(query_len)*embed_dim*embed_dim));
+                        HardwareOpt::matmul_workers(query_len,embed_dim,embed_dim));
                 } else {
                     for (int i = 0; i < query_len; ++i) {
                         const float* xrow = &q_in[static_cast<size_t>(i) * static_cast<size_t>(embed_dim)];
@@ -4084,7 +4085,7 @@ inline bool cpu_backward_layer(
                 }
                 if(optimized) {
                     RuntimeSimd::matmul(KV,kv_in.data(),Wkv,kv_len,2*embed_dim,embed_dim,false,false,
-                        RuntimeParallel::workers(size_t(kv_len)*2*embed_dim*embed_dim));
+                        HardwareOpt::matmul_workers(kv_len,2*embed_dim,embed_dim));
                 } else {
                     for (int i = 0; i < kv_len; ++i) {
                         const float* xrow = &kv_in[static_cast<size_t>(i) * static_cast<size_t>(embed_dim)];
@@ -4102,8 +4103,6 @@ inline bool cpu_backward_layer(
                 auto v_at = [&](int t, int d) -> float { return KV[static_cast<size_t>(t) * static_cast<size_t>(2 * embed_dim) + static_cast<size_t>(embed_dim + d)]; };
 
                 if (!optimized) {
-                    std::fill_n(P,P_slice.size(),0.0f);
-                    std::fill_n(attended,attended_slice.size(),0.0f);
                     for (int h = 0; h < num_heads; ++h) {
                         const int hoff = h * head_dim;
                         for (int i = 0; i < query_len; ++i) {
@@ -4142,11 +4141,9 @@ inline bool cpu_backward_layer(
                         }
                     }
                 }
-
-                std::fill_n(dAtt,dAtt_slice.size(),0.0f);
                 if(optimized) {
                     RuntimeSimd::matmulTranspose(dAtt,grad_out.data(),Wout,query_len,embed_dim,embed_dim,false,
-                        RuntimeParallel::workers(size_t(query_len)*embed_dim*embed_dim));
+                        HardwareOpt::matmul_workers(query_len,embed_dim,embed_dim));
                 } else {
                     for (int i = 0; i < query_len; ++i) {
                         const float* dy = &grad_out[static_cast<size_t>(i) * static_cast<size_t>(embed_dim)];
@@ -4162,13 +4159,13 @@ inline bool cpu_backward_layer(
                 if (optimized) {
                     CpuAttention::backward(Q,KV,KV+embed_dim,embed_dim,2*size_t(embed_dim),
                         dAtt,attended,dQ,dK,dV,query_len,kv_len,embed_dim,num_heads,causal,
-                        RuntimeParallel::workers(size_t(query_len)*kv_len*embed_dim));
+                        HardwareOpt::matmul_workers(query_len,kv_len,embed_dim));
                 }
 
                 if(optimized) {
                     RuntimeSimd::matmulStrided(gWout,attended,grad_out.data(),embed_dim,embed_dim,query_len,
                         1,embed_dim,embed_dim,1,embed_dim,true,false,
-                        RuntimeParallel::workers(size_t(query_len)*embed_dim*embed_dim));
+                        HardwareOpt::matmul_workers(embed_dim,embed_dim,query_len));
                 } else {
                     for (int k = 0; k < embed_dim; ++k) {
                         for (int n = 0; n < embed_dim; ++n) {
@@ -4199,8 +4196,6 @@ inline bool cpu_backward_layer(
                                 dV[static_cast<size_t>(j) * static_cast<size_t>(embed_dim) + static_cast<size_t>(hoff + k)] += sum;
                             }
                         }
-
-                        std::fill_n(dP,dP_slice.size(),0.0f);
                         for (int i = 0; i < query_len; ++i) {
                             for (int j = 0; j < kv_len; ++j) {
                                 float sum = 0.0f;
@@ -4210,8 +4205,6 @@ inline bool cpu_backward_layer(
                                 dP[static_cast<size_t>(i) * static_cast<size_t>(kv_len) + static_cast<size_t>(j)] = sum;
                             }
                         }
-
-                        std::fill_n(dS,dS_slice.size(),0.0f);
                         for (int i = 0; i < query_len; ++i) {
                             const float* p_row = &P[(static_cast<size_t>(h) * static_cast<size_t>(query_len) + static_cast<size_t>(i)) * static_cast<size_t>(kv_len)];
                             const float* dp_row = &dP[static_cast<size_t>(i) * static_cast<size_t>(kv_len)];
@@ -4246,7 +4239,7 @@ inline bool cpu_backward_layer(
                 if(optimized) {
                     RuntimeSimd::matmulStrided(gWq,q_in.data(),dQ,embed_dim,embed_dim,query_len,
                         1,embed_dim,embed_dim,1,embed_dim,true,false,
-                        RuntimeParallel::workers(size_t(query_len)*embed_dim*embed_dim));
+                        HardwareOpt::matmul_workers(embed_dim,embed_dim,query_len));
                 } else {
                     for (int k = 0; k < embed_dim; ++k) {
                         for (int n = 0; n < embed_dim; ++n) {
@@ -4259,8 +4252,6 @@ inline bool cpu_backward_layer(
                         }
                     }
                 }
-
-                std::fill_n(dKV,dKV_slice.size(),0.0f);
                 for (int i = 0; i < kv_len; ++i) {
                     float* row = &dKV[static_cast<size_t>(i) * static_cast<size_t>(2 * embed_dim)];
                     for (int d = 0; d < embed_dim; ++d) {
@@ -4271,7 +4262,7 @@ inline bool cpu_backward_layer(
                 if(optimized) {
                     RuntimeSimd::matmulStrided(gWkv,kv_in.data(),dKV,embed_dim,2*embed_dim,kv_len,
                         1,embed_dim,2*embed_dim,1,2*embed_dim,true,false,
-                        RuntimeParallel::workers(size_t(kv_len)*2*embed_dim*embed_dim));
+                        HardwareOpt::matmul_workers(embed_dim,2*embed_dim,kv_len));
                 } else {
                     for (int k = 0; k < embed_dim; ++k) {
                         for (int n = 0; n < 2 * embed_dim; ++n) {
@@ -4291,7 +4282,7 @@ inline bool cpu_backward_layer(
 
                 if(optimized) {
                     RuntimeSimd::matmulTranspose(grad_inputs[0].data(),dQ,Wq,query_len,embed_dim,embed_dim,false,
-                        RuntimeParallel::workers(size_t(query_len)*embed_dim*embed_dim));
+                        HardwareOpt::matmul_workers(query_len,embed_dim,embed_dim));
                 } else {
                     for (int i = 0; i < query_len; ++i) {
                         const float* drow = &dQ[static_cast<size_t>(i) * static_cast<size_t>(embed_dim)];
@@ -4305,7 +4296,7 @@ inline bool cpu_backward_layer(
                 }
                 if(optimized) {
                     RuntimeSimd::matmulTranspose(grad_inputs[1].data(),dKV,Wkv,kv_len,embed_dim,2*embed_dim,false,
-                        RuntimeParallel::workers(size_t(kv_len)*2*embed_dim*embed_dim));
+                        HardwareOpt::matmul_workers(kv_len,embed_dim,2*embed_dim));
                 } else {
                     for (int i = 0; i < kv_len; ++i) {
                         const float* drow = &dKV[static_cast<size_t>(i) * static_cast<size_t>(2 * embed_dim)];

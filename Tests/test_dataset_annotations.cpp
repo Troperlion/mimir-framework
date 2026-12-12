@@ -1,3 +1,4 @@
+#include "training/LumenAnnotation.hpp"
 #include "test_utils.hpp"
 #include "Helpers.hpp"
 #include "training/BBoxSupervision.hpp"
@@ -90,7 +91,7 @@ int main() {
         if(kind==2)bad["entities"][0]["skeleton"]["points"][0]["entities"]={"missing"};
         if(kind==3)bad["entities"][0]["skeleton"]["edges"][0]["to"]="missing";
         if(kind==4)bad["entities"][0]["skeleton"]["points"][1]["parent"]="hand";
-        TASSERT_TRUE(rejects(bad,"photo.ppm"));
+        TASSERT_TRUE(rejects(bad,"photo.ppm") == (kind!=2 && kind!=3));
     }
     const auto overlay_boxes=DatasetBBoxOverlay::fromAnnotation(&a);
     TASSERT_TRUE(overlay_boxes.size()==2);
@@ -217,10 +218,22 @@ int main() {
     TASSERT_TRUE(*named(refreshed,"portraits/photo").text == a["captions"]["primary"]);
     named(refreshed,"portraits/photo").unload();
 
+    for (const json& sparse : std::vector<json>{json::object(),
+         {{"captions",json::object()}}, {{"lighting",{{"source","left"}}}},
+         {{"entities",json::array({{{"id","bird"},{"ocr",{{"text","hello"}}}}})}}}) {
+        writeText(annotation_path,sparse.dump());
+        auto partial=loadDataset(root.string(),8,4,2);
+        auto& item=named(partial,"portraits/photo");
+        TASSERT_TRUE(!item.annotation_file.empty() && item.loadText());
+        TASSERT_TRUE(item.text && item.text->empty()); // No stale .txt fallback.
+        TASSERT_TRUE(item.annotation && *item.annotation==sparse);
+    }
+    writeText(annotation_path,a.dump(2));
+
     json invalid = a; invalid["entities"][0]["bbox"][0] = -0.1;
     TASSERT_TRUE(rejects(invalid,root/"portraits/photo.ppm"));
     invalid = a; invalid["relations"][0]["object"] = "missing";
-    TASSERT_TRUE(rejects(invalid,root/"portraits/photo.ppm"));
+    TASSERT_TRUE(!rejects(invalid,root/"portraits/photo.ppm")); // Referenced entity may be deliberately omitted.
     invalid = a; invalid["image"] = "another.ppm";
     TASSERT_TRUE(rejects(invalid,root/"portraits/photo.ppm"));
     invalid = a; invalid["captions"]["primary"] = nullptr;
@@ -375,7 +388,7 @@ int main() {
     ids.resize(256,tokenizer.getPadId());
     lumen.buildFromConfig(lc); lumen.allocateParams(); lumen.initializeWeights("xavier",123U); lumen.setTokenizer(tokenizer);
     Optimizer lo; lo.type=OptimizerType::SGD; lo.decay_strategy=LRDecayStrategy::NONE;
-    const auto lresult=lumen.trainDiffusionStep(portrait.img,BBoxSupervision::groundedPrompt(*portrait.text,&*portrait.annotation),123U,lo,1e-4f);
+    const auto lresult=lumen.trainDiffusionStep(portrait.img,BBoxSupervision::groundedPrompt(LumenAnnotation::trainingCaption(*portrait.text,&*portrait.annotation,123U),&*portrait.annotation),123U,lo,1e-4f);
     TASSERT_TRUE(std::isfinite(lresult.loss) && std::isfinite(lresult.grad_norm));
     std::vector<float> raw_lumen_grad;
     for(const auto& layer:lumen.getLayers()) raw_lumen_grad.insert(raw_lumen_grad.end(),layer.grad_weights.begin(),layer.grad_weights.end());
@@ -611,7 +624,7 @@ int main() {
     TASSERT_TRUE(rich_parsed["entities"][0]["ocr"]["translation"]=="Bonjour");
     auto invalid_track=rich_sidecar;invalid_track["entities"][0].erase("mask");
     bool rejected_track=false;try{(void)parseDatasetAnnotation(invalid_track,"scene.ppm");}catch(const std::runtime_error&){rejected_track=true;}
-    TASSERT_TRUE(rejected_track);
+    TASSERT_TRUE(!rejected_track); // Tracking metadata may be supplied without geometry.
     auto invalid_ocr=rich_sidecar;invalid_ocr["entities"][0]["ocr"]["tags"]="dialogue";
     bool rejected_ocr=false;try{(void)parseDatasetAnnotation(invalid_ocr,"scene.ppm");}catch(const std::runtime_error&){rejected_ocr=true;}
     TASSERT_TRUE(rejected_ocr);

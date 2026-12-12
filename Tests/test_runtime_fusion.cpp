@@ -42,7 +42,7 @@ static void nativeParity(CpuRuntime& cpu) {
     auto& router=RuntimeRouter::instance();
     std::vector<std::string> types;
     for(int kind=0;kind<static_cast<int>(LayerType::UNKNOWN);++kind)
-        if(Mimir::CpuFusion::supports(static_cast<LayerType>(kind)))types.push_back(LayerRegistry::type_to_string(static_cast<LayerType>(kind)));
+        if(Mimir::CpuFusion::supports(static_cast<LayerType>(kind)) && RuntimePrimer::unaryCode(static_cast<LayerType>(kind))<0)types.push_back(LayerRegistry::type_to_string(static_cast<LayerType>(kind)));
     for(const auto& first:types)for(const auto& second:types) {
         auto ls=pointwise({first,second});const auto chain=pointers(ls);
         for(size_t n:{size_t(0),size_t(1),size_t(63),size_t(4099),size_t(131073)}) {
@@ -75,6 +75,33 @@ static void nativeParity(CpuRuntime& cpu) {
         }
     }
     std::cout<<"POINTWISE_PAIRS_OK "<<types.size()*types.size()<<" pairs, exact forward/backward\n";
+}
+static void primerParity(CpuRuntime& cpu) {
+    for(const std::string type:{"SquaredReLU","Square","SqrtAbs","Exp","LogAbs","Abs","ReciprocalNoNan","Sign","Sin","Cos"}) {
+        auto nodes=pointwise({type,"SiLU","Tanh"});auto chain=pointers(nodes);
+        std::vector<float> x(4099),dy(x.size(),.37f);
+        for(size_t i=0;i<x.size();++i)x[i]=.15f+float(i%31)*.025f;
+        std::vector<std::vector<float>> reference,temp,actual;
+        for(const auto& node:nodes){const auto& source=reference.empty()?x:reference.back();
+            require(cpu.forwardLayer({&source},temp,node,true),"primer reference");reference.push_back(std::move(temp[0]));}
+        require(cpu.pointwiseFusionForward(chain,x,actual,true,true),"primer fused forward");
+        for(size_t i=0;i<actual.size();++i)require(exact(actual[i],reference[i]),"primer forward "+type);
+        require(cpu.pointwiseFusionForward(chain,x,actual,false,false) && exact(actual[0],reference.back()),"primer final-only");
+        std::vector<const std::vector<float>*> snapshots{&x,&reference[0],&reference[1]};
+        auto gradient=dy;
+        for(size_t i=nodes.size();i-->0;){require(cpu.backwardLayer({snapshots[i]},{&gradient},temp,nodes[i],true),"primer reference backward");gradient=std::move(temp[0]);}
+        std::vector<float> dx;require(cpu.pointwiseFusionBackward(chain,snapshots,dy,dx) && exact(dx,gradient),"primer backward "+type);
+    }
+    auto nodes=pointwise({"Exp","Tanh"});auto chain=pointers(nodes);
+    std::vector<std::vector<float>> result{{42}};bool rejected=false;
+    try{cpu.pointwiseFusionForward(chain,{1000.f},result,false,false);}catch(const std::invalid_argument&){rejected=true;}
+    require(rejected && result==std::vector<std::vector<float>>{{42}},"hidden overflow/transaction");
+    auto gradient_nodes=pointwise({"Sign","Exp"});auto gradient_chain=pointers(gradient_nodes);
+    std::vector<float> x{.5f},sign{1.f},dy{std::numeric_limits<float>::max()},dx;
+    rejected=false;
+    try{cpu.pointwiseFusionBackward(gradient_chain,{&x,&sign},dy,dx);}catch(const std::invalid_argument&){rejected=true;}
+    require(rejected,"hidden intermediate gradient overflow");
+    std::cout<<"PRIMER_FUSION_OK exact forward/backward, retained/final-only, domain boundaries\n";
 }
 static void chainTailParity(CpuRuntime& cpu) {
     // Exercise paired lowering across tile boundaries and an unpaired tail.
@@ -303,7 +330,7 @@ int main(int argc,char** argv) {
         const auto values=branchedVae(true,std::string(argv[2])=="1"?1:0);
         std::ofstream(argv[3])<<nlohmann::json(values).dump();return 0;
     }
-    nativeParity(cpu);chainTailParity(cpu);routingBoundaries(cpu);modelParity();branchBoundaries();
+    nativeParity(cpu);primerParity(cpu);chainTailParity(cpu);routingBoundaries(cpu);modelParity();branchBoundaries();
     nlohmann::json audit=nlohmann::json::array();
     for(int kind=0;kind<static_cast<int>(LayerType::UNKNOWN);++kind) {
         Layer l;l.type_enum=static_cast<LayerType>(kind);

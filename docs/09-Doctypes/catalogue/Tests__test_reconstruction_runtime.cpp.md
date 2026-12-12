@@ -35,4 +35,3 @@ public:
 ```
 
 Membres directs : 8 méthode(s).
-

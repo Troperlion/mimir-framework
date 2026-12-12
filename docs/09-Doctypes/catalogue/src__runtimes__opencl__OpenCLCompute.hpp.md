@@ -6,17 +6,18 @@
 
 ## Types de ce fichier
 
-- [`OpenCLCompute::ComputeEngine`](#type-l23-computeengine) — ligne 23.
-- [`OpenCLCompute::ComputeEngine::BufferSlot`](#type-l446-bufferslot) — ligne 446.
-- [`OpenCLCompute::ComputeEngine::CacheScope`](#type-l460-cachescope) — ligne 460.
+- [`OpenCLCompute::ComputeEngine`](#type-l24-computeengine) — ligne 24.
+- [`OpenCLCompute::ComputeEngine::ParameterBuffer`](#type-l474-parameterbuffer) — ligne 474.
+- [`OpenCLCompute::ComputeEngine::BufferSlot`](#type-l479-bufferslot) — ligne 479.
+- [`OpenCLCompute::ComputeEngine::CacheScope`](#type-l493-cachescope) — ligne 493.
 
-<a id="type-l23-computeengine"></a>
+<a id="type-l24-computeengine"></a>
 
 ## `OpenCLCompute::ComputeEngine`
 
-Source : [src/runtimes/opencl/OpenCLCompute.hpp, ligne 23](../../../src/runtimes/opencl/OpenCLCompute.hpp#L23).
+Source : [src/runtimes/opencl/OpenCLCompute.hpp, ligne 24](../../../src/runtimes/opencl/OpenCLCompute.hpp#L24).
 
-Commentaire de la source : « Moteur OpenCL minimal, pensé pour coexister avec Vulkan. Objectif immédiat: accélérer certaines opérations (ex: Linear) au runtime. ». Ce type regroupe notamment `operator`, `mutex_`, `buffer_cache_`, `buffer_allocations_`, `buffer_cache_limit_`, `platform_`, `device_`. Ses opérations déclarées comprennent `ComputeEngine`, `~ComputeEngine`, `initialize`, `isInitialized`, `cleanup`, `linearForward`, `matmulForward`.
+Commentaire de la source : « Moteur OpenCL minimal, pensé pour coexister avec Vulkan. Objectif immédiat: accélérer certaines opérations (ex: Linear) au runtime. ». Ce type regroupe notamment `operator`, `mutex_`, `parameter_cache_`, `buffer_cache_`, `buffer_allocations_`, `buffer_cache_limit_`, `platform_`. Ses opérations déclarées comprennent `ComputeEngine`, `~ComputeEngine`, `initialize`, `isInitialized`, `cleanup`, `linearForward`, `matmulForward`.
 
 Nature : `class`, définition nommée.
 
@@ -39,10 +40,13 @@ public:
     bool binaryForward( const float* a, const float* b, float* out, int n, int op, float alpha = 0.01f );
     std::string deviceName() const;
     bool deviceIsGpu() const;
+    Mimir::GpuMemory::ParameterTransferStatistics parameterTransferStatistics() const;
     size_t bufferAllocationCount() const;
     size_t cachedBufferBytes() const;
 private:
     mutable std::recursive_mutex mutex_;
+    struct ParameterBuffer { /* définition ou initialisation détaillée dans la source */ } ;
+    Mimir::GpuMemory::ExactParameterCache<ParameterBuffer> parameter_cache_;
     struct BufferSlot { /* définition ou initialisation détaillée dans la source */ } ;
     std::array<BufferSlot,4> buffer_cache_ { /* définition ou initialisation détaillée dans la source */ } ;
     size_t buffer_allocations_=0;
@@ -70,15 +74,37 @@ private:
 };
 ```
 
-Membres directs : 18 donnée(s), 21 méthode(s), 2 type imbriqué(s).
+Membres directs : 19 donnée(s), 22 méthode(s), 3 type imbriqué(s).
 
 Les types imbriqués ont leur propre entrée dans cette page lorsqu’ils possèdent une définition.
 
-<a id="type-l446-bufferslot"></a>
+<a id="type-l474-parameterbuffer"></a>
+
+## `OpenCLCompute::ComputeEngine::ParameterBuffer`
+
+Source : [src/runtimes/opencl/OpenCLCompute.hpp, ligne 474](../../../src/runtimes/opencl/OpenCLCompute.hpp#L474).
+
+Ce type regroupe notamment `memory`. Ses opérations déclarées comprennent `~ParameterBuffer`.
+
+Nature : `struct`, définition nommée.
+
+Prototype de définition et membres directs ; corps des méthodes et initialisations complexes élidés :
+
+```cpp
+struct ParameterBuffer {
+public:
+    cl_mem memory=nullptr;
+    ~ParameterBuffer();
+};
+```
+
+Membres directs : 1 donnée(s), 1 méthode(s).
+
+<a id="type-l479-bufferslot"></a>
 
 ## `OpenCLCompute::ComputeEngine::BufferSlot`
 
-Source : [src/runtimes/opencl/OpenCLCompute.hpp, ligne 446](../../../src/runtimes/opencl/OpenCLCompute.hpp#L446).
+Source : [src/runtimes/opencl/OpenCLCompute.hpp, ligne 479](../../../src/runtimes/opencl/OpenCLCompute.hpp#L479).
 
 Ce type regroupe notamment `memory`, `capacity`.
 
@@ -96,11 +122,11 @@ public:
 
 Membres directs : 2 donnée(s).
 
-<a id="type-l460-cachescope"></a>
+<a id="type-l493-cachescope"></a>
 
 ## `OpenCLCompute::ComputeEngine::CacheScope`
 
-Source : [src/runtimes/opencl/OpenCLCompute.hpp, ligne 460](../../../src/runtimes/opencl/OpenCLCompute.hpp#L460).
+Source : [src/runtimes/opencl/OpenCLCompute.hpp, ligne 493](../../../src/runtimes/opencl/OpenCLCompute.hpp#L493).
 
 Ce type regroupe notamment `engine`. Ses opérations déclarées comprennent `CacheScope`, `~CacheScope`.
 
@@ -118,4 +144,3 @@ public:
 ```
 
 Membres directs : 1 donnée(s), 2 méthode(s).
-

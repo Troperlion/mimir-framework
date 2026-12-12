@@ -24,6 +24,7 @@ inline bool referenceInputsFit(size_t weights,
 }
 
 inline bool referenceDispatchFits(size_t elements, const std::vector<int>& args) {
+    if(args.size()>=1 && args[0]>=85)return false; // Native producer preparations require independent lanes.
     if (args.size()>=1 && args[0]>=60 && args[0]<=84)return false; // Hybrid: specialized parallel kernels only.
     if (elements > referenceMaxElements || args.size() < 3 ||
         args[1] <= 0 || args[2] <= 0) return false;
@@ -78,7 +79,7 @@ inline size_t parallelInvocationCount(const std::vector<int>& a) {
     }
     if(id==40)return a.size()>7 && a[6]>0 && a[7]>0?size_t(a[6])*size_t(a[7]):0;
     switch(id){case 0:case 1:case 2:case 7:case 10:case 15:case 21:case 24:case 27:return size_t(a[2])*256;default:break;}
-    if(id>=0 && id<=84 && id!=31 && id!=32)return size_t(a[1])*size_t(a[2]);
+    if(id>=0 && id<=88 && id!=31 && id!=32)return size_t(a[1])*size_t(a[2]);
     return 0;
 }
 inline bool parallelDispatchFits(size_t elements,const std::vector<int>& a) {
@@ -164,6 +165,7 @@ inline bool parallelDispatchFits(size_t elements,const std::vector<int>& a) {
       case 82:if(a.size()!=12 || !positive(9))return false;loops=(positive(8)/positive(9))*positive(11);break;
       case 83:if(a.size()!=10)return false;loops=positive(9);break;
       case 84:if(a.size()!=10)return false;loops=positive(7)*positive(9);break;
+      case 85:case 86:case 87:case 88:if(a.size()!=8 || !positive(6))return false;loops=positive(7);break;
       case 43:if(a.size()!=9)return false;loops=positive(7);break;
       case 44:if(a.size()!=9)return false;loops=positive(8);break;
       case 42:if(a.size()<9 || !positive(6) || positive(8)/positive(6)>Mimir::Planning::ExecutionPolicy::Limits::portable_serial_elements)return false;break;

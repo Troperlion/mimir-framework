@@ -6,23 +6,23 @@
 
 ## Types de ce fichier
 
-- [`AsyncMonitor`](#type-l114-asyncmonitor) — ligne 114.
-- [`AsyncMonitor::Metrics`](#type-l118-metrics) — ligne 118.
-- [`AsyncMonitor::GraphReportJob`](#type-l1047-graphreportjob) — ligne 1047.
-- [`AsyncMonitor::GraphReportProcessResult`](#type-l1231-graphreportprocessresult) — ligne 1231.
-- [`AsyncMonitor::PendingImage`](#type-l2503-pendingimage) — ligne 2503.
-- [`AsyncMonitor::AnnotationSnapshot`](#type-l2518-annotationsnapshot) — ligne 2518.
-- [`AsyncMonitor::PendingFrame`](#type-l2522-pendingframe) — ligne 2522.
-- [`AsyncMonitor::PendingText`](#type-l2532-pendingtext) — ligne 2532.
-- [`AsyncMonitor::PendingDatasetSample`](#type-l2540-pendingdatasetsample) — ligne 2540.
-- [`AsyncMonitor::PendingDetections`](#type-l2550-pendingdetections) — ligne 2550.
-- [`AsyncMonitor::VizUpdate`](#type-l2566-vizupdate) — ligne 2566.
+- [`AsyncMonitor`](#type-l115-asyncmonitor) — ligne 115.
+- [`AsyncMonitor::Metrics`](#type-l119-metrics) — ligne 119.
+- [`AsyncMonitor::GraphReportJob`](#type-l1096-graphreportjob) — ligne 1096.
+- [`AsyncMonitor::GraphReportProcessResult`](#type-l1280-graphreportprocessresult) — ligne 1280.
+- [`AsyncMonitor::PendingImage`](#type-l2577-pendingimage) — ligne 2577.
+- [`AsyncMonitor::AnnotationSnapshot`](#type-l2592-annotationsnapshot) — ligne 2592.
+- [`AsyncMonitor::PendingFrame`](#type-l2596-pendingframe) — ligne 2596.
+- [`AsyncMonitor::PendingText`](#type-l2606-pendingtext) — ligne 2606.
+- [`AsyncMonitor::PendingDatasetSample`](#type-l2614-pendingdatasetsample) — ligne 2614.
+- [`AsyncMonitor::PendingDetections`](#type-l2624-pendingdetections) — ligne 2624.
+- [`AsyncMonitor::VizUpdate`](#type-l2640-vizupdate) — ligne 2640.
 
-<a id="type-l114-asyncmonitor"></a>
+<a id="type-l115-asyncmonitor"></a>
 
 ## `AsyncMonitor`
 
-Source : [src/AsyncMonitor.hpp, ligne 114](../../../src/AsyncMonitor.hpp#L114).
+Source : [src/AsyncMonitor.hpp, ligne 115](../../../src/AsyncMonitor.hpp#L115).
 
 Commentaire de la source : « AsyncMonitor - Gestion asynchrone de HtopDisplay et Visualizer Exécute les moniteurs dans des threads séparés pour ne pas bloquer le processus principal. Synchronisation périodique des métriques. ». Ce type regroupe notamment `htop_`, `viz_`, `csv_thread_`, `csv_flushed_cv_`, `csv_running_`, `csv_queue_`, `htop_thread_`. Ses opérations déclarées comprennent `AsyncMonitor`, `~AsyncMonitor`, `start`, `stop`, `vizInitOk`, `vizInitError`, `updateMetrics`. Il expose les aliases `LiveTrainParams`, `SignalHandler`.
 
@@ -42,6 +42,7 @@ public:
     bool vizInitOk() const;
     std::string vizInitError() const;
     void updateMetrics(const Metrics& metrics);
+    void updateModelMetrics(const std::map<std::string, double>& values, const std::map<std::string, std::string>& text = {}, const std::string& replace_prefix = {});
     void updateValidation(bool in_progress, int step, int done, int total, bool has, bool ok, float recon, float kl, float align, const std::string& feedback = std::string());
     void setUpdateInterval(int ms);
     void setHtopUpdateInterval(int ms);
@@ -140,6 +141,7 @@ private:
     std::vector<std::pair<std::string, MetricsRecord>> csv_queue_;
     std::thread htop_thread_;
     std::thread viz_thread_;
+    std::mutex viz_thread_mutex_;
     std::shared_ptr<GraphReportControl> graph_report_control_ = std::make_shared<GraphReportControl>();
     std::mutex graph_report_config_mutex_;
     std::optional<GraphReportJob> graph_report_job_;
@@ -249,15 +251,15 @@ private:
 };
 ```
 
-Membres directs : 2 alias(s), 105 donnée(s), 94 méthode(s), 11 type imbriqué(s).
+Membres directs : 2 alias(s), 106 donnée(s), 95 méthode(s), 11 type imbriqué(s).
 
 Les types imbriqués ont leur propre entrée dans cette page lorsqu’ils possèdent une définition.
 
-<a id="type-l118-metrics"></a>
+<a id="type-l119-metrics"></a>
 
 ## `AsyncMonitor::Metrics`
 
-Source : [src/AsyncMonitor.hpp, ligne 118](../../../src/AsyncMonitor.hpp#L118).
+Source : [src/AsyncMonitor.hpp, ligne 119](../../../src/AsyncMonitor.hpp#L119).
 
 Ce type regroupe notamment `epoch`, `total_epochs`, `batch`, `total_batches`, `loss`, `avg_loss`, `lr`.
 
@@ -318,11 +320,11 @@ public:
 
 Membres directs : 45 donnée(s).
 
-<a id="type-l1047-graphreportjob"></a>
+<a id="type-l1096-graphreportjob"></a>
 
 ## `AsyncMonitor::GraphReportJob`
 
-Source : [src/AsyncMonitor.hpp, ligne 1047](../../../src/AsyncMonitor.hpp#L1047).
+Source : [src/AsyncMonitor.hpp, ligne 1096](../../../src/AsyncMonitor.hpp#L1096).
 
 Ce type regroupe notamment `root_path`, `script_path`, `csv_path`, `checkpoint_dir`, `html_path`, `markdown_path`, `snapshot_csv_path`.
 
@@ -355,11 +357,11 @@ public:
 
 Membres directs : 17 donnée(s).
 
-<a id="type-l1231-graphreportprocessresult"></a>
+<a id="type-l1280-graphreportprocessresult"></a>
 
 ## `AsyncMonitor::GraphReportProcessResult`
 
-Source : [src/AsyncMonitor.hpp, ligne 1231](../../../src/AsyncMonitor.hpp#L1231).
+Source : [src/AsyncMonitor.hpp, ligne 1280](../../../src/AsyncMonitor.hpp#L1280).
 
 Ce type regroupe notamment `started`, `exit_code`, `error`.
 
@@ -378,11 +380,11 @@ public:
 
 Membres directs : 3 donnée(s).
 
-<a id="type-l2503-pendingimage"></a>
+<a id="type-l2577-pendingimage"></a>
 
 ## `AsyncMonitor::PendingImage`
 
-Source : [src/AsyncMonitor.hpp, ligne 2503](../../../src/AsyncMonitor.hpp#L2503).
+Source : [src/AsyncMonitor.hpp, ligne 2577](../../../src/AsyncMonitor.hpp#L2577).
 
 Ce type regroupe notamment `pixels`, `w`, `h`, `channels`, `prompt`, `validation`, `text`.
 
@@ -406,11 +408,11 @@ public:
 
 Membres directs : 8 donnée(s).
 
-<a id="type-l2518-annotationsnapshot"></a>
+<a id="type-l2592-annotationsnapshot"></a>
 
 ## `AsyncMonitor::AnnotationSnapshot`
 
-Source : [src/AsyncMonitor.hpp, ligne 2518](../../../src/AsyncMonitor.hpp#L2518).
+Source : [src/AsyncMonitor.hpp, ligne 2592](../../../src/AsyncMonitor.hpp#L2592).
 
 Ce type regroupe notamment `annotation`, `config`.
 
@@ -428,11 +430,11 @@ public:
 
 Membres directs : 2 donnée(s).
 
-<a id="type-l2522-pendingframe"></a>
+<a id="type-l2596-pendingframe"></a>
 
 ## `AsyncMonitor::PendingFrame`
 
-Source : [src/AsyncMonitor.hpp, ligne 2522](../../../src/AsyncMonitor.hpp#L2522).
+Source : [src/AsyncMonitor.hpp, ligne 2596](../../../src/AsyncMonitor.hpp#L2596).
 
 Ce type regroupe notamment `pixels`, `w`, `h`, `channels`, `label`, `bbox_supervision`, `boxes`.
 
@@ -455,11 +457,11 @@ public:
 
 Membres directs : 7 donnée(s).
 
-<a id="type-l2532-pendingtext"></a>
+<a id="type-l2606-pendingtext"></a>
 
 ## `AsyncMonitor::PendingText`
 
-Source : [src/AsyncMonitor.hpp, ligne 2532](../../../src/AsyncMonitor.hpp#L2532).
+Source : [src/AsyncMonitor.hpp, ligne 2606](../../../src/AsyncMonitor.hpp#L2606).
 
 Ce type regroupe notamment `raw`, `tags`, `tokens`, `encoded`.
 
@@ -479,11 +481,11 @@ public:
 
 Membres directs : 4 donnée(s).
 
-<a id="type-l2540-pendingdatasetsample"></a>
+<a id="type-l2614-pendingdatasetsample"></a>
 
 ## `AsyncMonitor::PendingDatasetSample`
 
-Source : [src/AsyncMonitor.hpp, ligne 2540](../../../src/AsyncMonitor.hpp#L2540).
+Source : [src/AsyncMonitor.hpp, ligne 2614](../../../src/AsyncMonitor.hpp#L2614).
 
 Ce type regroupe notamment `frame`, `text`.
 
@@ -501,11 +503,11 @@ public:
 
 Membres directs : 2 donnée(s).
 
-<a id="type-l2550-pendingdetections"></a>
+<a id="type-l2624-pendingdetections"></a>
 
 ## `AsyncMonitor::PendingDetections`
 
-Source : [src/AsyncMonitor.hpp, ligne 2550](../../../src/AsyncMonitor.hpp#L2550).
+Source : [src/AsyncMonitor.hpp, ligne 2624](../../../src/AsyncMonitor.hpp#L2624).
 
 Ce type regroupe notamment `detections`, `target`.
 
@@ -523,11 +525,11 @@ public:
 
 Membres directs : 2 donnée(s).
 
-<a id="type-l2566-vizupdate"></a>
+<a id="type-l2640-vizupdate"></a>
 
 ## `AsyncMonitor::VizUpdate`
 
-Source : [src/AsyncMonitor.hpp, ligne 2566](../../../src/AsyncMonitor.hpp#L2566).
+Source : [src/AsyncMonitor.hpp, ligne 2640](../../../src/AsyncMonitor.hpp#L2640).
 
 Commentaire de la source : « Only immutable data crosses the mailbox. Texture creation and layout never hold the producer&#x27;s mutex; completed captures are replaced, not queued. ». Ce type regroupe notamment `pending_loss_log_file_`, `pending_loss_log_enabled_`, `pending_clear_images_`, `pending_images_`, `context_dirty_`, `pending_dataset_sample_`, `pending_understanding_image_`.
 
@@ -554,4 +556,3 @@ public:
 ```
 
 Membres directs : 12 donnée(s).
-

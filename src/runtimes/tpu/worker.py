@@ -694,6 +694,34 @@ def reconstruction_with_relations(op,kind,relation_only,w,h,c,x,y,weight,p,coeff
         grad=grad+jnp.sum(jnp.where(active[:,None],relation_grad,0),axis=0)
     return value+relation_loss,grad,relation_loss
 
+FUSION_PRIMER=frozenset(("SquaredReLU","Square","SqrtAbs","Exp","LogAbs","Abs","ReciprocalNoNan","Sign","Sin","Cos"))
+
+def fusion_primer(x,t,g=None):
+    sign=jnp.where(x>0,1.,jnp.where(x<0,-1.,0.))
+    if g is None:
+        if t=="SquaredReLU":return jnp.where(x>0,x*x,0.)
+        if t=="Square":return x*x
+        if t=="SqrtAbs":return jnp.sqrt(jnp.abs(x))
+        if t=="Exp":return jnp.exp(x)
+        if t=="LogAbs":return jnp.log(jnp.abs(x))
+        if t=="Abs":return jnp.abs(x)
+        if t=="ReciprocalNoNan":return jnp.where(x==0,0.,1./x)
+        if t=="Sign":return sign
+        if t=="Sin":return jnp.sin(x)
+        if t=="Cos":return jnp.cos(x)
+    else:
+        if t=="SquaredReLU":return jnp.where(x>0,g*(2*x),0.)
+        if t=="Square":return g*(2*x)
+        if t=="SqrtAbs":return ((.5*g)*sign)/jnp.sqrt(jnp.abs(x))
+        if t=="Exp":return g*jnp.exp(x)
+        if t=="LogAbs":return g/x
+        if t=="Abs":return g*sign
+        if t=="ReciprocalNoNan":return jnp.where(x==0,0.,-(g/x)/x)
+        if t=="Sign":return jnp.zeros_like(g)
+        if t=="Sin":return g*jnp.cos(x)
+        if t=="Cos":return (-g)*jnp.sin(x)
+    raise ValueError("unsupported fused primer")
+
 class Engine:
     def __init__(self,device,target="reference-cpu"):
         self.device=device
@@ -712,6 +740,51 @@ class Engine:
         cmd=req["command"]
         if cmd=="hello":return {"platform":self.device.platform,"device":str(self.device),"device_kind":self.device.device_kind,"target":self.target,"ops":sorted(OPS)},[]
         xs=tuple(jax.device_put(a,self.device) for a in arrays)
+        if cmd in ("fusion_forward","fusion_backward"):
+            layers=req["layers"]
+            unary={"Identity","ReLU","LeakyReLU","GELU","SiLU","Tanh","Sigmoid",
+                   "Softplus","Mish","HardSigmoid","HardSwish","Flatten","Reshape","View"}|FUSION_PRIMER
+            producers={"Linear","Conv2d","Conv1d","ConvTranspose2d","DepthwiseConv2d",
+                       "LayerNorm","RMSNorm","GroupNorm","InstanceNorm2d","BatchNorm1d","BatchNorm2d",
+                       "SelfAttention","MultiHeadAttention","CrossAttention"}
+            count=int(req.get("producer_inputs",1)) if cmd=="fusion_forward" else 1
+            if count not in (1,2) or not 2<=len(layers)<=4096 or len(xs)!=len(layers)+count:
+                raise ValueError("invalid fusion program")
+            for i,layer in enumerate(layers):
+                if layer["type"] not in unary and not (cmd=="fusion_forward" and i==0 and layer["type"] in producers):
+                    raise ValueError("unsupported fusion stage")
+            config=json.dumps(layers,sort_keys=True)
+            if cmd=="fusion_forward":
+                retain=bool(req["retain"]);training=bool(req["training"])
+                if count!=(2 if layers[0]["type"]=="CrossAttention" else 1):raise ValueError("producer input count mismatch")
+                def program(inputs,weights):
+                    outputs=[];x=inputs[0]
+                    for index,(layer,w) in enumerate(zip(layers,weights)):
+                        x=(fusion_primer(x,layer["type"]) if layer["type"] in FUSION_PRIMER else
+                           forward(inputs if index==0 else (x,),w,layer,training,jnp.empty((0,),jnp.float32),True)[0])
+                        outputs.append(x)
+                    return tuple(outputs)
+                result=self.compiled((cmd,config,retain,training,count),program)(xs[:count],xs[count:])
+            else:
+                if any(x.size!=xs[0].size for x in xs[1:]):raise ValueError("fusion snapshot shape mismatch")
+                for layer,x in zip(layers,xs[1:]):
+                    if layer["type"] in ("LogAbs","SqrtAbs") and np.any(np.asarray(x)==0):
+                        raise ValueError("singular fused derivative at zero")
+                def program(gradient,saved):
+                    edges=[]
+                    empty=jnp.empty((0,),jnp.float32)
+                    for layer,x in reversed(tuple(zip(layers,saved))):
+                        if layer["type"] in FUSION_PRIMER:gradient=fusion_primer(x,layer["type"],gradient)
+                        else:
+                            gx,_=backward((x,),empty,(gradient,),empty,empty,layer,True)
+                            gradient=gx[0]
+                        edges.append(gradient)
+                    return tuple(edges)
+                result=self.compiled((cmd,config),program)(xs[0],xs[1:])
+            if any(not np.isfinite(np.asarray(edge)).all() for edge in result):
+                raise ValueError("non-finite fused edge")
+            if cmd=="fusion_backward" or not retain:result=result[-1:]
+            return {},list(result)
         if cmd=="reconstruction_loss":
             op,kind=int(req['op']),int(req['kind'])
             w,h,c=int(req['width']),int(req['height']),int(req['channels'])

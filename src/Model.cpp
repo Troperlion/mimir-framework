@@ -1,3 +1,5 @@
+#include "Planning/LegacyBranchSnapshots.hpp"
+#include "runtimes/FusionOperations.hpp"
 #include "Planning/FusionCalibration.hpp"
 #include "Planning/ExecutionCalibration.hpp"
 #include "runtimes/tpu/TpuRuntime.hpp"
@@ -137,6 +139,20 @@ namespace fs = std::filesystem;
 
 namespace
 {
+    std::mutex& typedSnapshotMutex(const Model* model);
+    static bool tryNativeFusionForward(const std::vector<const Layer*>& chain,const std::vector<float>& input,
+        std::vector<std::vector<float>>& outputs,bool retain,AbstractRuntime** selected,bool training,
+        Mimir::DType dtype,const std::vector<const std::vector<float>*>* producer_inputs=nullptr) {
+        Mimir::Planning::FusionCalibration::NativeSelectionScope scope;
+        return RuntimeRouter::instance().dispatchPointwiseForward(chain,input,outputs,retain,selected,training,dtype,producer_inputs);
+    }
+    static bool tryNativeFusionBackward(const std::vector<const Layer*>& chain,
+        const std::vector<const std::vector<float>*>& inputs,const std::vector<float>& gradient,
+        std::vector<float>& result,AbstractRuntime** selected,Mimir::DType dtype) {
+        Mimir::Planning::FusionCalibration::NativeSelectionScope scope;
+        return RuntimeRouter::instance().dispatchPointwiseBackward(chain,inputs,gradient,result,selected,dtype);
+    }
+
     static std::vector<float> castFloatVector(const std::vector<float> &values,
                                               const Mimir::DType dtype)
     {
@@ -266,6 +282,73 @@ Model::~Model()
 {
     // The capture root is borrowed and thread-local, never an owning reference.
     if (g_viz_capture_root == this) g_viz_capture_root = nullptr;
+}
+
+MimirViz::ComponentUsages Model::componentUsage() const { return collectComponentUsage(false); }
+MimirViz::ComponentUsages Model::componentUsageDetails() const { return collectComponentUsage(true); }
+MimirViz::ComponentUsages Model::collectComponentUsage(bool detailed) const
+{
+    auto component = [&](const std::string& name) {
+        std::string selected;size_t longest=0;
+        if(modelConfig.is_object() && modelConfig.contains("component_prefixes") && modelConfig["component_prefixes"].is_object())
+            for(const auto& [label,prefix]:modelConfig["component_prefixes"].items())
+                if(prefix.is_string()) {const auto path=prefix.get<std::string>();
+                    if(!path.empty() && path.size()>longest && name.rfind(path,0)==0){selected=label;longest=path.size();}}
+        if(!selected.empty())return selected;
+        if(name.rfind("lumen/text/causal/",0)==0)return std::string("CausalLM");
+        if(name.rfind("lumen/text_vae/",0)==0)return std::string("VAEText");
+        if(name.rfind("lumen/t5/",0)==0)return std::string("T5");
+        if(name=="lumen/text/causal_projection" || name=="lumen/text/t5_projection" ||
+           name=="lumen/text/latent_projection")return std::string("Lumen DiT");
+        if(name.rfind("lumen/text/",0)==0)return std::string("Encodeur texte");
+        if(name.rfind("lumen/reconstruction/decoder/",0)==0)return std::string("VAEConv decodeur");
+        if(name.rfind("lumen/",0)==0)return std::string("Lumen DiT");
+        const auto slash=name.find('/');return slash==std::string::npos?getModelName():name.substr(0,slash);
+    };
+    auto group=[&](const std::string& path) {
+        const auto root=component(path);
+        return detailed?root+"/"+path:root;
+    };
+    MimirViz::ComponentUsages result;
+    std::unordered_map<std::string,std::string> owners;
+    std::unordered_set<const tensor*> blocks;
+    auto weights=[&](const tensor* block,MimirViz::ComponentUsage& row) {
+        if(!block || !blocks.insert(block).second)return;
+        row.weights_bytes+=block->data.capacity()*sizeof(float);
+        if(block->use_dynamic_alloc)row.weights_bytes+=DynamicTensorAllocator::instance().loadedHeapBytes(
+            static_cast<const DynamicTensorAllocator::TensorHandle*>(block->dynamic_handle));
+    };
+    // Count owned allocations first, including retained blocks replaced by a
+    // tied weight view. Borrowed aliases below must not count their owner twice.
+    for(size_t i=0;i<layer_weight_blocks.size();++i)
+        weights(&layer_weight_blocks[i],result[i<layers.size()?group(layers[i].name):(detailed?getModelName()+"/Autres allocations":getModelName())]);
+    for(size_t i=0;i<layers.size();++i) {
+        const auto& layer=layers[i];const auto name=group(layer.name);auto& row=result[name];
+        owners[layer.output.empty()?"x":layer.output]=name;
+        for(const auto& input:layer.inputs)if(!owners.count(input))owners[input]=name;
+        if(i<component_forward_ms_.size())row.forward_ms+=component_forward_ms_[i];
+        if(i<component_backward_ms_.size())row.backward_ms+=component_backward_ms_[i];
+        row.weights_bytes+=layer.weights.capacity()*sizeof(float);
+        weights(layer.weight_block,row);
+        row.buffers_bytes+=(layer.grad_weights.capacity()+layer.grad_bias.capacity())*sizeof(float);
+        if(i<forward_state.layer_inputs_multi.size())for(const auto& values:forward_state.layer_inputs_multi[i])row.buffers_bytes+=values.capacity()*sizeof(float);
+        if(i<forward_state.layer_outputs.size())row.buffers_bytes+=forward_state.layer_outputs[i].capacity()*sizeof(float);
+        if(i<forward_state.layer_output_masks.size())row.buffers_bytes+=forward_state.layer_output_masks[i].capacity();
+    }
+    auto owner=[&](const std::string& name) {
+        const auto found=owners.find(name);if(found!=owners.end())return found->second;
+        // Split outputs retain the producer's component.
+        const auto underscore=name.rfind('_');
+        if(underscore!=std::string::npos){const auto split=owners.find(name.substr(0,underscore));if(split!=owners.end())return split->second;}
+        return layers.empty()?getModelName():group(layers.front().name);
+    };
+    for(const auto& [name,values]:tensor_store)result[owner(name)].buffers_bytes+=values.capacity()*sizeof(float);
+    for(const auto& [name,values]:tensor_store_int)result[owner(name)].buffers_bytes+=values.capacity()*sizeof(int);
+    {
+        std::lock_guard<std::mutex> lock(typedSnapshotMutex(this));
+        for(const auto& [name,values]:typed_tensor_store)result[owner(name)].buffers_bytes+=values.visit([](const auto& data){return data.capacity()*sizeof(typename std::decay_t<decltype(data)>::value_type);});
+    }
+    return result;
 }
 
 void Model::setDefaultDType(const std::string &dtype)
@@ -834,8 +917,11 @@ void Model::zeroGradients()
         std::fill(layer.grad_bias.begin(), layer.grad_bias.end(), 0.0f);
     }
 
-    // Réinitialiser l'état du forward pour le prochain backward
-    forward_state.clear();
+    // Invalidate backward immediately. When reuse is enabled, keep owned
+    // snapshot allocations until the next forward overwrites them.
+    if(static_plan_.built && static_plan_.built_for_training && static_plan_.built_with_buffer_reuse)
+        forward_state.is_valid=false;
+    else forward_state.clear();
 }
 
 void Model::releaseTrainingWorkingSet(size_t completed_step)
@@ -2856,6 +2942,7 @@ void Model::allocateParams()
     if (hasAdapters()) throw std::runtime_error("Unload or merge adapters before reallocating parameters");
     training_forward_started_ = false;
     training_backward_started_ = false;
+    component_forward_ms_.clear();component_backward_ms_.clear();
     distributed_parameters_synced_ = false;
     for (auto& layer : layers) {
         if(RuntimeHybridAttention::supported(layer.type_enum)) {
@@ -2980,8 +3067,25 @@ void Model::initializeWeights(const std::string &method, unsigned int seed)
 
         if (layer.params_count == 0 || !layer.weight_block)
             continue;
-        if (is_frozen_layer(layer))
+        // Imported pretrained components can be trainable without being
+        // randomly initialized again when the composite model is initialized.
+        bool preserve_pretrained = false;
+        if (modelConfig.contains("pretrained_layer_prefixes") && modelConfig["pretrained_layer_prefixes"].is_array())
+            for (const auto& prefix : modelConfig["pretrained_layer_prefixes"])
+                if (prefix.is_string() && !prefix.get_ref<const std::string&>().empty() &&
+                    layer.name.rfind(prefix.get_ref<const std::string&>(), 0) == 0)
+                    preserve_pretrained = true;
+        if (is_frozen_layer(layer) || preserve_pretrained)
             continue;
+        if (modelConfig.contains("zero_initialized_layers") &&
+            modelConfig["zero_initialized_layers"].is_array() &&
+            std::find(modelConfig["zero_initialized_layers"].begin(),
+                      modelConfig["zero_initialized_layers"].end(), json(layer.name)) !=
+                modelConfig["zero_initialized_layers"].end()) {
+            std::fill_n(layer.weight_block->getData(), layer.params_count, 0.f);
+            layer.weight_block->releaseStreamedPages();
+            continue;
+        }
 
         // Afficher progression tous les 10 layers
         if (layer_idx % 10 == 0)
@@ -3121,6 +3225,22 @@ void Model::initializeWeights(const std::string &method, unsigned int seed)
         float *weights_data = layer.weight_block->getData();
         if (!weights_data)
             continue;
+
+        // Explicit initial values for learned Constant parameters (for example
+        // residual channel gates). Keep them independent of the RNG/method used
+        // to initialize projection matrices.
+        if (layer.type_enum == LayerType::Constant && layer.trainable_parameter &&
+            modelConfig.contains("constant_initializers") &&
+            modelConfig["constant_initializers"].is_object() &&
+            modelConfig["constant_initializers"].contains(layer.name))
+        {
+            const float value = modelConfig["constant_initializers"][layer.name].get<float>();
+            if (!std::isfinite(value))
+                throw std::invalid_argument("Non-finite Constant initializer: " + layer.name);
+            std::fill_n(weights_data, num_weights, value);
+            layer.weight_block->releaseStreamedPages();
+            continue;
+        }
 
         if (layer.type_enum == LayerType::LayerNorm || layer.type_enum == LayerType::RMSNorm)
         {
@@ -3590,6 +3710,9 @@ void Model::optimizerStep(Optimizer &opt, float learning_rate, const Gradients *
         }
     }
 
+    // Restore named checkpoint blocks once; preserve the active runtime state thereafter.
+    restoreOptimizerState(opt);
+
     // Appliquer le scheduler exactement une fois. `learning_rate` reste la LR de
     // base demandée par l'appelant (éventuellement modulée par le feedback), et
     // getCurrentLR() fournit uniquement le facteur warmup/decay correspondant.
@@ -3600,10 +3723,8 @@ void Model::optimizerStep(Optimizer &opt, float learning_rate, const Gradients *
         effective_lr = opt.getCurrentLR() * (learning_rate / base);
     }
 
-    // Restore named checkpoint blocks once; preserve the active runtime state thereafter.
-    restoreOptimizerState(opt);
-
     last_applied_learning_rate_ = effective_lr;
+
     opt.step += 1;
 
     // NOUVEAU: Appliquer l'optimiseur sur chaque weight_block du layer
@@ -4677,22 +4798,16 @@ const std::vector<float> &Model::forwardPassView(const std::vector<float> &input
     // Keep the last built plan available even if the UI opens after inference.
     // Otherwise refresh metadata at most twice per second while inspected.
     const auto graph_now = std::chrono::steady_clock::now();
-    if (graph_plan_changed || graph_snapshot_time_.time_since_epoch().count() == 0 ||
-        (runtime_config_->modelGraphRequested() &&
-         graph_now - graph_snapshot_time_ >= std::chrono::milliseconds(500)))
-    {
-        runtime_config_->publishModelGraph(Mimir::Viz::modelGraphSnapshot(layers,
-                                                                          planner_enabled && static_plan_.built ? &static_plan_.execution : nullptr,
-                                                                          planner_enabled ? (planner_mode == Mimir::Planning::PlannerMode::Cost ? "cost" : planner_mode == Mimir::Planning::PlannerMode::Static ? "static"
-                                                                                                                                                                                                                : "legacy")
-                                                                                          : "desactive",
-                                                                          training, fusion_enabled, planner_buffer_reuse));
-        graph_snapshot_time_ = graph_now;
-    }
+    const bool publish_completed_graph = graph_plan_changed || graph_snapshot_time_.time_since_epoch().count()==0 ||
+        (runtime_config_->modelGraphRequested() && graph_now-graph_snapshot_time_>=std::chrono::milliseconds(500));
 
     const bool runtime_verbose = !Model::frameworkLogsSuppressed();
     const bool runtime_trace = runtime_verbose && env_flag_true("MIMIR_RUNTIME_TRACE", false);
     const bool layer_profile = runtime_verbose && env_flag_true("MIMIR_LAYER_PROFILE", false);
+    if(!component_usage_accumulate_ || component_forward_ms_.size()!=layers.size()) {
+        component_forward_ms_.assign(layers.size(),0.);
+        component_backward_ms_.assign(layers.size(),0.);
+    }
     if (runtime_verbose && (graph_plan_changed || runtime_trace))
     {
         auto join_strings = [](const std::vector<std::string> &items, const char *sep) -> std::string
@@ -4911,6 +5026,17 @@ const std::vector<float> &Model::forwardPassView(const std::vector<float> &input
     if (!planner_enabled)
         RuntimeRouter::instance().planForwardLayerRoutes(layers);
 
+    // Recycle owned backward snapshots only after the previous graph expires.
+    // Values are overwritten before use; TensorStore/public intermediates stay intact.
+    auto recycled_inputs = training && planner_enabled && planner_buffer_reuse
+        ? std::move(forward_state.layer_inputs_multi) : decltype(forward_state.layer_inputs_multi){};
+    size_t snapshot_reuse_count=0,snapshot_reuse_bytes=0;
+    auto copy_snapshot = [&](std::vector<float>& target,const std::vector<float>& value) {
+        if(!value.empty() && target.capacity()>=value.size()) {
+            ++snapshot_reuse_count;snapshot_reuse_bytes+=value.size()*sizeof(float);
+        }
+        target.assign(value.begin(),value.end());
+    };
     // Inference replaces TensorStore too, so old backward snapshots are invalid.
     forward_state.clear();
     if (training)
@@ -4924,12 +5050,8 @@ const std::vector<float> &Model::forwardPassView(const std::vector<float> &input
                                               [](const Layer &l)
                                               { return l.requiresBranchComputation(); });
 
-    std::vector<std::vector<float>> all_layer_outputs;
-    if (training && has_branches)
-    {
-        // Preserve physical layer indices when fused consumers skip the main loop.
-        all_layer_outputs.resize(layers.size());
-    }
+    Mimir::Planning::LegacyBranchSnapshots branch_snapshots(layers,has_branches);
+    auto& all_layer_outputs=branch_snapshots.buffers();
 
     // Conservation pour backward (à migrer vers TensorStore)
     if (training)
@@ -5003,586 +5125,17 @@ const std::vector<float> &Model::forwardPassView(const std::vector<float> &input
     // They never infer a cube from a flattened length or retain activations.
     std::unordered_map<std::string, mimir::viz::LayerSpatialSnapshot> viz_spatial_metadata;
 
-    auto record_fused_inputs = [&](const Layer &layer, const std::vector<const std::vector<float> *> &inputs,
-                                   std::vector<float> *movable = nullptr)
-    {
-        if (!training)
-            return;
-        forward_state.layer_input_names.push_back(Mimir::Planning::planner_inputs_for(layer));
-        std::vector<size_t> sizes;
-        std::vector<std::vector<float>> snapshots;
-        for (const auto *input : inputs)
-        {
-            sizes.push_back(input->size());
-            if (needs_input_value_snapshot(layer))
-            {
-                if (input == movable)
-                    snapshots.push_back(std::move(*movable));
-                else
-                    snapshots.push_back(*input);
-            }
-        }
-        forward_state.layer_input_sizes_multi.push_back(std::move(sizes));
-        forward_state.layer_inputs_multi.push_back(std::move(snapshots));
-        forward_state.layer_outputs.emplace_back();
-        forward_state.layer_output_masks.emplace_back();
-    };
-    auto apply_fused_layer = [&](std::vector<float> &data, Layer &fused_layer, const std::string &data_name)
-    {
-        if (!fused_layer.shared_weights_from.empty())
-        {
-            Layer *owner = getLayerByName(fused_layer.shared_weights_from);
-            if (!owner || !owner->weight_block)
-                throw std::runtime_error("Shared weight source unavailable: " + fused_layer.name);
-            fused_layer.weight_block = owner->weight_block;
-        }
-        std::vector<const std::vector<float> *> inputs;
-        for (const auto &name : Mimir::Planning::planner_inputs_for(fused_layer))
-            inputs.push_back(name == data_name ? &data : &getTensor(name));
-        record_fused_inputs(fused_layer, inputs);
-        RuntimeForwardContext context;
-        context.skip_connections_enabled = skip_connections_enabled;
-        context.autocast_dtype = Mimir::parse_dtype(autocast_dtype_);
-        if (fused_layer.type_enum == LayerType::Reparameterize)
-        {
-            if (modelConfig.contains("stochastic_latent"))
-                context.stochastic_latent = modelConfig["stochastic_latent"].get<bool>();
-            else if (modelConfig.contains("vae_stochastic_latent"))
-                context.stochastic_latent = modelConfig["vae_stochastic_latent"].get<bool>();
-            context.stochastic_latent = context.stochastic_latent &&
-                modelConfig.value("posterior_sampling_effective", true);
-            context.latent_noise_scale = modelConfig.value("posterior_noise_scale_effective", 1.f);
-        }
-        if (training)
-            context.output_mask = &forward_state.layer_output_masks.back();
-        std::vector<std::vector<float>> outputs;
-        auto& router = RuntimeRouter::instance();
-        AbstractRuntime* planned_runtime = nullptr;
-        const size_t index = static_cast<size_t>(&fused_layer - layers.data());
-        if (planner_enabled && static_plan_.built && planner_mode != Mimir::Planning::PlannerMode::Legacy &&
-            index < static_plan_.execution.layers.size()) {
-            const auto kind = static_plan_.execution.layers[index].runtime;
-            for (auto* runtime : router.configuredRuntimes())
-                if (runtime && Mimir::Planning::runtime_kind_from_name(runtime->name()) == kind) {
-                    planned_runtime = runtime;
-                    break;
-                }
-        }
-        // A fused suffix retains the placement and precision of its ordinary
-        // layer. Falling back to runtime priority can change FP32 rounding.
-        const bool executed = planned_runtime
-            ? router.dispatchForwardLayerPlanned(planned_runtime, inputs, outputs, fused_layer, training, nullptr, context)
-            : router.dispatchForwardLayer(inputs, outputs, fused_layer, training, nullptr, context);
-        if (!executed)
-            throw std::runtime_error("Runtime fused layer failed: " + fused_layer.name);
-        // Materialize exactly once per logical edge, matching the unfused
-        // TensorStore and dtype semantics without copying data back out again.
-        if (Mimir::Planning::planner_output_name_for(fused_layer) != data_name)
-            storeTensor(data_name, std::move(data));
-        if (Mimir::Planning::is_fusible_split_layer(fused_layer))
-        {
-            const auto base = Mimir::Planning::planner_output_name_for(fused_layer);
-            for (size_t i = 0; i < outputs.size(); ++i)
-                storeTensor(base + "_" + std::to_string(i), outputs[i]);
-        }
-        data = std::move(outputs.at(0));
-        if (training)
-        {
-            if (needs_output_mask(fused_layer) && forward_state.layer_output_masks.back().empty())
-            {
-                auto &mask = forward_state.layer_output_masks.back();
-                mask.resize(data.size());
-                for (size_t i = 0; i < data.size(); ++i)
-                    mask[i] = data[i] != 0.f;
-            }
-            if (needs_output_snapshot(fused_layer))
-                forward_state.layer_outputs.back() = data;
-        }
-    };
-
-    const bool exhaustive_model_viz = viz_taps_enabled_ && viz_taps_max_frames_ > 0;
-    if (exhaustive_model_viz && (!modelConfig.is_object() || !modelConfig.value("viz_registered_tips_only", false)))
-    {
-        viz_taps_max_frames_ = std::max(
-            viz_taps_max_frames_,
-            static_cast<int>(std::min(layers.size() + static_cast<size_t>(64),
-                                      static_cast<size_t>(std::numeric_limits<int>::max()))));
-    }
-
-    const bool planned_host_reuse_enabled =
-        planner_enabled && static_plan_.built && planner_buffer_reuse && !training &&
-        !exhaustive_model_viz &&
-        std::none_of(static_plan_.execution.skip_layer.begin(),
-                     static_plan_.execution.skip_layer.end(),
-                     [](const uint8_t value)
-                     { return value != 0; });
-    const bool poison_reused_buffers = env_flag_true("MIMIR_PLANNER_BUFFER_POISON", false);
-    std::unordered_map<size_t, std::vector<float>> planned_host_buffer_pool;
-    size_t actual_buffer_reuse_count = 0;
-    size_t actual_buffer_reuse_bytes = 0;
-
-    std::string forward_output_name = modelConfig.is_object()
-                                          ? modelConfig.value("forward_output_tensor", std::string("x"))
-                                          : "x";
-    size_t forward_layer_limit = layers.size();
-    if (!training && modelConfig.contains("inference_output_tensor"))
-    {
-        forward_output_name = modelConfig.value("inference_output_tensor", std::string("x"));
-        bool producer_found = false;
-        for (size_t layer_idx = 0; layer_idx < layers.size(); ++layer_idx)
-        {
-            const std::string output_name = layers[layer_idx].output.empty() ? "x" : layers[layer_idx].output;
-            if (output_name == forward_output_name)
-            {
-                forward_layer_limit = layer_idx + 1;
-                producer_found = true;
-            }
-        }
-        if (!producer_found)
-        {
-            throw std::runtime_error(
-                "Inference output tensor has no producer: " + forward_output_name);
-        }
-    }
-
-    if (static_plan_.built)
-        for (auto &planned : static_plan_.execution.layers)
-            planned.kernel_fused = false;
-    for (size_t layer_idx = 0; layer_idx < forward_layer_limit; ++layer_idx)
-    {
-        // Une fusion retire les consumers du parcours. En mode VIZ exhaustif,
-        // executer chaque noeud garantit une vignette (L) par layer.
-        if (!exhaustive_model_viz && planner_enabled && static_plan_.built &&
-            layer_idx < static_plan_.execution.skip_layer.size() &&
-            static_plan_.execution.skip_layer[layer_idx] != 0)
-        {
-            if (runtime_trace)
-            {
-                const auto &skipped_layer = layers[layer_idx];
-                std::cerr << "[runtime-trace] layer#" << layer_idx
-                          << " name='" << skipped_layer.name
-                          << "' type='" << (skipped_layer.type.empty() ? type_to_string(skipped_layer.type_enum) : skipped_layer.type)
-                          << "' backend=FUSED_SKIP call=fused_skip output_size=0"
-                          << std::endl;
-            }
-            continue;
-        }
-
-        const auto layer_profile_start = layer_profile ? std::chrono::steady_clock::now()
-                                                     : std::chrono::steady_clock::time_point{};
-        auto &layer = layers[layer_idx];
-        struct StreamedWeightsRelease {
-            tensor*& block;
-            ~StreamedWeightsRelease() { if (block) block->releaseStreamedPages(); }
-        } streamed_release{layer.weight_block};
-        if (!layer.shared_weights_from.empty())
-        {
-            Layer *owner = getLayerByName(layer.shared_weights_from);
-            if (!owner || !owner->weight_block)
-                throw std::runtime_error("Shared weight source unavailable: " + layer.name);
-            layer.weight_block = owner->weight_block;
-        }
-
-        // ====================================================================
-        // RETRIEVE INPUTS (multi-input support)
-        // ====================================================================
-
-        const std::vector<std::string> &input_names =
-            (layer.inputs.empty() && layer.type_enum != LayerType::Constant) ? kDefaultInputNameX : layer.inputs;
-
-        auto &inputs = scratch_input_ptrs_;
-        inputs.clear();
-        inputs.reserve(input_names.size());
-
-        // Pour Embedding: accepter un input fourni en int (tensor_store_int) et le projeter en float ids.
-        // IMPORTANT: on évite d'appeler getTensor() en premier (qui loggue une erreur) car
-        // le chemin normal pour Embedding peut être via tensor_store_int.
-        auto &embedding_ids_tmp = scratch_embedding_ids_tmp_;
-        auto &embedding_ids_fallback = scratch_embedding_ids_fallback_;
-
-        for (size_t in_i = 0; in_i < input_names.size(); ++in_i)
-        {
-            const auto &name = input_names[in_i];
-
-            // Les couches Embedding consomment des IDs entiers. Un forward
-            // nommé peut aussi avoir installé un alias flottant vide sous
-            // `__input__`; dans ce cas les IDs doivent rester prioritaires.
-            if (layer.type_enum == LayerType::Embedding && in_i == 0)
-            {
-                auto iti = tensor_store_int.find(name);
-                if (iti != tensor_store_int.end())
-                {
-                    const std::vector<int> &ids = iti->second;
-                    embedding_ids_tmp.clear();
-                    embedding_ids_tmp.reserve(ids.size());
-                    for (int v : ids)
-                        embedding_ids_tmp.push_back(static_cast<float>(v));
-                    inputs.push_back(&embedding_ids_tmp);
-                    continue;
-                }
-            }
-
-            // 1) Chemin standard: float TensorStore
-            auto itf = tensor_store.find(name);
-            if (itf != tensor_store.end())
-            {
-                inputs.push_back(&itf->second);
-                continue;
-            }
-
-            // 2) Cas spécial Embedding: ids int -> float
-            if (layer.type_enum == LayerType::Embedding && in_i == 0)
-            {
-                auto iti = tensor_store_int.find(name);
-                if (iti == tensor_store_int.end())
-                {
-                    // Fallback: si text_ids n'est pas fourni (ex: smoke tests / entraînement sans prompt),
-                    // on génère des ids de padding de longueur seq_len pour stabiliser les shapes.
-                    const int L = (layer.seq_len > 0) ? layer.seq_len : 1;
-                    const int pad = (layer.padding_idx >= 0) ? layer.padding_idx : 0;
-                    embedding_ids_fallback.assign(static_cast<size_t>(L), pad);
-                    iti = tensor_store_int.emplace(name, embedding_ids_fallback).first;
-                }
-
-                const std::vector<int> &ids = iti->second;
-                embedding_ids_tmp.clear();
-                embedding_ids_tmp.reserve(ids.size());
-                for (int v : ids)
-                    embedding_ids_tmp.push_back(static_cast<float>(v));
-                inputs.push_back(&embedding_ids_tmp);
-                continue;
-            }
-
-            // 3) Erreur: input manquant
-            std::cerr << "❌ ERROR in layer " << layer_idx << " (" << layer.name
-                      << "): Cannot find input tensor '" << name << "'" << std::endl;
-            std::cerr << "Available tensors: ";
-            auto available = getAvailableTensors();
-            for (const auto &t : available)
-                std::cerr << "'" << t << "' ";
-            std::cerr << std::endl;
-            std::cerr << "Available int tensors: ";
-            auto available_i = getAvailableIntTensors();
-            for (const auto &t : available_i)
-                std::cerr << "'" << t << "' ";
-            std::cerr << std::endl;
-            throw std::runtime_error("Missing input tensor: " + name);
-        }
-
-        // Snapshot inputs for backward (multi-input)
-        if (training)
-        {
-            forward_state.layer_input_names.push_back(input_names);
-
-            std::vector<size_t> sizes;
-            sizes.reserve(inputs.size());
-            for (const auto *inp : inputs)
-                sizes.push_back(inp ? inp->size() : 0ULL);
-            forward_state.layer_input_sizes_multi.push_back(std::move(sizes));
-
-            std::vector<std::vector<float>> snap;
-            if (needs_input_value_snapshot(layer))
-            {
-                snap.reserve(inputs.size());
-                for (const auto *inp : inputs)
-                {
-                    snap.push_back(*inp);
-                }
-                if (layer.type_enum == LayerType::Linear && !snap.empty() &&
-                    Mimir::parse_dtype(autocast_dtype_) != Mimir::DType::F32)
-                {
-                    // The backward linear kernel consumes the same rounded
-                    // activations that the autocast forward kernel saw.
-                    snap[0] = castFloatVector(snap[0],
-                                              Mimir::parse_dtype(autocast_dtype_));
-                }
-            }
-            forward_state.layer_inputs_multi.push_back(std::move(snap));
-
-            // placeholders alignés par layer
-            forward_state.layer_outputs.emplace_back();
-            forward_state.layer_output_masks.emplace_back();
-        }
-
-        // Pour compatibilité: x est généralement inputs[0], sauf pour des layers sans entrée comme Constant.
-        static const std::vector<float> kEmptyInput;
-        const std::vector<float> &x = (!inputs.empty() && inputs[0] != nullptr) ? *inputs[0] : kEmptyInput;
-
-        std::string executed_backend = "CPU";
-        std::string executed_call = "runtime_router.dispatchForwardLayer";
-
-        std::vector<float> layer_output;
-        bool resident_chain_executed = false;
-        std::string resident_final_output_name;
-
-        if (planner_enabled && fusion_enabled && static_plan_.built && !exhaustive_model_viz &&
-            Mimir::Planning::FusionCalibration::pointwiseCandidate(layer.type_enum))
-        {
-            const auto &plan = static_plan_.execution;
-            std::vector<const Layer *> chain;
-            size_t cursor = layer_idx;
-            int next = -1;
-            while (cursor < forward_layer_limit && Mimir::Planning::FusionCalibration::pointwiseCandidate(layers[cursor].type_enum) &&
-                   Mimir::Planning::planner_inputs_for(layers[cursor]).size() == 1 && layers[cursor].getWeightsSize() == 0)
-            {
-                chain.push_back(&layers[cursor]);
-                next = plan.fuse_chain_next[cursor];
-                if (next < 0 || static_cast<size_t>(next) >= forward_layer_limit)
-                    break;
-                cursor = static_cast<size_t>(next);
-            }
-            const auto final_name = chain.empty() ? std::string() : Mimir::Planning::planner_output_name_for(*chain.back());
-            const bool aliases = std::all_of(chain.begin(), chain.end(), [&](const Layer *operation)
-                                             { return Mimir::Planning::planner_output_name_for(*operation) == final_name; });
-            std::vector<std::vector<float>> values;
-            AbstractRuntime *fused_runtime = nullptr;
-            if (chain.size() >= 2 && (next < 0 || static_cast<size_t>(next) >= forward_layer_limit) &&
-                RuntimeRouter::instance().dispatchPointwiseForward(chain, x, values, training || !aliases, &fused_runtime,
-                                                                   training, Mimir::parse_dtype(default_dtype_)))
-            {
-                if (!training && aliases)
-                    layer_output = std::move(values[0]);
-                else
-                {
-                    layer_output = std::move(values[0]);
-                    std::string name = Mimir::Planning::planner_output_name_for(layer);
-                    for (size_t j = 1; j < chain.size(); ++j)
-                    {
-                        record_fused_inputs(*chain[j], {&layer_output}, aliases ? &layer_output : nullptr);
-                        if (!aliases)
-                            storeTensor(name, std::move(layer_output));
-                        layer_output = std::move(values[j]);
-                        name = Mimir::Planning::planner_output_name_for(*chain[j]);
-                    }
-                }
-                if (fused_runtime)
-                    for (const auto *operation : chain)
-                    {
-                        auto &planned = static_plan_.execution.layers[static_cast<size_t>(operation - layers.data())];
-                        planned.kernel_fused = true;
-                        planned.runtime = Mimir::Planning::runtime_kind_from_name(fused_runtime->name());
-                        planned.capability = RuntimeCapabilityLevel::NativeOptimized;
-                    }
-                resident_chain_executed = true;
-                resident_final_output_name = final_name;
-                executed_backend = fused_runtime ? fused_runtime->name() : "ROUTED";
-                executed_call = fused_runtime ? "planner.native_pointwise_fusion" : "planner.ordinary_pointwise_program";
-            }
-        }
-
-        // Dispatch runtime générique (CUDA/ROCm) pour les layers supportés via forwardLayer().
-        // Retourne true si un runtime a produit une sortie valide (outputs[0]).
-        auto try_runtime_forward_layer = [&](std::vector<float> &out) -> bool
-        {
-            const bool has_preplanned_route = RuntimeRouter::instance().hasForwardRouteForLayer(layer);
-            if (!has_preplanned_route)
-            {
-                if (runtime_trace)
-                {
-                    std::cerr << "[runtime-fallback] layer#" << layer_idx
-                              << " name='" << layer.name
-                              << "' type='" << (layer.type.empty() ? type_to_string(layer.type_enum) : layer.type)
-                              << "' reason=unsupported_by_preplanned_route"
-                              << std::endl;
-                }
-                return false;
-            }
-
-            std::vector<std::vector<float>> runtime_outputs;
-            AbstractRuntime *selected_runtime = nullptr;
-            AbstractRuntime *planned_runtime = nullptr;
-            if (planner_enabled && static_plan_.built &&
-                planner_mode != Mimir::Planning::PlannerMode::Legacy &&
-                layer_idx < static_plan_.execution.layers.size())
-            {
-                switch (static_plan_.execution.layers[layer_idx].runtime)
-                {
-#ifdef ENABLE_ROCM
-                case RuntimeKind::ROCm:
-                    planned_runtime = g_rocm_engine.get();
-                    break;
-#endif
-#ifdef ENABLE_CUDA
-                case RuntimeKind::CUDA:
-                    planned_runtime = g_cuda_engine.get();
-                    break;
-#endif
-#ifdef ENABLE_VULKAN
-                case RuntimeKind::Vulkan:
-                    planned_runtime = g_compute_engine.get();
-                    break;
-#endif
-#ifdef ENABLE_OPENCL
-                case RuntimeKind::OpenCL:
-                    planned_runtime = g_opencl_engine.get();
-                    break;
-#endif
-                case RuntimeKind::TPU:
-                    planned_runtime = Mimir::tpuSessionRuntime();
-                    break;
-                case RuntimeKind::CPU:
-                    planned_runtime = g_cpu_engine.get();
-                    break;
-                default:
-                    break;
-                }
-            }
-            RuntimeForwardContext context;
-            context.skip_connections_enabled = skip_connections_enabled;
-            context.autocast_dtype = Mimir::parse_dtype(autocast_dtype_);
-            if (layer.type_enum == LayerType::Reparameterize)
-            {
-                if (modelConfig.contains("stochastic_latent"))
-                {
-                    try
-                    {
-                        context.stochastic_latent = modelConfig["stochastic_latent"].get<bool>();
-                    }
-                    catch (...)
-                    {
-                    }
-                }
-                else if (modelConfig.contains("vae_stochastic_latent"))
-                {
-                    try
-                    {
-                        context.stochastic_latent = modelConfig["vae_stochastic_latent"].get<bool>();
-                    }
-                    catch (...)
-                    {
-                    }
-                }
-                context.stochastic_latent = context.stochastic_latent &&
-                    modelConfig.value("posterior_sampling_effective", true);
-                context.latent_noise_scale = modelConfig.value("posterior_noise_scale_effective", 1.f);
-            }
-            if (training)
-                context.output_mask = &forward_state.layer_output_masks.back();
-            const bool runtime_ok = planned_runtime
-                                        ? RuntimeRouter::instance().dispatchForwardLayerPlanned(
-                                              planned_runtime, inputs, runtime_outputs, layer, training, &selected_runtime, context)
-                                        : RuntimeRouter::instance().dispatchForwardLayer(
-                                              inputs, runtime_outputs, layer, training, &selected_runtime, context);
-            if (!runtime_ok)
-            {
-                if (runtime_trace)
-                {
-                    std::vector<std::string> active_runtimes;
-                    active_runtimes.reserve(5);
-#ifdef ENABLE_ROCM
-                    if (g_rocm_available && g_rocm_engine && g_rocm_engine->isInitialized())
-                        active_runtimes.emplace_back(g_rocm_engine->name());
-#endif
-#ifdef ENABLE_CUDA
-                    if (g_cuda_available && g_cuda_engine && g_cuda_engine->isInitialized())
-                        active_runtimes.emplace_back(g_cuda_engine->name());
-#endif
-#ifdef ENABLE_VULKAN
-                    if (g_compute_available && g_compute_engine && g_compute_engine->isInitialized())
-                        active_runtimes.emplace_back(g_compute_engine->name());
-#endif
-#ifdef ENABLE_OPENCL
-                    if (g_opencl_available && g_opencl_engine && g_opencl_engine->isInitialized())
-                        active_runtimes.emplace_back(g_opencl_engine->name());
-#endif
-                    if (g_cpu_available && g_cpu_engine && g_cpu_engine->isInitialized())
-                        active_runtimes.emplace_back(g_cpu_engine->name());
-
-                    auto join_runtime_names = [](const std::vector<std::string> &names) -> std::string
-                    {
-                        if (names.empty())
-                            return std::string();
-                        std::ostringstream oss;
-                        for (size_t i = 0; i < names.size(); ++i)
-                        {
-                            if (i)
-                                oss << ",";
-                            oss << names[i];
-                        }
-                        return oss.str();
-                    };
-
-                    std::ostringstream input_sizes;
-                    for (size_t input_index = 0; input_index < inputs.size(); ++input_index)
-                    {
-                        if (input_index)
-                            input_sizes << ",";
-                        input_sizes << (inputs[input_index] ? inputs[input_index]->size() : 0);
-                    }
-
-                    const char *reason = active_runtimes.empty()
-                                             ? "no_active_runtime"
-                                             : "runtime_execution_error_route_pruned";
-
-                    std::cerr << "[runtime-fallback] layer#" << layer_idx
-                              << " name='" << layer.name
-                              << "' type='" << (layer.type.empty() ? type_to_string(layer.type_enum) : layer.type)
-                              << "' reason=" << reason
-                              << " active_priority=[" << join_runtime_names(active_runtimes) << "]"
-                              << " input_sizes=[" << input_sizes.str() << "]"
-                              << std::endl;
-                }
-                return false;
-            }
-            if (planner_enabled && static_plan_.built && planner_mode == Mimir::Planning::PlannerMode::Cost && layer_idx < static_plan_.execution.layers.size())
-            {
-                const auto profile = Mimir::Planning::Calibration::forward_profiles.find(&layer);
-                auto &planned = static_plan_.execution.layers[layer_idx];
-                const auto kind = Mimir::Planning::runtime_kind_from_name(selected_runtime->name());
-                if (planned.runtime != kind)
-                    static_plan_.dumped = false;
-                planned.runtime = kind;
-                static_plan_.execution.tensors.at(planned.output).preferred_location = Mimir::Planning::MemoryLocation::Host;
-                if (profile != Mimir::Planning::Calibration::forward_profiles.end())
-                {
-                    if (!planned.measured_host_roundtrip)
-                        static_plan_.dumped = false;
-                    planned.measured_costs = profile->second;
-                    planned.capability = selected_runtime->queryForwardOperationCapability(layer, inputs, training);
-                    planned.measured_host_roundtrip = true;
-                    for (const auto &m : profile->second)
-                        if (m.runtime == selected_runtime)
-                            planned.estimated_compute_cost = m.seconds;
-                }
-                else
-                {
-                    planned.measured_costs.clear();
-                    planned.measured_host_roundtrip = false;
-                }
-            }
-            if (layer.type_enum == LayerType::Split || layer.type_enum == LayerType::Chunk)
-            {
-                const std::string base = layer.output.empty() ? "x" : layer.output;
-                for (size_t i = 0; i < runtime_outputs.size(); ++i)
-                    storeTensor(base + "_" + std::to_string(i), runtime_outputs[i]);
-            }
-            out = std::move(runtime_outputs[0]);
-            executed_call = planned_runtime
-                                ? "runtime_router.dispatchForwardLayerPlanned"
-                                : "runtime_router.dispatchForwardLayer";
-            executed_backend = selected_runtime ? std::string(selected_runtime->name()) : std::string("runtime_router(unknown)");
-            return true;
-        };
-
-        // ====================================================================
-        // DISPATCH PRINCIPAL VIA SWITCH/CASE SUR LayerType (MODE STRICT)
-        // ====================================================================
-
-        try
-        {
-            if (!resident_chain_executed && !try_runtime_forward_layer(layer_output))
-            {
-                throw std::runtime_error("No runtime could execute layer '" + layer.name + "' (" + layer.type + ")");
-            }
-        }
-        catch (const std::exception &e)
-        {
-            std::cerr << "❌ ERROR in layer " << layer_idx << " (" << layer.name
-                      << ", type: " << type_to_string(layer.type_enum) << "): "
-                      << e.what() << std::endl;
-            throw;
-        }
-
+    double viz_capture_ms=0.;
+    // Observation only: this callback never changes the graph, runtime route,
+    // fusion policy or the set of tensors requested from a kernel.
+    auto capture_layer_viz = [&](const Layer& layer,const std::vector<float>& layer_output,
+                                 const std::vector<std::string>& input_names,size_t input_size) {
+        if(!viz_capture_requested)return;
+        struct CaptureTimer {
+            double& total;std::chrono::steady_clock::time_point start=std::chrono::steady_clock::now();
+            ~CaptureTimer(){total+=std::chrono::duration<double,std::milli>(std::chrono::steady_clock::now()-start).count();}
+        } timer{viz_capture_ms};
+        try {
         // ====================================================================
         // VIZ TAPS (best-effort): capturer des vignettes intermédiaires par bloc/layer
         // ====================================================================
@@ -5692,7 +5245,7 @@ const std::vector<float> &Model::forwardPassView(const std::vector<float> &input
                 default:
                     // La VIZ demande une vue exhaustive du graphe. Les
                     // sorties non spatiales utiliseront la heatmap vectorielle.
-                    return exhaustive_model_viz && t != LayerType::UNKNOWN;
+                    return viz_capture_requested && t != LayerType::UNKNOWN;
                 }
             };
 
@@ -5707,18 +5260,18 @@ const std::vector<float> &Model::forwardPassView(const std::vector<float> &input
             const bool registered_tip = viz_tips_by_layer_name_.count(layer.name) != 0;
             if ((!registered_tips_only || registered_tip) &&
                 (is_viz_candidate_layer(layer.type_enum) || registered_tip) &&
-                (!is_packed_output_concat || exhaustive_model_viz))
+                (!is_packed_output_concat || viz_capture_requested))
             {
 
                 auto canonical_viz_label = [&]() -> std::string
                 {
-                    std::string model_key = modelConfig.value("type", std::string());
+                    std::string model_key = modelConfig.is_object()?modelConfig.value("type", std::string()):std::string();
                     if (model_key.empty())
                         model_key = getModelName();
                     if (model_key.empty())
                         model_key = "model";
                     const std::string layer_key = layer.name.empty()
-                                                      ? ("layer_" + std::to_string(layer_idx))
+                                                      ? ("layer_" + std::to_string(static_cast<size_t>(&layer-layers.data())))
                                                       : layer.name;
                     return model_key + "/blocks/" + layer_key + "/" +
                            type_to_string(layer.type_enum);
@@ -5730,9 +5283,8 @@ const std::vector<float> &Model::forwardPassView(const std::vector<float> &input
                     if (found != viz_spatial_metadata.end()) spatial_input = &found->second;
                 }
                 auto spatial_snapshot = mimir::viz::captureLayerSpatialGeometry(layer, layer_output,
-                    !inputs.empty() && inputs.front() ? inputs.front()->size() : 0, spatial_input);
-                const std::string spatial_output = resident_chain_executed ? resident_final_output_name :
-                    (layer.output.empty() ? "x" : layer.output);
+                    input_size, spatial_input);
+                const std::string spatial_output = (layer.output.empty() ? "x" : layer.output);
                 // Retain axes only between nodes, without copying or keeping
                 // capacity for hundreds of sampled coordinate vectors.
                 auto spatial_samples = std::move(spatial_snapshot.samples);
@@ -6450,7 +6002,7 @@ const std::vector<float> &Model::forwardPassView(const std::vector<float> &input
 
                         if (viz_tips_custom_enabled_)
                         {
-                            (void)UpdateVizTips(layer, vf);
+                            (void)UpdateVizTips(layer, vf, layer_output);
                         }
 
                         addVizTapFrame(std::move(vf));
@@ -6513,13 +6065,640 @@ const std::vector<float> &Model::forwardPassView(const std::vector<float> &input
 
                     if (viz_tips_custom_enabled_)
                     {
-                        (void)UpdateVizTips(layer, vf);
+                        (void)UpdateVizTips(layer, vf, layer_output);
                     }
 
                     addVizTapFrame(std::move(vf));
                 }
             }
         }
+
+        } catch(const std::exception&) {
+            // A missing/unavailable preview must never fail model execution.
+        }
+    };
+
+    auto record_fused_inputs = [&](const Layer &layer, const std::vector<const std::vector<float> *> &inputs,
+                                   std::vector<float> *movable = nullptr)
+    {
+        if (!training)
+            return;
+        forward_state.layer_input_names.push_back(Mimir::Planning::planner_inputs_for(layer));
+        std::vector<size_t> sizes;
+        std::vector<std::vector<float>> snapshots;
+        const size_t index=static_cast<size_t>(&layer-layers.data());
+        if(needs_input_value_snapshot(layer)) {
+            if(index<recycled_inputs.size())snapshots=std::move(recycled_inputs[index]);
+            snapshots.resize(inputs.size());
+        }
+        size_t input_index=0;
+        for (const auto *input : inputs)
+        {
+            sizes.push_back(input->size());
+            if (needs_input_value_snapshot(layer))
+            {
+                if (input == movable)
+                    snapshots[input_index]=std::move(*movable);
+                else
+                    copy_snapshot(snapshots[input_index],*input);
+            }
+            ++input_index;
+        }
+        forward_state.layer_input_sizes_multi.push_back(std::move(sizes));
+        forward_state.layer_inputs_multi.push_back(std::move(snapshots));
+        forward_state.layer_outputs.emplace_back();
+        forward_state.layer_output_masks.emplace_back();
+    };
+    auto apply_fused_layer = [&](std::vector<float> &data, Layer &fused_layer, const std::string &data_name)
+    {
+        if (!fused_layer.shared_weights_from.empty())
+        {
+            Layer *owner = getLayerByName(fused_layer.shared_weights_from);
+            if (!owner || !owner->weight_block)
+                throw std::runtime_error("Shared weight source unavailable: " + fused_layer.name);
+            fused_layer.weight_block = owner->weight_block;
+        }
+        std::vector<const std::vector<float> *> inputs;
+        for (const auto &name : Mimir::Planning::planner_inputs_for(fused_layer))
+            inputs.push_back(name == data_name ? &data : &getTensor(name));
+        record_fused_inputs(fused_layer, inputs);
+        RuntimeForwardContext context;
+        context.skip_connections_enabled = skip_connections_enabled;
+        context.autocast_dtype = Mimir::parse_dtype(autocast_dtype_);
+        if (fused_layer.type_enum == LayerType::Reparameterize)
+        {
+            if (modelConfig.contains("stochastic_latent"))
+                context.stochastic_latent = modelConfig["stochastic_latent"].get<bool>();
+            else if (modelConfig.contains("vae_stochastic_latent"))
+                context.stochastic_latent = modelConfig["vae_stochastic_latent"].get<bool>();
+            context.stochastic_latent = context.stochastic_latent &&
+                modelConfig.value("posterior_sampling_effective", true);
+            context.latent_noise_scale = modelConfig.value("posterior_noise_scale_effective", 1.f);
+        }
+        if (training)
+            context.output_mask = &forward_state.layer_output_masks.back();
+        std::vector<std::vector<float>> outputs;
+        auto& router = RuntimeRouter::instance();
+        AbstractRuntime* planned_runtime = nullptr;
+        const size_t index = static_cast<size_t>(&fused_layer - layers.data());
+        if (planner_enabled && static_plan_.built && planner_mode != Mimir::Planning::PlannerMode::Legacy &&
+            index < static_plan_.execution.layers.size()) {
+            const auto kind = static_plan_.execution.layers[index].runtime;
+            for (auto* runtime : router.configuredRuntimes())
+                if (runtime && Mimir::Planning::runtime_kind_from_name(runtime->name()) == kind) {
+                    planned_runtime = runtime;
+                    break;
+                }
+        }
+        // A fused suffix retains the placement and precision of its ordinary
+        // layer. Falling back to runtime priority can change FP32 rounding.
+        const bool executed = planned_runtime
+            ? router.dispatchForwardLayerPlanned(planned_runtime, inputs, outputs, fused_layer, training, nullptr, context)
+            : router.dispatchForwardLayer(inputs, outputs, fused_layer, training, nullptr, context);
+        if (!executed)
+            throw std::runtime_error("Runtime fused layer failed: " + fused_layer.name);
+        capture_layer_viz(fused_layer,outputs.at(0),Mimir::Planning::planner_inputs_for(fused_layer),
+                          inputs.empty()?0:inputs.front()->size());
+        // Materialize exactly once per logical edge, matching the unfused
+        // TensorStore and dtype semantics without copying data back out again.
+        if (Mimir::Planning::planner_output_name_for(fused_layer) != data_name)
+            storeTensor(data_name, std::move(data));
+        if (Mimir::Planning::is_fusible_split_layer(fused_layer))
+        {
+            const auto base = Mimir::Planning::planner_output_name_for(fused_layer);
+            for (size_t i = 0; i < outputs.size(); ++i)
+                storeTensor(base + "_" + std::to_string(i), outputs[i]);
+        }
+        data = std::move(outputs.at(0));
+        if (training)
+        {
+            if (needs_output_mask(fused_layer) && forward_state.layer_output_masks.back().empty())
+            {
+                auto &mask = forward_state.layer_output_masks.back();
+                mask.resize(data.size());
+                for (size_t i = 0; i < data.size(); ++i)
+                    mask[i] = data[i] != 0.f;
+            }
+            if (needs_output_snapshot(fused_layer))
+                forward_state.layer_outputs.back() = data;
+        }
+    };
+
+    if (viz_capture_requested && (!modelConfig.is_object() || !modelConfig.value("viz_registered_tips_only", false)))
+    {
+        viz_taps_max_frames_ = std::max(
+            viz_taps_max_frames_,
+            static_cast<int>(std::min(layers.size() + static_cast<size_t>(64),
+                                      static_cast<size_t>(std::numeric_limits<int>::max()))));
+    }
+
+    const bool planned_host_reuse_enabled =
+        planner_enabled && static_plan_.built && planner_buffer_reuse && !training &&
+        std::none_of(static_plan_.execution.skip_layer.begin(),
+                     static_plan_.execution.skip_layer.end(),
+                     [](const uint8_t value)
+                     { return value != 0; });
+    const bool poison_reused_buffers = env_flag_true("MIMIR_PLANNER_BUFFER_POISON", false);
+    std::unordered_map<size_t, std::vector<float>> planned_host_buffer_pool;
+    size_t actual_buffer_reuse_count = 0;
+    size_t actual_buffer_reuse_bytes = 0;
+    size_t actual_kernel_fusion_count=0;
+    size_t actual_compiled_program_fusion_count=0;
+    auto producer_epilogue_candidate = [&](size_t index) {
+        return index<layers.size() && Mimir::FusionOperations::producer(layers[index].type_enum) &&
+            planner_mode!=Mimir::Planning::PlannerMode::Legacy &&
+            Mimir::parse_dtype(default_dtype_)==Mimir::DType::F32 &&
+            Mimir::parse_dtype(autocast_dtype_)==Mimir::DType::F32 &&
+            index<static_plan_.execution.layers.size();
+    };
+
+    std::string forward_output_name = modelConfig.is_object()
+                                          ? modelConfig.value("forward_output_tensor", std::string("x"))
+                                          : "x";
+    size_t forward_layer_limit = layers.size();
+    if (!training && modelConfig.contains("inference_output_tensor"))
+    {
+        forward_output_name = modelConfig.value("inference_output_tensor", std::string("x"));
+        bool producer_found = false;
+        for (size_t layer_idx = 0; layer_idx < layers.size(); ++layer_idx)
+        {
+            const std::string output_name = layers[layer_idx].output.empty() ? "x" : layers[layer_idx].output;
+            if (output_name == forward_output_name)
+            {
+                forward_layer_limit = layer_idx + 1;
+                producer_found = true;
+            }
+        }
+        if (!producer_found)
+        {
+            throw std::runtime_error(
+                "Inference output tensor has no producer: " + forward_output_name);
+        }
+    }
+
+    if (static_plan_.built)
+        for (auto &planned : static_plan_.execution.layers)
+            planned.kernel_fused = false;
+    for (size_t layer_idx = 0; layer_idx < forward_layer_limit; ++layer_idx)
+    {
+        // A fused consumer stays skipped regardless of visualization.
+        if (planner_enabled && static_plan_.built &&
+            layer_idx < static_plan_.execution.skip_layer.size() &&
+            static_plan_.execution.skip_layer[layer_idx] != 0)
+        {
+            if (runtime_trace)
+            {
+                const auto &skipped_layer = layers[layer_idx];
+                std::cerr << "[runtime-trace] layer#" << layer_idx
+                          << " name='" << skipped_layer.name
+                          << "' type='" << (skipped_layer.type.empty() ? type_to_string(skipped_layer.type_enum) : skipped_layer.type)
+                          << "' backend=FUSED_SKIP call=fused_skip output_size=0"
+                          << std::endl;
+            }
+            continue;
+        }
+
+        const size_t component_layer_index=layer_idx;
+        const auto layer_profile_start = std::chrono::steady_clock::now();
+        struct ComponentForwardTimer {
+            double& elapsed;
+            std::chrono::steady_clock::time_point start;
+            const double& capture_ms;double capture_before;
+            ~ComponentForwardTimer() {
+                elapsed+=std::max(0.,std::chrono::duration<double,std::milli>(std::chrono::steady_clock::now()-start).count()-(capture_ms-capture_before));
+            }
+        } component_timer{component_forward_ms_[component_layer_index],layer_profile_start,viz_capture_ms,viz_capture_ms};
+        const double layer_capture_before=viz_capture_ms;
+        auto &layer = layers[layer_idx];
+        struct StreamedWeightsRelease {
+            tensor*& block;
+            ~StreamedWeightsRelease() { if (block) block->releaseStreamedPages(); }
+        } streamed_release{layer.weight_block};
+        if (!layer.shared_weights_from.empty())
+        {
+            Layer *owner = getLayerByName(layer.shared_weights_from);
+            if (!owner || !owner->weight_block)
+                throw std::runtime_error("Shared weight source unavailable: " + layer.name);
+            layer.weight_block = owner->weight_block;
+        }
+
+        // ====================================================================
+        // RETRIEVE INPUTS (multi-input support)
+        // ====================================================================
+
+        const std::vector<std::string> &input_names =
+            (layer.inputs.empty() && layer.type_enum != LayerType::Constant) ? kDefaultInputNameX : layer.inputs;
+
+        auto &inputs = scratch_input_ptrs_;
+        inputs.clear();
+        inputs.reserve(input_names.size());
+
+        // Pour Embedding: accepter un input fourni en int (tensor_store_int) et le projeter en float ids.
+        // IMPORTANT: on évite d'appeler getTensor() en premier (qui loggue une erreur) car
+        // le chemin normal pour Embedding peut être via tensor_store_int.
+        auto &embedding_ids_tmp = scratch_embedding_ids_tmp_;
+        auto &embedding_ids_fallback = scratch_embedding_ids_fallback_;
+
+        for (size_t in_i = 0; in_i < input_names.size(); ++in_i)
+        {
+            const auto &name = input_names[in_i];
+
+            // Les couches Embedding consomment des IDs entiers. Un forward
+            // nommé peut aussi avoir installé un alias flottant vide sous
+            // `__input__`; dans ce cas les IDs doivent rester prioritaires.
+            if (layer.type_enum == LayerType::Embedding && in_i == 0)
+            {
+                auto iti = tensor_store_int.find(name);
+                if (iti != tensor_store_int.end())
+                {
+                    const std::vector<int> &ids = iti->second;
+                    embedding_ids_tmp.clear();
+                    embedding_ids_tmp.reserve(ids.size());
+                    for (int v : ids)
+                        embedding_ids_tmp.push_back(static_cast<float>(v));
+                    inputs.push_back(&embedding_ids_tmp);
+                    continue;
+                }
+            }
+
+            // 1) Chemin standard: float TensorStore
+            auto itf = tensor_store.find(name);
+            if (itf != tensor_store.end())
+            {
+                inputs.push_back(&itf->second);
+                continue;
+            }
+
+            // 2) Cas spécial Embedding: ids int -> float
+            if (layer.type_enum == LayerType::Embedding && in_i == 0)
+            {
+                auto iti = tensor_store_int.find(name);
+                if (iti == tensor_store_int.end())
+                {
+                    // Fallback: si text_ids n'est pas fourni (ex: smoke tests / entraînement sans prompt),
+                    // on génère des ids de padding de longueur seq_len pour stabiliser les shapes.
+                    const int L = (layer.seq_len > 0) ? layer.seq_len : 1;
+                    const int pad = (layer.padding_idx >= 0) ? layer.padding_idx : 0;
+                    embedding_ids_fallback.assign(static_cast<size_t>(L), pad);
+                    iti = tensor_store_int.emplace(name, embedding_ids_fallback).first;
+                }
+
+                const std::vector<int> &ids = iti->second;
+                embedding_ids_tmp.clear();
+                embedding_ids_tmp.reserve(ids.size());
+                for (int v : ids)
+                    embedding_ids_tmp.push_back(static_cast<float>(v));
+                inputs.push_back(&embedding_ids_tmp);
+                continue;
+            }
+
+            // 3) Erreur: input manquant
+            std::cerr << "❌ ERROR in layer " << layer_idx << " (" << layer.name
+                      << "): Cannot find input tensor '" << name << "'" << std::endl;
+            std::cerr << "Available tensors: ";
+            auto available = getAvailableTensors();
+            for (const auto &t : available)
+                std::cerr << "'" << t << "' ";
+            std::cerr << std::endl;
+            std::cerr << "Available int tensors: ";
+            auto available_i = getAvailableIntTensors();
+            for (const auto &t : available_i)
+                std::cerr << "'" << t << "' ";
+            std::cerr << std::endl;
+            throw std::runtime_error("Missing input tensor: " + name);
+        }
+
+        // Snapshot inputs for backward (multi-input)
+        if (training)
+        {
+            forward_state.layer_input_names.push_back(input_names);
+
+            std::vector<size_t> sizes;
+            sizes.reserve(inputs.size());
+            for (const auto *inp : inputs)
+                sizes.push_back(inp ? inp->size() : 0ULL);
+            forward_state.layer_input_sizes_multi.push_back(std::move(sizes));
+
+            std::vector<std::vector<float>> snap;
+            if (needs_input_value_snapshot(layer))
+            {
+                if(layer_idx<recycled_inputs.size())snap=std::move(recycled_inputs[layer_idx]);
+                snap.resize(inputs.size());
+                for(size_t input_index=0;input_index<inputs.size();++input_index)
+                    copy_snapshot(snap[input_index],*inputs[input_index]);
+                if (layer.type_enum == LayerType::Linear && !snap.empty() &&
+                    Mimir::parse_dtype(autocast_dtype_) != Mimir::DType::F32)
+                {
+                    // The backward linear kernel consumes the same rounded
+                    // activations that the autocast forward kernel saw.
+                    snap[0] = castFloatVector(snap[0],
+                                              Mimir::parse_dtype(autocast_dtype_));
+                }
+            }
+            forward_state.layer_inputs_multi.push_back(std::move(snap));
+
+            // placeholders alignés par layer
+            forward_state.layer_outputs.emplace_back();
+            forward_state.layer_output_masks.emplace_back();
+        }
+
+        // Pour compatibilité: x est généralement inputs[0], sauf pour des layers sans entrée comme Constant.
+        static const std::vector<float> kEmptyInput;
+        const std::vector<float> &x = (!inputs.empty() && inputs[0] != nullptr) ? *inputs[0] : kEmptyInput;
+
+        std::string executed_backend = "CPU";
+        std::string executed_call = "runtime_router.dispatchForwardLayer";
+
+        std::vector<float> layer_output;
+        bool resident_chain_executed = false;
+        std::string resident_final_output_name;
+        int resident_next_layer=-1;
+
+        if (planner_enabled && fusion_enabled && static_plan_.built &&
+            (Mimir::Planning::FusionCalibration::pointwiseCandidate(layer.type_enum) ||
+             producer_epilogue_candidate(layer_idx)))
+        {
+            const auto &plan = static_plan_.execution;
+            std::vector<const Layer *> chain;
+            size_t cursor = layer_idx;
+            int next = -1;
+            if(Mimir::FusionOperations::producer(layer.type_enum)) {
+                next=plan.fuse_chain_next[layer_idx];
+                if(next>=0 && static_cast<size_t>(next)<forward_layer_limit) {
+                    chain.push_back(&layer);cursor=static_cast<size_t>(next);
+                } else cursor=forward_layer_limit;
+            }
+            while (cursor < forward_layer_limit && Mimir::Planning::FusionCalibration::pointwiseCandidate(layers[cursor].type_enum) &&
+                   Mimir::Planning::planner_inputs_for(layers[cursor]).size() == 1 && layers[cursor].getWeightsSize() == 0)
+            {
+                chain.push_back(&layers[cursor]);
+                next = plan.fuse_chain_next[cursor];
+                if (next < 0 || static_cast<size_t>(next) >= forward_layer_limit)
+                    break;
+                cursor = static_cast<size_t>(next);
+            }
+            const auto final_name = chain.empty() ? std::string() : Mimir::Planning::planner_output_name_for(*chain.back());
+            const bool aliases = std::all_of(chain.begin(), chain.end(), [&](const Layer *operation)
+                                             { return Mimir::Planning::planner_output_name_for(*operation) == final_name; });
+            std::vector<std::vector<float>> values;
+            AbstractRuntime *fused_runtime = nullptr;
+            if (chain.size() >= 2 &&
+                tryNativeFusionForward(chain, x, values, training || !aliases, &fused_runtime,
+                                                                   training, Mimir::parse_dtype(default_dtype_), &inputs))
+            {
+                if (!training && aliases) {
+                    layer_output = std::move(values[0]);
+                    capture_layer_viz(*chain.back(),layer_output,Mimir::Planning::planner_inputs_for(*chain.back()),x.size());
+                } else
+                {
+                    layer_output = std::move(values[0]);
+                    capture_layer_viz(layer,layer_output,input_names,x.size());
+                    std::string name = Mimir::Planning::planner_output_name_for(layer);
+                    for (size_t j = 1; j < chain.size(); ++j)
+                    {
+                        record_fused_inputs(*chain[j], {&layer_output}, aliases ? &layer_output : nullptr);
+                        if (!aliases)
+                            storeTensor(name, std::move(layer_output));
+                        layer_output = std::move(values[j]);
+                        capture_layer_viz(*chain[j],layer_output,Mimir::Planning::planner_inputs_for(*chain[j]),0);
+                        name = Mimir::Planning::planner_output_name_for(*chain[j]);
+                    }
+                }
+                if(fused_runtime) {
+                    if(std::string(fused_runtime->name())=="TPU")++actual_compiled_program_fusion_count;
+                    else ++actual_kernel_fusion_count;
+                }
+                if (fused_runtime)
+                    for (const auto *operation : chain)
+                    {
+                        auto &planned = static_plan_.execution.layers[static_cast<size_t>(operation - layers.data())];
+                        planned.kernel_fused = std::string(fused_runtime->name())!="TPU";
+                        planned.runtime = Mimir::Planning::runtime_kind_from_name(fused_runtime->name());
+                        planned.capability = RuntimeCapabilityLevel::NativeOptimized;
+                    }
+                resident_chain_executed = true;
+                resident_final_output_name = final_name;
+                resident_next_layer=next;
+                executed_backend = fused_runtime ? fused_runtime->name() : "ROUTED";
+                executed_call = fused_runtime ? "planner.native_pointwise_fusion" : "planner.ordinary_pointwise_program";
+            }
+        }
+
+        // Dispatch runtime générique (CUDA/ROCm) pour les layers supportés via forwardLayer().
+        // Retourne true si un runtime a produit une sortie valide (outputs[0]).
+        auto try_runtime_forward_layer = [&](std::vector<float> &out) -> bool
+        {
+            const bool has_preplanned_route = RuntimeRouter::instance().hasForwardRouteForLayer(layer);
+            if (!has_preplanned_route)
+            {
+                if (runtime_trace)
+                {
+                    std::cerr << "[runtime-fallback] layer#" << layer_idx
+                              << " name='" << layer.name
+                              << "' type='" << (layer.type.empty() ? type_to_string(layer.type_enum) : layer.type)
+                              << "' reason=unsupported_by_preplanned_route"
+                              << std::endl;
+                }
+                return false;
+            }
+
+            std::vector<std::vector<float>> runtime_outputs;
+            AbstractRuntime *selected_runtime = nullptr;
+            AbstractRuntime *planned_runtime = nullptr;
+            if (planner_enabled && static_plan_.built &&
+                planner_mode != Mimir::Planning::PlannerMode::Legacy &&
+                layer_idx < static_plan_.execution.layers.size())
+            {
+                switch (static_plan_.execution.layers[layer_idx].runtime)
+                {
+#ifdef ENABLE_ROCM
+                case RuntimeKind::ROCm:
+                    planned_runtime = g_rocm_engine.get();
+                    break;
+#endif
+#ifdef ENABLE_CUDA
+                case RuntimeKind::CUDA:
+                    planned_runtime = g_cuda_engine.get();
+                    break;
+#endif
+#ifdef ENABLE_VULKAN
+                case RuntimeKind::Vulkan:
+                    planned_runtime = g_compute_engine.get();
+                    break;
+#endif
+#ifdef ENABLE_OPENCL
+                case RuntimeKind::OpenCL:
+                    planned_runtime = g_opencl_engine.get();
+                    break;
+#endif
+                case RuntimeKind::TPU:
+                    planned_runtime = Mimir::tpuSessionRuntime();
+                    break;
+                case RuntimeKind::CPU:
+                    planned_runtime = g_cpu_engine.get();
+                    break;
+                default:
+                    break;
+                }
+            }
+            RuntimeForwardContext context;
+            context.skip_connections_enabled = skip_connections_enabled;
+            context.autocast_dtype = Mimir::parse_dtype(autocast_dtype_);
+            if (layer.type_enum == LayerType::Reparameterize)
+            {
+                if (modelConfig.contains("stochastic_latent"))
+                {
+                    try
+                    {
+                        context.stochastic_latent = modelConfig["stochastic_latent"].get<bool>();
+                    }
+                    catch (...)
+                    {
+                    }
+                }
+                else if (modelConfig.contains("vae_stochastic_latent"))
+                {
+                    try
+                    {
+                        context.stochastic_latent = modelConfig["vae_stochastic_latent"].get<bool>();
+                    }
+                    catch (...)
+                    {
+                    }
+                }
+                context.stochastic_latent = context.stochastic_latent &&
+                    modelConfig.value("posterior_sampling_effective", true);
+                context.latent_noise_scale = modelConfig.value("posterior_noise_scale_effective", 1.f);
+            }
+            if (training)
+                context.output_mask = &forward_state.layer_output_masks.back();
+            const bool runtime_ok = planned_runtime
+                                        ? RuntimeRouter::instance().dispatchForwardLayerPlanned(
+                                              planned_runtime, inputs, runtime_outputs, layer, training, &selected_runtime, context)
+                                        : RuntimeRouter::instance().dispatchForwardLayer(
+                                              inputs, runtime_outputs, layer, training, &selected_runtime, context);
+            if (!runtime_ok)
+            {
+                if (runtime_trace)
+                {
+                    std::vector<std::string> active_runtimes;
+                    active_runtimes.reserve(5);
+#ifdef ENABLE_ROCM
+                    if (g_rocm_available && g_rocm_engine && g_rocm_engine->isInitialized())
+                        active_runtimes.emplace_back(g_rocm_engine->name());
+#endif
+#ifdef ENABLE_CUDA
+                    if (g_cuda_available && g_cuda_engine && g_cuda_engine->isInitialized())
+                        active_runtimes.emplace_back(g_cuda_engine->name());
+#endif
+#ifdef ENABLE_VULKAN
+                    if (g_compute_available && g_compute_engine && g_compute_engine->isInitialized())
+                        active_runtimes.emplace_back(g_compute_engine->name());
+#endif
+#ifdef ENABLE_OPENCL
+                    if (g_opencl_available && g_opencl_engine && g_opencl_engine->isInitialized())
+                        active_runtimes.emplace_back(g_opencl_engine->name());
+#endif
+                    if (g_cpu_available && g_cpu_engine && g_cpu_engine->isInitialized())
+                        active_runtimes.emplace_back(g_cpu_engine->name());
+
+                    auto join_runtime_names = [](const std::vector<std::string> &names) -> std::string
+                    {
+                        if (names.empty())
+                            return std::string();
+                        std::ostringstream oss;
+                        for (size_t i = 0; i < names.size(); ++i)
+                        {
+                            if (i)
+                                oss << ",";
+                            oss << names[i];
+                        }
+                        return oss.str();
+                    };
+
+                    std::ostringstream input_sizes;
+                    for (size_t input_index = 0; input_index < inputs.size(); ++input_index)
+                    {
+                        if (input_index)
+                            input_sizes << ",";
+                        input_sizes << (inputs[input_index] ? inputs[input_index]->size() : 0);
+                    }
+
+                    const char *reason = active_runtimes.empty()
+                                             ? "no_active_runtime"
+                                             : "runtime_execution_error_route_pruned";
+
+                    std::cerr << "[runtime-fallback] layer#" << layer_idx
+                              << " name='" << layer.name
+                              << "' type='" << (layer.type.empty() ? type_to_string(layer.type_enum) : layer.type)
+                              << "' reason=" << reason
+                              << " active_priority=[" << join_runtime_names(active_runtimes) << "]"
+                              << " input_sizes=[" << input_sizes.str() << "]"
+                              << std::endl;
+                }
+                return false;
+            }
+            if (planner_enabled && static_plan_.built && planner_mode == Mimir::Planning::PlannerMode::Cost && layer_idx < static_plan_.execution.layers.size())
+            {
+                const auto profile = Mimir::Planning::Calibration::forward_profiles.find(&layer);
+                auto &planned = static_plan_.execution.layers[layer_idx];
+                const auto kind = Mimir::Planning::runtime_kind_from_name(selected_runtime->name());
+                if (planned.runtime != kind)
+                    static_plan_.dumped = false;
+                planned.runtime = kind;
+                static_plan_.execution.tensors.at(planned.output).preferred_location = Mimir::Planning::MemoryLocation::Host;
+                if (profile != Mimir::Planning::Calibration::forward_profiles.end())
+                {
+                    if (!planned.measured_host_roundtrip)
+                        static_plan_.dumped = false;
+                    planned.measured_costs = profile->second;
+                    planned.capability = selected_runtime->queryForwardOperationCapability(layer, inputs, training);
+                    planned.measured_host_roundtrip = true;
+                    for (const auto &m : profile->second)
+                        if (m.runtime == selected_runtime)
+                            planned.estimated_compute_cost = m.seconds;
+                }
+                else
+                {
+                    planned.measured_costs.clear();
+                    planned.measured_host_roundtrip = false;
+                }
+            }
+            if (layer.type_enum == LayerType::Split || layer.type_enum == LayerType::Chunk)
+            {
+                const std::string base = layer.output.empty() ? "x" : layer.output;
+                for (size_t i = 0; i < runtime_outputs.size(); ++i)
+                    storeTensor(base + "_" + std::to_string(i), runtime_outputs[i]);
+            }
+            out = std::move(runtime_outputs[0]);
+            executed_call = planned_runtime
+                                ? "runtime_router.dispatchForwardLayerPlanned"
+                                : "runtime_router.dispatchForwardLayer";
+            executed_backend = selected_runtime ? std::string(selected_runtime->name()) : std::string("runtime_router(unknown)");
+            return true;
+        };
+
+        // ====================================================================
+        // DISPATCH PRINCIPAL VIA SWITCH/CASE SUR LayerType (MODE STRICT)
+        // ====================================================================
+
+        try
+        {
+            if (!resident_chain_executed && !try_runtime_forward_layer(layer_output))
+            {
+                throw std::runtime_error("No runtime could execute layer '" + layer.name + "' (" + layer.type + ")");
+            }
+        }
+        catch (const std::exception &e)
+        {
+            std::cerr << "❌ ERROR in layer " << layer_idx << " (" << layer.name
+                      << ", type: " << type_to_string(layer.type_enum) << "): "
+                      << e.what() << std::endl;
+            throw;
+        }
+
+        if (!resident_chain_executed)
+            capture_layer_viz(layer,layer_output,input_names,x.size());
 
         // ====================================================================
         // STORE OUTPUT (multi-output support)
@@ -6555,15 +6734,22 @@ const std::vector<float> &Model::forwardPassView(const std::vector<float> &input
             }
         }
 
-        if (!resident_chain_executed && !exhaustive_model_viz && planner_enabled && fusion_enabled && static_plan_.built && ((!training) || fusion_in_training))
+        if (planner_enabled && fusion_enabled && static_plan_.built && ((!training) || fusion_in_training))
         {
             const auto &plan = static_plan_.execution;
-            int chain_idx = layer_idx < plan.fuse_chain_next.size() ? plan.fuse_chain_next[layer_idx] : -1;
+            int chain_idx = resident_chain_executed ? resident_next_layer :
+                (layer_idx < plan.fuse_chain_next.size() ? plan.fuse_chain_next[layer_idx] : -1);
             while (chain_idx >= 0 && static_cast<size_t>(chain_idx) < forward_layer_limit)
             {
                 const size_t fused_idx = static_cast<size_t>(chain_idx);
                 std::vector<const Layer *> pointwise;
                 size_t cursor = fused_idx;
+                if(producer_epilogue_candidate(cursor)) {
+                    const int next=plan.fuse_chain_next[cursor];
+                    if(next>=0 && static_cast<size_t>(next)<forward_layer_limit) {
+                        pointwise.push_back(&layers[cursor]);cursor=static_cast<size_t>(next);
+                    }
+                }
                 while (cursor < forward_layer_limit && Mimir::Planning::FusionCalibration::pointwiseCandidate(layers[cursor].type_enum) &&
                        Mimir::Planning::planner_inputs_for(layers[cursor]).size() == 1 && layers[cursor].getWeightsSize() == 0)
                 {
@@ -6573,21 +6759,32 @@ const std::vector<float> &Model::forwardPassView(const std::vector<float> &input
                         break;
                     cursor = static_cast<size_t>(next);
                 }
+                std::vector<const std::vector<float>*> suffix_inputs{&layer_output};
+                if(!pointwise.empty() && pointwise.front()->type_enum==LayerType::CrossAttention) {
+                    suffix_inputs.clear();
+                    for(const auto& name:Mimir::Planning::planner_inputs_for(*pointwise.front()))
+                        suffix_inputs.push_back(name==output_name?&layer_output:&getTensor(name));
+                }
                 const bool aliases = !pointwise.empty() && std::all_of(pointwise.begin(), pointwise.end(), [&](const Layer *operation)
                                                                        { return Mimir::Planning::planner_output_name_for(*operation) == output_name; });
                 std::vector<std::vector<float>> values;
                 AbstractRuntime *suffix_runtime = nullptr;
-                if (!pointwise.empty() && RuntimeRouter::instance().dispatchPointwiseForward(
-                                              pointwise, layer_output, values, training || !aliases, &suffix_runtime, training, Mimir::parse_dtype(default_dtype_)))
+                if (pointwise.size()>=2 && tryNativeFusionForward(
+                                              pointwise, layer_output, values, training || !aliases, &suffix_runtime, training, Mimir::parse_dtype(default_dtype_), &suffix_inputs))
                 {
+                    if(suffix_runtime) {
+                        if(std::string(suffix_runtime->name())=="TPU")++actual_compiled_program_fusion_count;
+                        else ++actual_kernel_fusion_count;
+                    }
                     if (!training && aliases)
                     {
                         layer_output = std::move(values[0]);
+                        capture_layer_viz(*pointwise.back(),layer_output,Mimir::Planning::planner_inputs_for(*pointwise.back()),0);
                         if (suffix_runtime)
                             for (const auto *operation : pointwise)
                             {
                                 auto &planned = static_plan_.execution.layers[static_cast<size_t>(operation - layers.data())];
-                                planned.kernel_fused = true;
+                                planned.kernel_fused = std::string(suffix_runtime->name())!="TPU";
                                 planned.runtime = Mimir::Planning::runtime_kind_from_name(suffix_runtime->name());
                                 planned.capability = RuntimeCapabilityLevel::NativeOptimized;
                             }
@@ -6595,15 +6792,16 @@ const std::vector<float> &Model::forwardPassView(const std::vector<float> &input
                     else
                         for (size_t j = 0; j < pointwise.size(); ++j)
                         {
-                            record_fused_inputs(*pointwise[j], {&layer_output}, aliases ? &layer_output : nullptr);
+                            record_fused_inputs(*pointwise[j], j==0?suffix_inputs:std::vector<const std::vector<float>*>{&layer_output}, aliases ? &layer_output : nullptr);
                             if (!aliases)
                                 storeTensor(output_name, std::move(layer_output));
                             layer_output = std::move(values[j]);
+                            capture_layer_viz(*pointwise[j],layer_output,Mimir::Planning::planner_inputs_for(*pointwise[j]),0);
                             output_name = Mimir::Planning::planner_output_name_for(*pointwise[j]);
                             if (suffix_runtime)
                             {
                                 auto &planned = static_plan_.execution.layers[static_cast<size_t>(pointwise[j] - layers.data())];
-                                planned.kernel_fused = true;
+                                planned.kernel_fused = std::string(suffix_runtime->name())!="TPU";
                                 planned.runtime = Mimir::Planning::runtime_kind_from_name(suffix_runtime->name());
                                 planned.capability = RuntimeCapabilityLevel::NativeOptimized;
                             }
@@ -6698,7 +6896,7 @@ const std::vector<float> &Model::forwardPassView(const std::vector<float> &input
 
         if (training && has_branches)
         {
-            all_layer_outputs[layer_idx] = layer_out_view;
+            branch_snapshots.capture(layer_idx,layer_out_view);
         }
 
         if (runtime_trace)
@@ -6715,7 +6913,7 @@ const std::vector<float> &Model::forwardPassView(const std::vector<float> &input
         {
             const double elapsed_ms = std::chrono::duration<double, std::milli>(
                                           std::chrono::steady_clock::now() - layer_profile_start)
-                                          .count();
+                                          .count()-(viz_capture_ms-layer_capture_before);
             json sample = {{"layer", layer_idx}, {"name", layer.name}, {"type", layer.type.empty() ? type_to_string(layer.type_enum) : layer.type}, {"runtime", executed_backend}, {"call", executed_call}, {"elapsed_ms", elapsed_ms}, {"output_size", layer_out_view.size()}};
             std::cerr << "[layer-profile] " << sample.dump() << std::endl;
         }
@@ -6724,15 +6922,25 @@ const std::vector<float> &Model::forwardPassView(const std::vector<float> &input
         if (layer.requiresBranchComputation() && training)
         {
             executeBranchComputation(layer_idx, all_layer_outputs, training);
-            // Update tensor store avec le résultat mergé
-            storeTensor(output_name, all_layer_outputs[layer_idx]);
+            if(branch_snapshots.merges(layer_idx)) {
+                branch_snapshots.merged(layer_idx);
+                // Keep a second owner only when a later legacy branch reads it.
+                if(branch_snapshots.keep(layer_idx) || !Mimir::dtype_is_floating(Mimir::parse_dtype(default_dtype_))) {
+                    // Integer stores retain their historical conversion/error order.
+                    storeTensor(output_name,branch_snapshots.copyForPublic(layer_idx));
+                    if(!branch_snapshots.keep(layer_idx))(void)branch_snapshots.take(layer_idx);
+                } else storeTensor(output_name,branch_snapshots.take(layer_idx));
+            } else if(!branch_snapshots.keep(layer_idx)) {
+                (void)branch_snapshots.take(layer_idx);
+            }
+            branch_snapshots.consumed(layer_idx,layer);
         }
     }
 
-    if (planned_host_reuse_enabled)
+    if (static_plan_.built)
     {
-        static_plan_.execution.stats.buffer_reuse_count = actual_buffer_reuse_count;
-        static_plan_.execution.stats.buffer_reuse_bytes = actual_buffer_reuse_bytes;
+        static_plan_.execution.stats.buffer_reuse_count = actual_buffer_reuse_count+snapshot_reuse_count;
+        static_plan_.execution.stats.buffer_reuse_bytes = actual_buffer_reuse_bytes+snapshot_reuse_bytes;
         if (planner_to_terminal)
         {
             std::cerr << "[planner] host_buffer_reuse_count=" << actual_buffer_reuse_count
@@ -6948,6 +7156,21 @@ const std::vector<float> &Model::forwardPassView(const std::vector<float> &input
         }
     }
     const auto& completed_output = getTensor(forward_output_name);
+    if(publish_completed_graph) {
+        auto completed_graph=Mimir::Viz::modelGraphSnapshot(layers,
+                                                                          planner_enabled && static_plan_.built ? &static_plan_.execution : nullptr,
+                                                                          planner_enabled ? (planner_mode == Mimir::Planning::PlannerMode::Cost ? "cost" : planner_mode == Mimir::Planning::PlannerMode::Static ? "static"
+                                                                                                                                                                                                                : "legacy")
+                                                                                          : "desactive",
+                                                                          training, fusion_enabled, planner_buffer_reuse);
+        completed_graph["kernel_fusion_count"]=actual_kernel_fusion_count;
+        completed_graph["compiled_program_fusion_count"]=actual_compiled_program_fusion_count;
+        completed_graph["legacy_branch_snapshots"]={{"copied_bytes",branch_snapshots.copied_bytes},
+            {"peak_live_bytes",branch_snapshots.peak_live_bytes},{"snapshots",branch_snapshots.snapshots},
+            {"released",branch_snapshots.released}};
+        runtime_config_->publishModelGraph(std::move(completed_graph));
+        graph_snapshot_time_=std::chrono::steady_clock::now();
+    }
     observeCompletedForwardCorrelations(training);
     if (!training) captureRequestedLatentSpace(latent_space_optimizer_step_);
     forward_validity.completed = true;
@@ -7027,6 +7250,46 @@ Gradients Model::backwardPassFromTensor(const std::vector<float> &loss_gradient,
     std::unordered_map<std::string, std::vector<float>> grad_store;
     grad_store.reserve(layers.size() + 2);
     grad_store[output_tensor] = loss_gradient;
+    component_backward_ms_.assign(layers.size(),0.);
+    // Frozen token encoders have no differentiable input or trainable ancestor.
+    // Their forward values still train downstream projections, but running their
+    // backward wastes quadratic attention work and gradients that are discarded.
+    // Do not stop a frozen layer fed by a floating input or a trainable layer:
+    // that layer must continue to propagate the gradient to its upstream graph.
+    std::vector<bool> stop_gradient(layers.size(), false);
+    if (modelConfig.contains("frozen_layer_prefixes") && modelConfig["frozen_layer_prefixes"].is_array())
+    {
+        const auto& prefixes = modelConfig["frozen_layer_prefixes"];
+        auto frozen = [&](const std::string& name) {
+            for (const auto& prefix : prefixes)
+                if (prefix.is_string() && !prefix.get_ref<const std::string&>().empty() &&
+                    name.rfind(prefix.get_ref<const std::string&>(), 0) == 0) return true;
+            return false;
+        };
+        std::unordered_map<std::string, bool> stopped;
+        for (size_t i = 0; i < layers.size(); ++i)
+        {
+            const auto& layer = layers[i];
+            bool safe = frozen(layer.name) &&
+                (layer.shared_weights_from.empty() || frozen(layer.shared_weights_from));
+            const bool source = layer.type_enum == LayerType::Embedding || layer.type_enum == LayerType::Constant;
+            if (!source)
+            {
+                const auto& names = forward_state.layer_input_names.at(i);
+                safe = safe && !names.empty();
+                for (const auto& name : names)
+                {
+                    const auto found = stopped.find(name);
+                    safe = safe && found != stopped.end() && found->second;
+                }
+            }
+            // Multi-output names need separate version tracking; keep their
+            // existing backward rather than infer an unsafe boundary.
+            if (layer.type_enum == LayerType::Split || layer.type_enum == LayerType::Chunk) safe = false;
+            stop_gradient[i] = safe;
+            stopped[layer.output.empty() ? "x" : layer.output] = safe;
+        }
+    }
     // Containers live for one backward pass; their pointer/string capacity is
     // reused across layers. Tensor ownership and accumulation order stay local
     // to each operation, exactly as before.
@@ -7054,11 +7317,19 @@ Gradients Model::backwardPassFromTensor(const std::vector<float> &loss_gradient,
             layer.weight_block = owner->weight_block;
         }
         const std::string output = layer.output.empty() ? "x" : layer.output;
+        if (stop_gradient[index])
+        {
+            grad_store.erase(output);
+            layer.grad_weights.clear();
+            layer.grad_bias.clear();
+            continue;
+        }
         if (static_plan_.built && static_plan_.built_for_training && static_plan_.built_with_fusion &&
             Mimir::Planning::FusionCalibration::pointwiseCandidate(layer.type_enum) && grad_store.count(output))
         {
             size_t begin = index;
             while (begin > 0 && static_plan_.execution.fuse_chain_next[begin - 1] == static_cast<int>(begin) &&
+                   !stop_gradient[begin - 1] &&
                    Mimir::Planning::FusionCalibration::pointwiseCandidate(layers[begin - 1].type_enum) && layers[begin - 1].getWeightsSize() == 0)
                 --begin;
             if (begin < index)
@@ -7072,8 +7343,10 @@ Gradients Model::backwardPassFromTensor(const std::vector<float> &loss_gradient,
                     snapshots.push_back(values.empty() ? nullptr : &values[0]);
                 }
                 std::vector<float> dx;
-                if (RuntimeRouter::instance().dispatchPointwiseBackward(chain, snapshots, grad_store.at(output), dx, nullptr, model_dtype))
+                const auto started=std::chrono::steady_clock::now();
+                if (tryNativeFusionBackward(chain, snapshots, grad_store.at(output), dx, nullptr, model_dtype))
                 {
+                    component_backward_ms_[begin]+=std::chrono::duration<double,std::milli>(std::chrono::steady_clock::now()-started).count();
                     grad_store.erase(output);
                     const auto &names = forward_state.layer_input_names.at(begin);
                     if (names.size() != 1)
@@ -7175,8 +7448,10 @@ Gradients Model::backwardPassFromTensor(const std::vector<float> &loss_gradient,
             context.output = &saved_output;
         if (!saved_mask.empty())
             context.output_mask = &saved_mask;
+        const auto backward_started=std::chrono::steady_clock::now();
         if (!RuntimeRouter::instance().dispatchBackwardLayer(inputs, grad_outputs, grad_inputs, layer, true, nullptr, context))
             throw std::runtime_error("Runtime backward failed for layer '" + layer.name + "' (" + layer.type + ")");
+        component_backward_ms_[index]+=std::chrono::duration<double,std::milli>(std::chrono::steady_clock::now()-backward_started).count();
         // Runtime grad_bias is a compatibility view of packed gradients.
         // Model optimizers and norm/clipping calculations use the packed block once.
         layer.grad_bias.clear();

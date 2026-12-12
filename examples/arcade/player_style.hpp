@@ -10,12 +10,14 @@ struct PlayerStyle {
     static constexpr int inputs=24;
     Game game;
     std::string contractName()const {return game==Game::Draughts?"draughts_human_choices_v1":std::string(gameSlug(game))+"_human_choices_v1";}
-    std::unique_ptr<Model> model;
-    Optimizer optimizer;
+    std::shared_ptr<Model> model;
+    Optimizer localOptimizer;
+    Optimizer& optimizer;
     std::deque<StyleExample> examples;
     size_t observations=0,updates=0,correctBeforeUpdate=0;
     float loss=0,predictionSkill=0;
-    explicit PlayerStyle(unsigned seed,Game selected=Game::Draughts):game(selected) {
+    explicit PlayerStyle(unsigned seed,Game selected=Game::Draughts):game(selected),optimizer(sharedArcade?sharedArcade->optimizer:localOptimizer) {
+        if(sharedArcade){model=sharedArcade->model;return;}
         model=std::make_unique<Model>();model->setName(contractName());
         model->modelConfig={{"type","human_move_choice"},{"style_contract",contractName()},{"grad_clip_norm",2.f}};
         model->push("style/hidden","Linear",inputs*32+32);auto& h=model->getMutableLayers().back();
@@ -29,6 +31,13 @@ struct PlayerStyle {
         std::vector<float> x(inputs,0);const float scale=float(b.n-1);
         const int from=m.from<0?b.n*b.n/2:m.from,to=m.to<0?from:m.to;
         const float fx=(from%b.n)/scale,fy=(from/b.n)/scale,tx=(to%b.n)/scale,ty=(to/b.n)/scale;
+        if(b.game==Game::Reversi){
+            x[0]=m.pass;x[1]=b.passes/2.f;x[2]=m.captured.size()/64.f;x[6]=tx;x[7]=ty;
+            x[12]=1-std::abs(tx-.5f)*2;x[13]=1-std::abs(ty-.5f)*2;
+            for(int p:b.cells)if(p)x[p*b.side>0?14:15]+=1/64.f;
+            x[18]=b.ply/120.f;x[20]=!m.pass && (tx==0 || tx==1 || ty==0 || ty==1);
+            x[21]=!m.pass && (tx==0 || tx==1) && (ty==0 || ty==1);x[23]=1;return x;
+        }
         if(b.game==Game::Go){
             x[0]=m.pass;x[1]=b.passes/2.f;x[4]=fx;x[5]=fy;x[6]=tx;x[7]=ty;x[12]=1-std::abs(tx-.5f)*2;x[13]=1-std::abs(ty-.5f)*2;
             if(!m.pass){auto next=b;next.goPlace(m.to,false);int before=0,after=0;
@@ -54,7 +63,7 @@ struct PlayerStyle {
         std::vector<float> x;for(const auto& m:moves){auto f=features(b,m);x.insert(x.end(),f.begin(),f.end());}return x;
     }
     std::vector<float> probabilities(const std::vector<float>& x,bool training=false) {
-        require(!x.empty() && x.size()%inputs==0,"Choix humains invalides");auto z=model->forwardPass(x,training);
+        require(!x.empty() && x.size()%inputs==0,"Choix humains invalides");auto z=arcadeForward(*model,game,SharedTask::Style,x,inputs,1,training);
         require(z.size()==x.size()/inputs,"Scores de style invalides");
         float max=*std::max_element(z.begin(),z.end()),sum=0;
         for(float& v:z){require(std::isfinite(v),"Score de style non fini");v=std::exp(v-max);sum+=v;}
@@ -66,7 +75,7 @@ struct PlayerStyle {
     void learn(const StyleExample& sample) {
         model->zeroGradients();auto p=probabilities(sample.features,true);require(sample.choice<p.size(),"Coup humain absent");
         loss=-std::log(std::max(1e-8f,p[sample.choice]));p[sample.choice]-=1;
-        model->backwardPass(p);model->optimizerStep(optimizer,.002f);++updates;
+        arcadeBackward(*model,SharedTask::Style,p);arcadeStep(*model,optimizer,game,SharedTask::Style,.002f);++updates;
     }
     void observeChoices(StyleExample sample) {
         auto p=probabilities(sample.features);require(sample.choice<p.size(),"Choix humain invalide");
@@ -125,12 +134,14 @@ inline uint64_t boardFingerprint(const Model& model) {
     return hash;
 }
 inline void savePersonalNetwork(Model& model,Optimizer& optimizer,const fs::path& path) {
+    if(isSharedModel(model)){writeJson(path/"shared_ref.json",{{"contract","arcade_shared_v1"}});return;}
     Mimir::Serialization::SaveOptions options;options.format=Mimir::Serialization::CheckpointFormat::RawFolder;
     options.save_optimizer=true;options.save_tokenizer=options.save_encoder=false;options.include_git_info=false;
     model.setSerializedOptimizer(optimizer);std::string error;
     require(Mimir::Serialization::save_checkpoint(model,path.string(),options,&error),"Sauvegarde personnelle : "+error);
 }
 inline void loadPersonalNetwork(Model& model,Optimizer& optimizer,const fs::path& path,uint64_t expected,const std::string& key,const std::string& contract) {
+    if(isSharedModel(model)){require(readJson(path/"shared_ref.json").at("contract")=="arcade_shared_v1","Ancien modele individuel incompatible avec le modele commun");return;}
     Mimir::Serialization::LoadOptions options;options.format=Mimir::Serialization::CheckpointFormat::RawFolder;
     options.load_optimizer=true;options.load_tokenizer=options.load_encoder=false;std::string error;
     require(Mimir::Serialization::load_checkpoint(model,path.string(),options,&error),"Reprise personnelle : "+error);

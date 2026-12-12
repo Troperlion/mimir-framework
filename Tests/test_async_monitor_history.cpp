@@ -7,6 +7,20 @@
 #include <numeric>
 
 struct AsyncMonitorPreviewTestAccess {
+    static int failedVizWorkerRetry() {
+        AsyncMonitor monitor;
+        // Model a completed initializer that has not yet been joined. The
+        // preflight rejects the retry in this test's display-less environment.
+        monitor.viz_thread_=std::thread([&] {
+            monitor.viz_thread_finished_.store(true,std::memory_order_release);
+        });
+        while(!monitor.viz_thread_finished_.load(std::memory_order_acquire)) std::this_thread::yield();
+        monitor.start(false,true);
+        TASSERT_TRUE(!monitor.viz_thread_.joinable());
+        TASSERT_TRUE(!monitor.vizInitOk() && !monitor.vizInitError().empty());
+        monitor.stop();
+        return 0;
+    }
     static int run() {
         AsyncMonitor monitor;
         Visualizer::BlockFrame frame;
@@ -170,6 +184,29 @@ struct AsyncMonitorPreviewTestAccess {
 
 int main() {
     TASSERT_TRUE(AsyncMonitorPreviewTestAccess::run()==0);
+#if !defined(_WIN32)
+    // A missing backend/display must stay an ordinary initialization failure,
+    // even when Args.parse and Viz.create request startup repeatedly.
+    const char* display_env=std::getenv("DISPLAY");
+    const char* wayland_env=std::getenv("WAYLAND_DISPLAY");
+    const std::string display=display_env?display_env:"",wayland=wayland_env?wayland_env:"";
+    unsetTestEnvironment("DISPLAY");unsetTestEnvironment("WAYLAND_DISPLAY");
+    TASSERT_TRUE(AsyncMonitorPreviewTestAccess::failedVizWorkerRetry()==0);
+    {
+        AsyncMonitor monitor;
+        for(int attempt=0;attempt<5;++attempt) {
+            monitor.start(false,true);
+            TASSERT_TRUE(!monitor.vizInitOk());
+            TASSERT_TRUE(!monitor.vizInitError().empty());
+        }
+        monitor.stop();
+        monitor.start(false,true); // Restart after a failed launch and stop.
+        TASSERT_TRUE(!monitor.vizInitOk());
+        monitor.stop();
+    }
+    if(display_env)setTestEnvironment("DISPLAY",display.c_str());
+    if(wayland_env)setTestEnvironment("WAYLAND_DISPLAY",wayland.c_str());
+#endif
     const auto path = std::filesystem::temp_directory_path() / ("mimir_monitor_owned_history_" +
         std::to_string(std::chrono::steady_clock::now().time_since_epoch().count()) + ".csv");
     std::filesystem::remove(path);

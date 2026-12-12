@@ -1,5 +1,8 @@
 #include "test_utils.hpp"
 #include "Layers.hpp"
+#include "Planning/ExecutionCalibration.hpp"
+#include "runtimes/RuntimeRouter.hpp"
+#include "runtimes/cpu/CpuRuntime.hpp"
 #include "runtimes/cuda/CudaRuntime.hpp"
 #include "runtimes/rocm/RocmRuntime.hpp"
 #include "runtimes/opencl/OpenCLRuntime.hpp"
@@ -50,6 +53,26 @@ static int check(AbstractRuntime& runtime, int batches, int m, int k, int n) {
             }
         }
     }
+    // A cold variable dataset shape must retain real GPU routing when the
+    // per-pass timing budget is deferred, in both training directions.
+    CpuRuntime cpu;TASSERT_TRUE(cpu.initialize(RuntimeConfig{}));
+    auto& router=RuntimeRouter::instance();router.setActivators({},{},{},{},{});
+    const std::string backend=runtime.name();
+    router.setRuntimes(backend=="ROCM"?&runtime:nullptr,backend=="CUDA"?&runtime:nullptr,
+        backend=="VULKAN"?&runtime:nullptr,backend=="OPENCL"?&runtime:nullptr,&cpu);
+    setTestEnvironment("MIMIR_RUNTIME_AUTOTUNE","1");
+    {
+        Mimir::Planning::Calibration::PassBudgetScope deferred(true);
+        AbstractRuntime* selected=nullptr;std::vector<std::vector<float>> routed;
+        TASSERT_TRUE(router.dispatchForwardLayer(inputs,routed,layer,true,&selected));
+        TASSERT_TRUE(selected==&runtime && routed==result);
+        std::vector<std::vector<float>> native_gradients;
+        TASSERT_TRUE(runtime.backwardLayer(inputs,grads,native_gradients,layer,true));
+        TASSERT_TRUE(router.dispatchBackwardLayer(inputs,grads,routed,layer,true,&selected));
+        TASSERT_TRUE(selected==&runtime && routed==native_gradients);
+    }
+    setTestEnvironment("MIMIR_RUNTIME_AUTOTUNE","0");
+    router.setRuntimes(nullptr,nullptr,nullptr,nullptr,nullptr);
     dy.pop_back();
     std::vector<std::vector<float>> invalid_gradients;
     TASSERT_TRUE(!runtime.backwardLayer(inputs, grads, invalid_gradients, layer, false));

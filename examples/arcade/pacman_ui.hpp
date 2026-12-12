@@ -33,10 +33,10 @@ inline void drawPacman(sf::RenderTarget& t,const sf::Font& font,const PacmanSess
     boardBox(t,640,490,232,42,{26,45,64},cyan);boardText(t,font,s.paused?"ESPACE : DÉMARRER / REPRENDRE":"ESPACE : PAUSE",650,504,11,cyan);
     boardBox(t,640,544,232,42,{28,40,58});boardText(t,font,s.human?"TAB : PILOTAGE IA":"TAB : JOUER AU CLAVIER",650,558,11);
     boardBox(t,640,598,232,42,{30,34,57},violet);boardText(t,font,"S : UN PAS D’APPRENTISSAGE",650,612,11,violet);
-    boardText(t,font,"R : nouvel essai, poids conservés",640,665,11);boardText(t,font,"N : nouveau modèle aléatoire",640,690,11,gold);
+    boardText(t,font,"R : nouvel essai, poids conservés",640,665,11);boardText(t,font,"N : modèle commun neuf pour tous",640,690,11,gold);
     boardText(t,font,s.loaded?"Apprentissage repris":"Départ neuf, sans préentraînement",640,725,11,{145,166,197});
     boardBox(t,912,126,336,630,{16,24,43});boardText(t,font,"RÉFLEXION DU MODÈLE MÍMIR",930,145,16,cyan);
-    boardText(t,font,"Double DQN · replay · 4 directions",930,180,12,{145,166,197});
+    boardText(t,font,"Q commun · replay · 4 directions",930,180,12,{145,166,197});
     boardText(t,font,"Anticipation : 3 coups, "+std::to_string(s.nodes)+" projections",930,205,12,{145,166,197});
     const char* labels[]={"DROITE","BAS","GAUCHE","HAUT"};int proposed=int(std::max_element(s.scores.begin(),s.scores.end())-s.scores.begin());
     for(int a=0;a<4;++a){float y=245+a*67;bool chosen=a==(s.hasDecision?s.lastAction:proposed);
@@ -51,6 +51,6 @@ inline void drawPacman(sf::RenderTarget& t,const sf::Font& font,const PacmanSess
     if(s.paused || s.world.done){boardBox(t,105,330,420,110,{12,20,38,240},s.paused?violet:gold);
         boardText(t,font,s.paused?"PAUSE":s.world.won?"LABYRINTHE NETTOYÉ":"FIN DE L’ESSAI",125,346,24,s.paused?violet:gold);
         boardText(t,font,s.paused?"ESPACE pour démarrer, TAB pour jouer":s.world.reason,125,395,12);}
-    boardText(t,font,"F1–F9 : jeux    ESPACE : pause    S : un pas    TAB : humain/IA    FLÈCHES : jouer    R : réessayer    N : poids neufs",34,782,12,{145,166,197});
+    boardText(t,font,"F1–F10 : jeux    ESPACE : pause    S : un pas    TAB : humain/IA    FLÈCHES : jouer    R : réessayer    N : poids neufs",34,782,12,{145,166,197});
 }
 } // namespace arcade

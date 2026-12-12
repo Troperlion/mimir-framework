@@ -4,13 +4,17 @@
 
 [Catalogue](index.md) · [Index alphabétique](classes.md) · [Guide des prototypes](../00-INDEX.md)
 
-Les **284 fichiers** ci-dessous contiennent les **698 définitions** du catalogue.
+Les **321 fichiers** ci-dessous contiennent les **766 définitions** du catalogue.
 
 ## `Tests/`
 
+- [Tests/bench_lumen_conditioning.cpp](Tests__bench_lumen_conditioning.cpp.md) — 2 définition(s).
+- [Tests/bench_memory_traffic.cpp](Tests__bench_memory_traffic.cpp.md) — 1 définition(s).
 - [Tests/checkpoint_test_fixture.hpp](Tests__checkpoint_test_fixture.hpp.md) — 1 définition(s).
+- [Tests/diffusion_reference_values.hpp](Tests__diffusion_reference_values.hpp.md) — 1 définition(s).
 - [Tests/library_consumer/main.cpp](Tests__library_consumer__main.cpp.md) — 2 définition(s).
 - [Tests/optimizer_opencl_reference.cpp](Tests__optimizer_opencl_reference.cpp.md) — 1 définition(s).
+- [Tests/test_adapter_targets.cpp](Tests__test_adapter_targets.cpp.md) — 1 définition(s).
 - [Tests/test_annotation_conventions_overlay.cpp](Tests__test_annotation_conventions_overlay.cpp.md) — 1 définition(s).
 - [Tests/test_annotation_feature_bounds.cpp](Tests__test_annotation_feature_bounds.cpp.md) — 1 définition(s).
 - [Tests/test_architecture_mpk_export.cpp](Tests__test_architecture_mpk_export.cpp.md) — 1 définition(s).
@@ -18,6 +22,7 @@ Les **284 fichiers** ci-dessous contiennent les **698 définitions** du catalogu
 - [Tests/test_attention_backward.cpp](Tests__test_attention_backward.cpp.md) — 1 définition(s).
 - [Tests/test_attention_calibration.cpp](Tests__test_attention_calibration.cpp.md) — 1 définition(s).
 - [Tests/test_attention_layers.cpp](Tests__test_attention_layers.cpp.md) — 1 définition(s).
+- [Tests/test_backward_staging.cpp](Tests__test_backward_staging.cpp.md) — 1 définition(s).
 - [Tests/test_bridge_api.cpp](Tests__test_bridge_api.cpp.md) — 2 définition(s).
 - [Tests/test_causal_corpus_coverage.cpp](Tests__test_causal_corpus_coverage.cpp.md) — 1 définition(s).
 - [Tests/test_causal_dataset_stream.cpp](Tests__test_causal_dataset_stream.cpp.md) — 1 définition(s).
@@ -26,17 +31,21 @@ Les **284 fichiers** ci-dessous contiennent les **698 définitions** du catalogu
 - [Tests/test_causal_viz.cpp](Tests__test_causal_viz.cpp.md) — 1 définition(s).
 - [Tests/test_checkpoint_load_transaction.cpp](Tests__test_checkpoint_load_transaction.cpp.md) — 2 définition(s).
 - [Tests/test_cpu_isa_calibration.cpp](Tests__test_cpu_isa_calibration.cpp.md) — 1 définition(s).
+- [Tests/test_csharp_bridge.cpp](Tests__test_csharp_bridge.cpp.md) — 1 définition(s).
 - [Tests/test_dataset_annotations.cpp](Tests__test_dataset_annotations.cpp.md) — 1 définition(s).
 - [Tests/test_dataset_index.cpp](Tests__test_dataset_index.cpp.md) — 1 définition(s).
 - [Tests/test_dataset_prefetch.cpp](Tests__test_dataset_prefetch.cpp.md) — 1 définition(s).
 - [Tests/test_dataset_rgb.cpp](Tests__test_dataset_rgb.cpp.md) — 5 définition(s).
 - [Tests/test_dataset_symlinks.cpp](Tests__test_dataset_symlinks.cpp.md) — 1 définition(s).
+- [Tests/test_exact_parameter_cache.cpp](Tests__test_exact_parameter_cache.cpp.md) — 1 définition(s).
 - [Tests/test_execution_calibration.cpp](Tests__test_execution_calibration.cpp.md) — 1 définition(s).
 - [Tests/test_execution_plan.cpp](Tests__test_execution_plan.cpp.md) — 1 définition(s).
 - [Tests/test_execution_policy.cpp](Tests__test_execution_policy.cpp.md) — 1 définition(s).
 - [Tests/test_external_safetensors_auto.cpp](Tests__test_external_safetensors_auto.cpp.md) — 1 définition(s).
 - [Tests/test_fusion_calibration.cpp](Tests__test_fusion_calibration.cpp.md) — 1 définition(s).
 - [Tests/test_gpu_pointwise_fusion.cpp](Tests__test_gpu_pointwise_fusion.cpp.md) — 1 définition(s).
+- [Tests/test_htop_layout.cpp](Tests__test_htop_layout.cpp.md) — 1 définition(s).
+- [Tests/test_htop_metrics_input.cpp](Tests__test_htop_metrics_input.cpp.md) — 3 définition(s).
 - [Tests/test_htop_model_graph.cpp](Tests__test_htop_model_graph.cpp.md) — 2 définition(s).
 - [Tests/test_hybrid_cpu_acceleration.cpp](Tests__test_hybrid_cpu_acceleration.cpp.md) — 1 définition(s).
 - [Tests/test_latent_space_control.cpp](Tests__test_latent_space_control.cpp.md) — 1 définition(s).
@@ -44,21 +53,29 @@ Les **284 fichiers** ci-dessous contiennent les **698 définitions** du catalogu
 - [Tests/test_latent_space_generic.cpp](Tests__test_latent_space_generic.cpp.md) — 1 définition(s).
 - [Tests/test_layer_spatial_bridge.cpp](Tests__test_layer_spatial_bridge.cpp.md) — 1 définition(s).
 - [Tests/test_live_model_config.cpp](Tests__test_live_model_config.cpp.md) — 1 définition(s).
+- [Tests/test_low_rank_adapters.cpp](Tests__test_low_rank_adapters.cpp.md) — 1 définition(s).
+- [Tests/test_lua_lumen_viz.cpp](Tests__test_lua_lumen_viz.cpp.md) — 2 définition(s).
 - [Tests/test_lua_vae_text_viz.cpp](Tests__test_lua_vae_text_viz.cpp.md) — 1 définition(s).
+- [Tests/test_lumen_backend_parity.cpp](Tests__test_lumen_backend_parity.cpp.md) — 1 définition(s).
+- [Tests/test_lumen_denoiser_learning.cpp](Tests__test_lumen_denoiser_learning.cpp.md) — 1 définition(s).
 - [Tests/test_lumen_diffusion_structure.cpp](Tests__test_lumen_diffusion_structure.cpp.md) — 1 définition(s).
 - [Tests/test_lumen_vae_text_tokenization.cpp](Tests__test_lumen_vae_text_tokenization.cpp.md) — 2 définition(s).
+- [Tests/test_memory_traffic.cpp](Tests__test_memory_traffic.cpp.md) — 2 définition(s).
 - [Tests/test_metrics_batch.cpp](Tests__test_metrics_batch.cpp.md) — 1 définition(s).
 - [Tests/test_model_causal_sequence.cpp](Tests__test_model_causal_sequence.cpp.md) — 1 définition(s).
 - [Tests/test_model_latent_correlations.cpp](Tests__test_model_latent_correlations.cpp.md) — 1 définition(s).
 - [Tests/test_model_metrics_table.cpp](Tests__test_model_metrics_table.cpp.md) — 2 définition(s).
+- [Tests/test_native_bridge_session.cpp](Tests__test_native_bridge_session.cpp.md) — 1 définition(s).
 - [Tests/test_optimizer_portable_simd.cpp](Tests__test_optimizer_portable_simd.cpp.md) — 2 définition(s).
 - [Tests/test_optimizer_runtime.cpp](Tests__test_optimizer_runtime.cpp.md) — 2 définition(s).
 - [Tests/test_optimizer_selection.cpp](Tests__test_optimizer_selection.cpp.md) — 2 définition(s).
 - [Tests/test_optimizers_extended.cpp](Tests__test_optimizers_extended.cpp.md) — 1 définition(s).
 - [Tests/test_planner_equivalence.cpp](Tests__test_planner_equivalence.cpp.md) — 1 définition(s).
+- [Tests/test_planner_execution_usage.cpp](Tests__test_planner_execution_usage.cpp.md) — 2 définition(s).
 - [Tests/test_portable_native_ops.cpp](Tests__test_portable_native_ops.cpp.md) — 1 définition(s).
 - [Tests/test_portable_shared_staging.cpp](Tests__test_portable_shared_staging.cpp.md) — 1 définition(s).
 - [Tests/test_portable_work_budget.cpp](Tests__test_portable_work_budget.cpp.md) — 1 définition(s).
+- [Tests/test_producer_fusion.cpp](Tests__test_producer_fusion.cpp.md) — 2 définition(s).
 - [Tests/test_reconstruction_runtime.cpp](Tests__test_reconstruction_runtime.cpp.md) — 1 définition(s).
 - [Tests/test_route_refresh.cpp](Tests__test_route_refresh.cpp.md) — 1 définition(s).
 - [Tests/test_runtime_autograd_dispatch.cpp](Tests__test_runtime_autograd_dispatch.cpp.md) — 2 définition(s).
@@ -84,6 +101,7 @@ Les **284 fichiers** ci-dessous contiennent les **698 définitions** du catalogu
 - [Tests/test_vae_noise_warmup.cpp](Tests__test_vae_noise_warmup.cpp.md) — 1 définition(s).
 - [Tests/test_vae_text_learning.cpp](Tests__test_vae_text_learning.cpp.md) — 2 définition(s).
 - [Tests/test_viz_events.cpp](Tests__test_viz_events.cpp.md) — 3 définition(s).
+- [Tests/test_viz_execution_parity.cpp](Tests__test_viz_execution_parity.cpp.md) — 1 définition(s).
 - [Tests/test_vulkan_shader_paths.cpp](Tests__test_vulkan_shader_paths.cpp.md) — 1 définition(s).
 ## `scripts/`
 
@@ -91,6 +109,8 @@ Les **284 fichiers** ci-dessous contiennent les **698 définitions** du catalogu
 - [scripts/benchmarks/colab_real_model.cpp](scripts__benchmarks__colab_real_model.cpp.md) — 1 définition(s).
 ## `src/`
 
+- [src/Adapters/AdapterIO.cpp](src__Adapters__AdapterIO.cpp.md) — 2 définition(s).
+- [src/Adapters/LowRankAdapter.hpp](src__Adapters__LowRankAdapter.hpp.md) — 1 définition(s).
 - [src/AdvancedRAMManager.hpp](src__AdvancedRAMManager.hpp.md) — 6 définition(s).
 - [src/AsyncMonitor.hpp](src__AsyncMonitor.hpp.md) — 11 définition(s).
 - [src/Autograd.hpp](src__Autograd.hpp.md) — 3 définition(s).
@@ -103,17 +123,18 @@ Les **284 fichiers** ci-dessous contiennent les **698 définitions** du catalogu
 - [src/Encoder.hpp](src__Encoder.hpp.md) — 1 définition(s).
 - [src/GradientDiagnostics.hpp](src__GradientDiagnostics.hpp.md) — 2 définition(s).
 - [src/Helpers.hpp](src__Helpers.hpp.md) — 8 définition(s).
-- [src/HtopDisplay.hpp](src__HtopDisplay.hpp.md) — 5 définition(s).
+- [src/HtopDisplay.hpp](src__HtopDisplay.hpp.md) — 6 définition(s).
 - [src/Layers.hpp](src__Layers.hpp.md) — 1 définition(s).
 - [src/LiveModelConfig.hpp](src__LiveModelConfig.hpp.md) — 4 définition(s).
 - [src/MemoryGuard.hpp](src__MemoryGuard.hpp.md) — 1 définition(s).
 - [src/MetricsHistory.hpp](src__MetricsHistory.hpp.md) — 1 définition(s).
-- [src/Model.cpp](src__Model.cpp.md) — 10 définition(s).
+- [src/Model.cpp](src__Model.cpp.md) — 12 définition(s).
 - [src/Model.hpp](src__Model.hpp.md) — 11 définition(s).
+- [src/ModelAdapters.cpp](src__ModelAdapters.cpp.md) — 2 définition(s).
 - [src/Models/Diffusion/CondDiffusionModel.hpp](src__Models__Diffusion__CondDiffusionModel.hpp.md) — 2 définition(s).
 - [src/Models/Diffusion/DiffusionModel.hpp](src__Models__Diffusion__DiffusionModel.hpp.md) — 2 définition(s).
 - [src/Models/Diffusion/HFSDXLTransformerBlockModel.hpp](src__Models__Diffusion__HFSDXLTransformerBlockModel.hpp.md) — 2 définition(s).
-- [src/Models/Diffusion/LumenLatentDiffusionModel.cpp](src__Models__Diffusion__LumenLatentDiffusionModel.cpp.md) — 4 définition(s).
+- [src/Models/Diffusion/LumenLatentDiffusionModel.cpp](src__Models__Diffusion__LumenLatentDiffusionModel.cpp.md) — 5 définition(s).
 - [src/Models/Diffusion/LumenLatentDiffusionModel.hpp](src__Models__Diffusion__LumenLatentDiffusionModel.hpp.md) — 7 définition(s).
 - [src/Models/Diffusion/SD35Model.hpp](src__Models__Diffusion__SD35Model.hpp.md) — 2 définition(s).
 - [src/Models/External/ExternalSafeTensorsModel.cpp](src__Models__External__ExternalSafeTensorsModel.cpp.md) — 1 définition(s).
@@ -155,11 +176,14 @@ Les **284 fichiers** ci-dessous contiennent les **698 définitions** du catalogu
 - [src/Planning/ExecutionCalibration.hpp](src__Planning__ExecutionCalibration.hpp.md) — 3 définition(s).
 - [src/Planning/ExecutionPolicy.hpp](src__Planning__ExecutionPolicy.hpp.md) — 4 définition(s).
 - [src/Planning/FusionCalibration.cpp](src__Planning__FusionCalibration.cpp.md) — 1 définition(s).
-- [src/Planning/FusionCalibration.hpp](src__Planning__FusionCalibration.hpp.md) — 4 définition(s).
+- [src/Planning/FusionCalibration.hpp](src__Planning__FusionCalibration.hpp.md) — 5 définition(s).
+- [src/Planning/LegacyBranchSnapshots.hpp](src__Planning__LegacyBranchSnapshots.hpp.md) — 1 définition(s).
 - [src/Planning/Planner.hpp](src__Planning__Planner.hpp.md) — 16 définition(s).
 - [src/Planning/RuntimeRoute.hpp](src__Planning__RuntimeRoute.hpp.md) — 1 définition(s).
 - [src/PromptParsing.hpp](src__PromptParsing.hpp.md) — 4 définition(s).
 - [src/RngContext.hpp](src__RngContext.hpp.md) — 1 définition(s).
+- [src/Sampling/Diffusion.hpp](src__Sampling__Diffusion.hpp.md) — 3 définition(s).
+- [src/Sampling/Registry.hpp](src__Sampling__Registry.hpp.md) — 2 définition(s).
 - [src/Serialization/CheckpointFileIO.hpp](src__Serialization__CheckpointFileIO.hpp.md) — 1 définition(s).
 - [src/Serialization/CheckpointHashTree.hpp](src__Serialization__CheckpointHashTree.hpp.md) — 3 définition(s).
 - [src/Serialization/CheckpointLoadTransaction.hpp](src__Serialization__CheckpointLoadTransaction.hpp.md) — 2 définition(s).
@@ -189,15 +213,19 @@ Les **284 fichiers** ci-dessous contiennent les **698 définitions** du catalogu
 - [src/Visualizer.hpp](src__Visualizer.hpp.md) — 17 définition(s).
 - [src/VizTextPayload.hpp](src__VizTextPayload.hpp.md) — 1 définition(s).
 - [src/VizWindow.hpp](src__VizWindow.hpp.md) — 1 définition(s).
-- [src/main.cpp](src__main.cpp.md) — 3 définition(s).
+- [src/main.cpp](src__main.cpp.md) — 4 définition(s).
 - [src/runtimes/AbstractRuntime.hpp](src__runtimes__AbstractRuntime.hpp.md) — 5 définition(s).
+- [src/runtimes/BackwardStagePool.hpp](src__runtimes__BackwardStagePool.hpp.md) — 5 définition(s).
 - [src/runtimes/CausalSequenceGeometry.hpp](src__runtimes__CausalSequenceGeometry.hpp.md) — 1 définition(s).
 - [src/runtimes/ConvolutionND.hpp](src__runtimes__ConvolutionND.hpp.md) — 1 définition(s).
 - [src/runtimes/DistributedRuntime.hpp](src__runtimes__DistributedRuntime.hpp.md) — 1 définition(s).
+- [src/runtimes/ExactParameterCache.hpp](src__runtimes__ExactParameterCache.hpp.md) — 3 définition(s).
 - [src/runtimes/GpuPointwiseFusion.hpp](src__runtimes__GpuPointwiseFusion.hpp.md) — 1 définition(s).
 - [src/runtimes/HybridAttentionGeometry.hpp](src__runtimes__HybridAttentionGeometry.hpp.md) — 1 définition(s).
 - [src/runtimes/LayerOps.hpp](src__runtimes__LayerOps.hpp.md) — 1 définition(s).
+- [src/runtimes/ParameterTransferStatistics.hpp](src__runtimes__ParameterTransferStatistics.hpp.md) — 1 définition(s).
 - [src/runtimes/PrimerGeometry.hpp](src__runtimes__PrimerGeometry.hpp.md) — 2 définition(s).
+- [src/runtimes/ProducerFusion.hpp](src__runtimes__ProducerFusion.hpp.md) — 1 définition(s).
 - [src/runtimes/RuntimeRouter.hpp](src__runtimes__RuntimeRouter.hpp.md) — 1 définition(s).
 - [src/runtimes/RuntimeTensorHandle.hpp](src__runtimes__RuntimeTensorHandle.hpp.md) — 2 définition(s).
 - [src/runtimes/cpu/ConvolutionNDKernels.hpp](src__runtimes__cpu__ConvolutionNDKernels.hpp.md) — 2 définition(s).
@@ -206,6 +234,7 @@ Les **284 fichiers** ci-dessous contiennent les **698 définitions** du catalogu
 - [src/runtimes/cpu/CpuRuntime.hpp](src__runtimes__cpu__CpuRuntime.hpp.md) — 1 définition(s).
 - [src/runtimes/cpu/DynamicTensorAllocator.hpp](src__runtimes__cpu__DynamicTensorAllocator.hpp.md) — 3 définition(s).
 - [src/runtimes/cpu/HardwareOpt.hpp](src__runtimes__cpu__HardwareOpt.hpp.md) — 4 définition(s).
+- [src/runtimes/cpu/OutputEpilogue.hpp](src__runtimes__cpu__OutputEpilogue.hpp.md) — 2 définition(s).
 - [src/runtimes/cpu/ReusableScratch.hpp](src__runtimes__cpu__ReusableScratch.hpp.md) — 5 définition(s).
 - [src/runtimes/cpu/RuntimeAllocator.hpp](src__runtimes__cpu__RuntimeAllocator.hpp.md) — 6 définition(s).
 - [src/runtimes/cpu/RuntimeLayerDispatch.hpp](src__runtimes__cpu__RuntimeLayerDispatch.hpp.md) — 1 définition(s).
@@ -225,7 +254,7 @@ Les **284 fichiers** ci-dessous contiennent les **698 définitions** du catalogu
 - [src/runtimes/fpga/FpgaSession.cpp](src__runtimes__fpga__FpgaSession.cpp.md) — 1 définition(s).
 - [src/runtimes/fpga/FpgaValidationRunner.hpp](src__runtimes__fpga__FpgaValidationRunner.hpp.md) — 4 définition(s).
 - [src/runtimes/losses/LossDispatch.hpp](src__runtimes__losses__LossDispatch.hpp.md) — 1 définition(s).
-- [src/runtimes/opencl/OpenCLCompute.hpp](src__runtimes__opencl__OpenCLCompute.hpp.md) — 3 définition(s).
+- [src/runtimes/opencl/OpenCLCompute.hpp](src__runtimes__opencl__OpenCLCompute.hpp.md) — 4 définition(s).
 - [src/runtimes/opencl/OpenCLRuntime.cpp](src__runtimes__opencl__OpenCLRuntime.cpp.md) — 1 définition(s).
 - [src/runtimes/opencl/OpenCLRuntime.hpp](src__runtimes__opencl__OpenCLRuntime.hpp.md) — 1 définition(s).
 - [src/runtimes/ops_loss_and_grad.cpp](src__runtimes__ops_loss_and_grad.cpp.md) — 1 définition(s).
@@ -247,7 +276,7 @@ Les **284 fichiers** ci-dessous contiennent les **698 définitions** du catalogu
 - [src/runtimes/rocm/RocmRuntime.cpp](src__runtimes__rocm__RocmRuntime.cpp.md) — 3 définition(s).
 - [src/runtimes/rocm/RocmRuntime.hpp](src__runtimes__rocm__RocmRuntime.hpp.md) — 1 définition(s).
 - [src/runtimes/tpu/TpuRuntime.hpp](src__runtimes__tpu__TpuRuntime.hpp.md) — 2 définition(s).
-- [src/runtimes/vulkan/VulkanCompute.hpp](src__runtimes__vulkan__VulkanCompute.hpp.md) — 10 définition(s).
+- [src/runtimes/vulkan/VulkanCompute.hpp](src__runtimes__vulkan__VulkanCompute.hpp.md) — 11 définition(s).
 - [src/runtimes/vulkan/VulkanRuntime.cpp](src__runtimes__vulkan__VulkanRuntime.cpp.md) — 1 définition(s).
 - [src/runtimes/vulkan/VulkanRuntime.hpp](src__runtimes__vulkan__VulkanRuntime.hpp.md) — 1 définition(s).
 - [src/scriptings/CSharp/csharpScripting/CSharpScripting.hpp](src__scriptings__CSharp__csharpScripting__CSharpScripting.hpp.md) — 2 définition(s).
@@ -258,8 +287,12 @@ Les **284 fichiers** ci-dessous contiennent les **698 définitions** du catalogu
 - [src/scriptings/Lua/luaScripting/LuaScriptingModelAndRegistry.cpp](src__scriptings__Lua__luaScripting__LuaScriptingModelAndRegistry.cpp.md) — 10 définition(s).
 - [src/scriptings/Lua/luaScripting/LuaScriptingRuntimeAndViz.cpp](src__scriptings__Lua__luaScripting__LuaScriptingRuntimeAndViz.cpp.md) — 1 définition(s).
 - [src/scriptings/ModelVizProjection.hpp](src__scriptings__ModelVizProjection.hpp.md) — 1 définition(s).
-- [src/scriptings/NativeBridge.cpp](src__scriptings__NativeBridge.cpp.md) — 5 définition(s).
+- [src/scriptings/NativeBridge.cpp](src__scriptings__NativeBridge.cpp.md) — 2 définition(s).
 - [src/scriptings/NativeBridge.hpp](src__scriptings__NativeBridge.hpp.md) — 1 définition(s).
+- [src/scriptings/NativeBridgeSession.cpp](src__scriptings__NativeBridgeSession.cpp.md) — 4 définition(s).
+- [src/scriptings/NativeBridgeSession.hpp](src__scriptings__NativeBridgeSession.hpp.md) — 1 définition(s).
+- [src/scriptings/REST/RestScripting.cpp](src__scriptings__REST__RestScripting.cpp.md) — 4 définition(s).
+- [src/scriptings/REST/RestScripting.hpp](src__scriptings__REST__RestScripting.hpp.md) — 2 définition(s).
 - [src/scriptings/Rust/rustScripting/RustScripting.hpp](src__scriptings__Rust__rustScripting__RustScripting.hpp.md) — 2 définition(s).
 - [src/scriptings/ScriptingContext.hpp](src__scriptings__ScriptingContext.hpp.md) — 1 définition(s).
 - [src/scriptings/ScriptingRuntime.hpp](src__scriptings__ScriptingRuntime.hpp.md) — 1 définition(s).
@@ -267,7 +300,10 @@ Les **284 fichiers** ci-dessous contiennent les **698 définitions** du catalogu
 - [src/training/BBoxSupervision.hpp](src__training__BBoxSupervision.hpp.md) — 1 définition(s).
 - [src/training/SpatialRelation.hpp](src__training__SpatialRelation.hpp.md) — 1 définition(s).
 - [src/training/VaeValidationFeedback.hpp](src__training__VaeValidationFeedback.hpp.md) — 4 définition(s).
+- [src/viz/BrandAssets.hpp](src__viz__BrandAssets.hpp.md) — 1 définition(s).
 - [src/viz/CommandCardLayout.hpp](src__viz__CommandCardLayout.hpp.md) — 3 définition(s).
+- [src/viz/ComponentUsage.hpp](src__viz__ComponentUsage.hpp.md) — 1 définition(s).
+- [src/viz/ComponentUsageTree.hpp](src__viz__ComponentUsageTree.hpp.md) — 1 définition(s).
 - [src/viz/FeatureProbe.hpp](src__viz__FeatureProbe.hpp.md) — 1 définition(s).
 - [src/viz/Heatspots.hpp](src__viz__Heatspots.hpp.md) — 2 définition(s).
 - [src/viz/Host.hpp](src__viz__Host.hpp.md) — 4 définition(s).
@@ -290,6 +326,7 @@ Les **284 fichiers** ci-dessous contiennent les **698 définitions** du catalogu
 - [src/viz/TensorSelection.hpp](src__viz__TensorSelection.hpp.md) — 1 définition(s).
 - [src/viz/TerminalModelGraph.hpp](src__viz__TerminalModelGraph.hpp.md) — 2 définition(s).
 - [src/viz/TrainingCapture.hpp](src__viz__TrainingCapture.hpp.md) — 1 définition(s).
+- [src/viz/ValidationFeedback.hpp](src__viz__ValidationFeedback.hpp.md) — 1 définition(s).
 - [src/viz/WebHost.cpp](src__viz__WebHost.cpp.md) — 1 définition(s).
 - [src/viz/WorkbenchLayout.hpp](src__viz__WorkbenchLayout.hpp.md) — 1 définition(s).
 - [src/viz/backends/QtDesktop.cpp](src__viz__backends__QtDesktop.cpp.md) — 2 définition(s).

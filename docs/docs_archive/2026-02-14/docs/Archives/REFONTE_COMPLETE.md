@@ -86,7 +86,7 @@ J'ai analysé et préparé une refonte complète du framework Mímir pour le ren
 
 #### Étape 1: Copier les nouveaux fichiers
 ```bash
-cd /home/brito/Documents/lab/tensor-2
+cd . # depuis la racine du depot
 
 # Fichiers déjà créés et prêts:
 # - src/RuntimeAllocator.hpp ✅

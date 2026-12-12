@@ -98,4 +98,3 @@ public:
 ```
 
 Membres directs : 3 méthode(s).
-

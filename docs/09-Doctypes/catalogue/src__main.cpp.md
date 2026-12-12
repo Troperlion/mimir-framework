@@ -6,15 +6,16 @@
 
 ## Types de ce fichier
 
-- [`FrameworkLogTee`](#type-l63-frameworklogtee) — ligne 63.
-- [`FrameworkLogTee::TeeStreamBuf`](#type-l111-teestreambuf) — ligne 111.
-- [`FrameworkExitSummary`](#type-l246-frameworkexitsummary) — ligne 246.
+- [`FrameworkLogTee`](#type-l68-frameworklogtee) — ligne 68.
+- [`FrameworkLogTee::TeeStreamBuf`](#type-l116-teestreambuf) — ligne 116.
+- [`FrameworkExitSummary`](#type-l251-frameworkexitsummary) — ligne 251.
+- [`<fonction main@L523>::ScriptingCleanup`](#type-l526-scriptingcleanup) — ligne 526.
 
-<a id="type-l63-frameworklogtee"></a>
+<a id="type-l68-frameworklogtee"></a>
 
 ## `FrameworkLogTee`
 
-Source : [src/main.cpp, ligne 63](../../../src/main.cpp#L63).
+Source : [src/main.cpp, ligne 68](../../../src/main.cpp#L68).
 
 Ce type regroupe notamment `log_path_`, `log_file_`, `saved_cout_`, `saved_cerr_`, `tee_cout_`, `tee_cerr_`, `active_`. Ses opérations déclarées comprennent `FrameworkLogTee`, `~FrameworkLogTee`, `logPath`, `active`, `restoreStandardStreams`, `cleanup`.
 
@@ -47,11 +48,11 @@ Membres directs : 7 donnée(s), 6 méthode(s), 1 type imbriqué(s).
 
 Les types imbriqués ont leur propre entrée dans cette page lorsqu’ils possèdent une définition.
 
-<a id="type-l111-teestreambuf"></a>
+<a id="type-l116-teestreambuf"></a>
 
 ## `FrameworkLogTee::TeeStreamBuf`
 
-Source : [src/main.cpp, ligne 111](../../../src/main.cpp#L111).
+Source : [src/main.cpp, ligne 116](../../../src/main.cpp#L116).
 
 Ce type regroupe notamment `primary_`, `secondary_`, `concise_console_`, `console_line_`, `previous_console_line_blank_`. Ses opérations déclarées comprennent `TeeStreamBuf`, `~TeeStreamBuf`, `xsputn`, `overflow`, `sync`, `startsWith`, `showOnConsole`. Ses bases déclarées sont `public std::streambuf`.
 
@@ -82,11 +83,11 @@ private:
 
 Membres directs : 5 donnée(s), 8 méthode(s).
 
-<a id="type-l246-frameworkexitsummary"></a>
+<a id="type-l251-frameworkexitsummary"></a>
 
 ## `FrameworkExitSummary`
 
-Source : [src/main.cpp, ligne 246](../../../src/main.cpp#L246).
+Source : [src/main.cpp, ligne 251](../../../src/main.cpp#L251).
 
 Ce type regroupe notamment `start_`. Ses opérations déclarées comprennent `FrameworkExitSummary`, `~FrameworkExitSummary`.
 
@@ -106,3 +107,23 @@ private:
 
 Membres directs : 1 donnée(s), 2 méthode(s).
 
+<a id="type-l526-scriptingcleanup"></a>
+
+## `<fonction main@L523>::ScriptingCleanup`
+
+Source : [src/main.cpp, ligne 526](../../../src/main.cpp#L526).
+
+Ses opérations déclarées comprennent `~ScriptingCleanup`. Ce type est local à une fonction ou un bloc de cette unité de compilation.
+
+Nature : `struct`, définition locale.
+
+Prototype de définition et membres directs ; corps des méthodes et initialisations complexes élidés :
+
+```cpp
+struct ScriptingCleanup {
+public:
+    ~ScriptingCleanup();
+};
+```
+
+Membres directs : 1 méthode(s).

@@ -83,9 +83,11 @@ struct PacmanWorld {
     }
 };
 struct PacmanPolicy {
-    std::unique_ptr<Model> model;
-    Optimizer optimizer;
-    explicit PacmanPolicy(unsigned seed){model=std::make_unique<Model>();model->setName("pacman_live_dqn_v1");
+    std::shared_ptr<Model> model;
+    Optimizer localOptimizer;
+    Optimizer& optimizer;
+    explicit PacmanPolicy(unsigned seed):optimizer(sharedArcade?sharedArcade->optimizer:localOptimizer){
+        if(sharedArcade){model=sharedArcade->model;return;}model=std::make_unique<Model>();model->setName("pacman_live_dqn_v1");
         model->modelConfig={{"type","arcade_pacman_dqn"},{"input_dim",PacmanWorld::inputs},{"output_dim",4},{"pacman_contract","maze15_obs697_actions4_v1"},{"grad_clip_norm",5.f}};
         int widths[]={PacmanWorld::inputs,64,32,4};std::string previous="__input__";
         for(int i=1;i<4;++i){std::string stem="pacman/fc"+std::to_string(i);model->push(stem,"Linear",widths[i-1]*widths[i]+widths[i]);auto& l=model->getMutableLayers().back();
@@ -93,10 +95,10 @@ struct PacmanPolicy {
             if(i<3){model->push(stem+"/relu","ReLU",0);auto& a=model->getMutableLayers().back();a.inputs={previous};a.output=stem+"/hidden";previous=a.output;}}
         model->allocateParams();model->initializeWeights("xavier",seed);optimizer.type=OptimizerType::ADAM;optimizer.decay_strategy=LRDecayStrategy::NONE;
     }
-    std::vector<float> forward(const std::vector<float>& x,bool training=false){require(!x.empty() && x.size()%PacmanWorld::inputs==0,"Observation Pacman invalide");auto y=model->forwardPass(x,training);
+    std::vector<float> forward(const std::vector<float>& x,bool training=false){require(!x.empty() && x.size()%PacmanWorld::inputs==0,"Observation Pacman invalide");auto y=arcadeForward(*model,Game::Pacman,SharedTask::Action,x,PacmanWorld::inputs,4,training);
         require(y.size()==x.size()/PacmanWorld::inputs*4,"Sortie Pacman invalide");for(float v:y)require(std::isfinite(v),"Q Pacman non fini");return y;}
     uint64_t fingerprint()const{return boardFingerprint(*model);}
-    void copyFrom(const PacmanPolicy& other){auto& dst=model->getMutableLayers();const auto& src=other.model->getLayers();for(size_t i=0;i<dst.size();++i)if(dst[i].getWeightsSize())std::copy_n(src[i].getWeights(),src[i].getWeightsSize(),dst[i].getWeights());}
+    void copyFrom(const PacmanPolicy& other){if(isSharedModel(*model))return;auto& dst=model->getMutableLayers();const auto& src=other.model->getLayers();for(size_t i=0;i<dst.size();++i)if(dst[i].getWeightsSize())std::copy_n(src[i].getWeights(),src[i].getWeightsSize(),dst[i].getWeights());}
 };
 struct PacmanExperience {std::vector<float> before,after;int action=0;float reward=0;bool done=false;};
 inline void to_json(json& j,const PacmanExperience& e){j=json::array({e.before,e.after,e.action,e.reward,e.done});}
@@ -134,7 +136,7 @@ struct PacmanSession {
         const auto choose=online.forward(next),expected=target.forward(next);online.model->zeroGradients();const auto predicted=online.forward(x,true);std::vector<float> gradient(predicted.size(),0);loss=0;
         for(size_t i=0;i<batch;++i){auto start=choose.begin()+i*4;int a=int(std::max_element(start,start+4)-start);const auto& e=*samples[i];
             float value=e.reward+(e.done?0:.97f*expected[i*4+a]);size_t p=i*4+e.action;float d=predicted[p]-value;gradient[p]=std::clamp(d,-1.f,1.f)/batch;loss+=(std::abs(d)<1?.5f*d*d:std::abs(d)-.5f)/batch;}
-        require(std::isfinite(loss),"Perte Pacman non finie");online.model->backwardPass(gradient);online.model->optimizerStep(online.optimizer,.0007f);
+        require(std::isfinite(loss),"Perte Pacman non finie");arcadeBackward(*online.model,SharedTask::Action,gradient);arcadeStep(*online.model,online.optimizer,Game::Pacman,SharedTask::Action,.0007f);
         if(++updates%50==0)target.copyFrom(online);
         losses.push_back(loss);if(losses.size()>100)losses.pop_front();
     }

@@ -1,8 +1,12 @@
+#include "viz/ComponentUsageTree.hpp"
+#include "viz/BrandAssets.hpp"
 #include "viz/ModelMetricsTable.hpp"
+#include "viz/ComponentUsage.hpp"
 #include "viz/WorkbenchTheme.hpp"
 #include "viz/UiPrimitives.hpp"
 #include "viz/MeasuredTextWrap.hpp"
 #include "viz/ReconstructionLossSelection.hpp"
+#include "viz/ValidationFeedback.hpp"
 #include "viz/WorkbenchLayout.hpp"
 #include "viz/CommandCardLayout.hpp"
 #include "viz/LatentSpaceExport.hpp"
@@ -1014,45 +1018,42 @@ bool Visualizer::initialize() {
         // fenêtre n'a pas encore reçu d'interaction: forcer l'activation.
         window->setActive(true);
 
-        // Logo du programme + splash au lancement (best-effort)
+        // One SVG source for the native window icon, splash and UI branding.
         logo_loaded_ = false;
         try {
+            const auto brand = Mimir::Viz::mimirIconRaster();
             vizgfx::Image logo_img;
-            if (logo_img.loadFromFile("logo.png")) {
-                const auto sz = logo_img.getSize();
-                if (sz.x > 0 && sz.y > 0) {
-                    // Certains WM ignorent les icônes trop grandes ou atypiques.
-                    // On force une taille standard (64x64) via downscale nearest-neighbor.
-                    const unsigned target = 64;
-                    vizgfx::Image icon_img;
-                    icon_img.resize(vizgfx::Vector2u(target, target));
-                    for (unsigned yy = 0; yy < target; ++yy) {
-                        for (unsigned xx = 0; xx < target; ++xx) {
-                            const unsigned sx = (sz.x > 0) ? (xx * sz.x) / target : 0;
-                            const unsigned sy = (sz.y > 0) ? (yy * sz.y) / target : 0;
-                            icon_img.setPixel(vizgfx::Vector2u(static_cast<unsigned int>(xx), static_cast<unsigned int>(yy)), logo_img.getPixel(vizgfx::Vector2u(static_cast<unsigned int>(sx), static_cast<unsigned int>(sy))));
-                        }
-                    }
-                    window->setIcon(icon_img);
+            logo_img.resize({brand.width, brand.height});
+            for (unsigned y = 0; y < brand.height; ++y) {
+                for (unsigned x = 0; x < brand.width; ++x) {
+                    const auto* rgba = brand.rgba + (size_t(y) * brand.width + x) * 4;
+                    logo_img.setPixel({x, y}, vizgfx::Color(rgba[0], rgba[1], rgba[2], rgba[3]));
                 }
-                if (logo_texture_.loadFromImage(logo_img)) {
-                    logo_sprite_.setTexture(logo_texture_, true);
-                    logo_sprite_.setColor(vizgfx::Color(255, 255, 255, 220));
-                    logo_loaded_ = true;
-                    logo_clock_.restart();
-                }
+            }
+            vizgfx::Image window_icon;
+            window_icon.resize({64, 64});
+            for (unsigned y = 0; y < 64; ++y)
+                for (unsigned x = 0; x < 64; ++x)
+                    window_icon.setPixel({x, y}, logo_img.getPixel({x * brand.width / 64, y * brand.height / 64}));
+            window->setIcon(window_icon);
+            if (logo_texture_.loadFromImage(logo_img)) {
+                logo_texture_.setSmooth(true);
+                logo_sprite_.setTexture(logo_texture_, true);
+                logo_sprite_.setColor(vizgfx::Color(255, 255, 255, 220));
+                logo_loaded_ = true;
+                logo_clock_.restart();
             }
         } catch (...) {
             logo_loaded_ = false;
         }
 
         validation_reward_icon_loaded_ =
-            validation_reward_texture_.loadFromFile("assets/viz/validation-reward.png");
+            validation_reward_texture_.loadFromFile(Mimir::Viz::resolveVizAsset("assets/viz/validation-reward.png"));
         if (validation_reward_icon_loaded_) {
             validation_reward_sprite_.setTexture(validation_reward_texture_, true);
         }
         validation_penalty_icon_loaded_ =
-            validation_penalty_texture_.loadFromFile("assets/viz/validation-penalty.png");
+            validation_penalty_texture_.loadFromFile(Mimir::Viz::resolveVizAsset("assets/viz/validation-penalty.png"));
         if (validation_penalty_icon_loaded_) {
             validation_penalty_sprite_.setTexture(validation_penalty_texture_, true);
         }
@@ -2220,9 +2221,9 @@ void Visualizer::renderModelGraphOverlay() {
     text(20,106,Mimir::Viz::modelGraphSummary(graph),accent,12);
     if(planned) {
         const auto& plan=graph.at("plan");const auto& stats=plan.at("stats");
-        text(20,86,"Estimations octets : tenseurs "+stats.at("tensor_logical_bytes").dump()+
-            " | pic "+stats.at("tensor_physical_peak").dump()+
-            " | reutilises "+stats.at("buffer_reuse_saved").dump()+
+        text(20,86,"Octets : tenseurs "+stats.at("tensor_logical_bytes").dump()+
+            " | pic (plan) "+stats.at("tensor_physical_peak").dump()+
+            " | reutilises (exec) "+std::to_string(stats.value("buffer_reuse_bytes",size_t(0)))+
             " | transferts "+stats.at("transfer_bytes").dump()+
             " | scratch "+stats.at("scratch_peak").dump(),muted);
     } else text(20,86,"Plan indisponible : topologie seule. Les placements ne sont pas mesures.",muted);
@@ -3069,6 +3070,14 @@ void Visualizer::processEvents() {
                 }
                 const bool metrics_content_hit = clicked_panel == PanelId::Metrics &&
                     panelContentRect(PanelId::Metrics).contains(mouse);
+                if(metrics_content_hit) {
+                    bool handled=false;
+                    for(const auto& hit:component_usage_hits_)if(hit.first.contains(mouse)) {
+                        if(!expanded_component_usage_.erase(hit.second))expanded_component_usage_.insert(hit.second);
+                        handled=true;break;
+                    }
+                    if(handled)continue;
+                }
                 if (metrics_content_hit && last_debug_json_button_rect_ && last_debug_json_button_rect_->contains(mouse)) {
                     debug_json_dialog_.open(std::atomic_load(&runtime_config_)->debugJsonDirectory());
                     continue;
@@ -5988,7 +5997,10 @@ void Visualizer::updateMetrics(int epoch, int batch, float loss, float lr, float
     current_val_recon = val_recon;
     current_val_kl = val_kl;
     current_val_align = val_align;
-    current_val_feedback = val_feedback;
+    current_val_feedback = val_in_progress ? std::string() : Mimir::Viz::normalizeValidationFeedback(val_feedback);
+    const auto feedback_display = Mimir::Viz::validationFeedbackDisplay(
+        val_in_progress, val_has, val_ok, current_val_feedback);
+    showValidationFeedback(static_cast<ValidationFeedbackIcon>(feedback_display.icon));
     current_detection_metrics_ = detection_metrics
         ? *detection_metrics : DetectionMetrics{};
 
@@ -6044,7 +6056,7 @@ void Visualizer::updateMetrics(int epoch, int batch, float loss, float lr, float
     record.val_loss    = new_validation ? val_recon : 0.f;
     record.val_mse     = new_validation ? val_kl    : 0.f;
     record.val_step_id = new_validation ? val_step  : -1;
-    record.val_feedback = new_validation ? val_feedback : std::string();
+    record.val_feedback = new_validation ? current_val_feedback : std::string();
     if (new_validation) last_recorded_validation_step_ = val_step;
     full_loss_history.push_back(record);
     
@@ -8865,6 +8877,7 @@ void Visualizer::renderLatentSpaceOverlay() {
 }
 
 void Visualizer::renderMetrics() {
+    component_usage_hits_.clear();
     // Affichage des métriques textuelles (simulé avec rectangles colorés)
     const auto area = panelContentRect(PanelId::Metrics);
     const int panel_w = std::max(120, static_cast<int>(area.size.x));
@@ -8890,6 +8903,84 @@ void Visualizer::renderMetrics() {
         }
     }
     float metrics_content_height = 4.0f * static_cast<float>(line_height) + 20.0f;
+
+    // Keep validation state beside the controls rather than beneath the long
+    // model-metrics table. The image is backed by the actual feedback result.
+    const auto explicit_feedback_icon = static_cast<ValidationFeedbackIcon>(
+        validation_feedback_icon_.load(std::memory_order_relaxed));
+    const std::string banner_feedback = explicit_feedback_icon == ValidationFeedbackIcon::Reward ? "reward" :
+        explicit_feedback_icon == ValidationFeedbackIcon::Penalty ? "penalty" : current_val_feedback;
+    const auto validation_display = Mimir::Viz::validationFeedbackDisplay(
+        current_val_in_progress, current_val_has, current_val_ok, banner_feedback);
+    vizgfx::Color feedback_color(145, 155, 175);
+    switch (validation_display.tone) {
+        case Mimir::Viz::ValidationFeedbackTone::Progress: feedback_color = vizgfx::Color(90, 190, 245); break;
+        case Mimir::Viz::ValidationFeedbackTone::Reward: feedback_color = vizgfx::Color(70, 215, 125); break;
+        case Mimir::Viz::ValidationFeedbackTone::Penalty:
+        case Mimir::Viz::ValidationFeedbackTone::Failure: feedback_color = vizgfx::Color(245, 100, 100); break;
+        case Mimir::Viz::ValidationFeedbackTone::Watch: feedback_color = vizgfx::Color(235, 185, 80); break;
+        default: break;
+    }
+    validation_feedback_rect_ = make_rect(float(metrics_x), float(metrics_y), float(panel_w), 58.f);
+    validation_feedback_label_ = validation_display.label;
+    vizgfx::RectangleShape feedback_background(validation_feedback_rect_.size);
+    feedback_background.setPosition(validation_feedback_rect_.position);
+    feedback_background.setFillColor(vizgfx::Color(29, 34, 44));
+    feedback_background.setOutlineColor(feedback_color);
+    feedback_background.setOutlineThickness(1.f);
+    window->draw(feedback_background);
+    vizgfx::Sprite* banner_sprite = nullptr;
+    if (validation_display.icon == 1 && explicit_feedback_icon == ValidationFeedbackIcon::Reward &&
+        validation_reward_icon_loaded_) banner_sprite = &validation_reward_sprite_;
+    if (validation_display.icon == 2 && explicit_feedback_icon == ValidationFeedbackIcon::Penalty &&
+        validation_penalty_icon_loaded_) banner_sprite = &validation_penalty_sprite_;
+    const float banner_icon_size = std::clamp(float(panel_w) * .16f, 24.f, 48.f);
+    if (banner_sprite) {
+        const auto bounds = banner_sprite->getLocalBounds();
+        const float scale = banner_icon_size / std::max({1.f, bounds.size.x, bounds.size.y});
+        banner_sprite->setScale({scale, scale});
+        banner_sprite->setPosition({float(metrics_x) + 5.f + (banner_icon_size - bounds.size.x * scale) * .5f,
+                                   float(metrics_y) + 5.f + (banner_icon_size - bounds.size.y * scale) * .5f});
+        window->draw(*banner_sprite);
+    } else {
+        vizgfx::RectangleShape marker({4.f, 44.f});
+        marker.setPosition({float(metrics_x) + 7.f, float(metrics_y) + 7.f});
+        marker.setFillColor(feedback_color);window->draw(marker);
+    }
+    if (font_loaded) {
+        const float text_x = float(metrics_x) + (banner_sprite ? banner_icon_size + 12.f : 19.f);
+        const unsigned title_size = panel_w < 240 ? 12 : 14;
+        std::string title = validation_display.label;
+        if (panel_w < 280) {
+            if (validation_display.tone == Mimir::Viz::ValidationFeedbackTone::Reward) title = "Récompense";
+            else if (validation_display.tone == Mimir::Viz::ValidationFeedbackTone::Penalty) title = "Pénalité";
+            else if (current_val_in_progress) title = "Validation";
+        }
+        vizgfx::Text state(font);state.setCharacterSize(title_size);state.setStyle(vizgfx::Text::Bold);
+        state.setFillColor(feedback_color);
+        state.setString(vizgfx::String::fromUtf8(title.begin(), title.end()));
+        state.setPosition({text_x, float(metrics_y) + 7.f});window->draw(state);
+        std::string detail = current_val_step > 0 ? "Step " + std::to_string(current_val_step) : "Suivi des validations";
+        if (current_val_in_progress && current_val_total > 0)
+            detail += "  " + std::to_string(std::clamp(current_val_done, 0, current_val_total)) + "/" + std::to_string(current_val_total);
+        else if (!current_val_in_progress && current_val_has && current_val_items > 0)
+            detail += "  " + std::to_string(current_val_items) + " items";
+        state.setCharacterSize(11);state.setStyle(vizgfx::Text::Regular);
+        state.setFillColor(vizgfx::Color(195, 205, 220));
+        state.setString(vizgfx::String::fromUtf8(detail.begin(), detail.end()));
+        state.setPosition({text_x, float(metrics_y) + 33.f});window->draw(state);
+    }
+    if (logo_loaded_) {
+        auto brand = logo_sprite_;
+        brand.setOrigin({0.f, 0.f});
+        const auto bounds = brand.getLocalBounds();
+        const float scale = 22.f / std::max({1.f, bounds.size.x, bounds.size.y});
+        brand.setScale({scale, scale});
+        brand.setPosition({float(metrics_x + panel_w) - 27.f, float(metrics_y) + 30.f});
+        window->draw(brand);
+    }
+    metrics_y += 66;
+    metrics_content_height += 66.f;
 
     // Bouton stop: hitbox recalculée à chaque frame.
     last_debug_json_button_rect_.reset();
@@ -9520,6 +9611,71 @@ void Visualizer::renderMetrics() {
         drawTableRow(extra_y + 7 * line_height, "OPT", std::string(optimizerTypeName(static_cast<OptimizerType>(current_opt_type))) + "  step=" + std::to_string(current_opt_step) + "  wd=" + format_decimal(current_opt_weight_decay, 10), vizgfx::Color(215, 180, 80));
 
         int validation_header_y = extra_y + 8 * line_height;
+        const auto components=MimirViz::componentUsages(current_model_metrics_);
+        if(!components.empty()) {
+            drawSection(validation_header_y,"CHARGE DES COMPOSANTS",vizgfx::Color(120,195,220));
+            int row_y=validation_header_y+24;
+            vizgfx::Text label(font);label.setCharacterSize(11);
+            double total_ms=0,total_bytes=0;
+            for(const auto& entry:components){total_ms+=entry.second.timeMs();total_bytes+=entry.second.memoryBytes();}
+            float usage_indent=0;
+            auto text=[&](int y,const std::string& value) {
+                label.setString(vizgfx::String::fromUtf8(value.begin(),value.end()));
+                label.setPosition({float(metrics_x)+10.f+usage_indent,float(metrics_y+y)});
+                label.setFillColor(vizgfx::Color(235,238,241));window->draw(label);
+            };
+            auto wrapped=[&](int y,const std::string& value) {
+                MimirViz::wrapMeasuredUtf8(value,std::max(1.f,float(panel_w)-20.f-usage_indent),[&](const std::string& part) {
+                    label.setString(vizgfx::String::fromUtf8(part.begin(),part.end()));return label.getLocalBounds().size.x;
+                },[&](const std::string& part){text(y,part);y+=15;});return y;
+            };
+            auto bar=[&](int y,double fraction,const std::string& value,vizgfx::Color colour) {
+                const float width=std::max(1.f,float(panel_w)-20.f-usage_indent);
+                vizgfx::RectangleShape background({width,17.f});background.setPosition({float(metrics_x)+8.f+usage_indent,float(metrics_y+y)});
+                background.setFillColor(vizgfx::Color(45,48,54));window->draw(background);
+                vizgfx::RectangleShape fill({width*float(fraction),17.f});fill.setPosition(background.getPosition());
+                fill.setFillColor(colour);window->draw(fill);text(y+1,value);
+            };
+            std::map<std::string,MimirViz::UsageTreeNode> trees;
+            for(const auto& entry:components)if(expanded_component_usage_.count(entry.first)) {
+                trees=MimirViz::componentUsageTree(components,MimirViz::componentDetails(current_model_metrics_));break;
+            }
+            std::function<void(const MimirViz::UsageTreeNode&,const MimirViz::ComponentUsage&,unsigned)> draw_node;
+            draw_node=[&](const auto& node,const auto& parent,unsigned depth) {
+                usage_indent=std::min(float(depth)*14.f,std::max(0.f,float(panel_w)*.4f));
+                const int start=row_y;
+                const bool open=expanded_component_usage_.count(node.id)!=0;
+                row_y=wrapped(row_y,(node.children.empty()?"  ":(open?"[-] ":"[+] "))+node.label);row_y+=2;
+                const auto time=MimirViz::usageFraction(node.usage.timeMs(),parent.timeMs());
+                const auto memory=MimirViz::usageFraction(node.usage.memoryBytes(),parent.memoryBytes());
+                bar(row_y,time,"Calcul / parent : "+format_decimal(time*100,1)+" % | "+format_decimal(node.usage.timeMs(),2)+" ms",vizgfx::Color(45,115,145));row_y+=20;
+                bar(row_y,memory,"Memoire / parent : "+format_decimal(memory*100,1)+" % | "+format_decimal(node.usage.memoryBytes()/1048576.,2)+" Mio",vizgfx::Color(80,85,145));row_y+=24;
+                if(!node.children.empty()) {
+                    component_usage_hits_.push_back({make_rect(float(metrics_x)+8.f+usage_indent,float(metrics_y+start),std::max(1.f,float(panel_w)-20.f-usage_indent),float(row_y-start)),node.id});
+                    if(open)for(const auto& child:node.children)draw_node(child.second,node.usage,depth+1);
+                }
+            };
+            for(const auto& [name,usage]:components) {
+                usage_indent=0;const int start=row_y;
+                const bool open=expanded_component_usage_.count(name)!=0;
+                row_y=wrapped(row_y,std::string(open?"[-] ":"[+] ")+name);row_y+=2;
+                const auto time=MimirViz::usageFraction(usage.timeMs(),total_ms);
+                const auto memory=MimirViz::usageFraction(usage.memoryBytes(),total_bytes);
+                bar(row_y,time,"Calcul : "+format_decimal(time*100,1)+" % | "+format_decimal(usage.timeMs(),2)+" ms",vizgfx::Color(45,115,145));row_y+=20;
+                bar(row_y,memory,"Memoire suivie : "+format_decimal(memory*100,1)+" % | "+format_decimal(usage.memoryBytes()/1048576.,2)+" Mio",vizgfx::Color(80,85,145));row_y+=24;
+                component_usage_hits_.push_back({make_rect(float(metrics_x)+8.f,float(metrics_y+start),std::max(1.f,float(panel_w)-20.f),float(row_y-start)),name});
+                if(open) {
+                    const auto& branch=MimirViz::componentTreeBranch(trees.at(name));
+                    if(branch.children.empty())row_y=wrapped(row_y,"Aucun detail de bloc recu.");
+                    else for(const auto& child:branch.children)draw_node(child.second,usage,1);
+                }
+            }
+            usage_indent=0;
+            row_y=wrapped(row_y,"Cliquer une barre ou un bloc : deplier / replier.");
+            row_y=wrapped(row_y,"Part FWD+BWD mesuree ; poids + buffers CPU suivis.");
+            row_y=wrapped(row_y,"Hors RSS, VRAM, poids pages, scratch et optimiseur.")+9;
+            validation_header_y=row_y;
+        }
         if (!current_model_metrics_.empty() || !current_model_metric_text_.empty()) {
             drawSection(validation_header_y, "MÉTRIQUES DU MODÈLE", vizgfx::Color(180, 145, 235));
             int metric_y = validation_header_y + 22;
@@ -9535,7 +9691,7 @@ void Visualizer::renderMetrics() {
                 return val.getLocalBounds().size.x;
             };
             float key_width=112.f;
-            for(const auto& [name,value]:current_model_metrics_)key_width=std::max(key_width,measureKey(name));
+            for(const auto& [name,value]:current_model_metrics_)if(name.rfind("component_usage",0)!=0)key_width=std::max(key_width,measureKey(name));
             for(const auto& [name,value]:current_model_metric_text_)key_width=std::max(key_width,measureKey(name));
             auto drawModelRow=[&](const std::string& name,const std::string& value) {
                 const auto layout=MimirViz::layoutMetricsTableRow(name,value,float(panel_w),key_width,measureKey,measureValue);
@@ -9563,6 +9719,7 @@ void Visualizer::renderMetrics() {
                 if(found!=current_model_metric_text_.end())drawModelRow(found->first,found->second);
             }
             for (const auto& [name, value] : current_model_metrics_) {
+                if(name.rfind("component_usage",0)==0)continue;
                 std::string text = format_decimal(value, 8);
                 if (std::isfinite(value) && value != 0.0 && (std::abs(value) < 1e-6 || std::abs(value) >= 1e8)) {
                     std::ostringstream precise;
@@ -9574,7 +9731,7 @@ void Visualizer::renderMetrics() {
             validation_header_y = metric_y + 4;
         }
         int after_validation_y = validation_header_y + 3 * line_height;
-        metrics_content_height = command_height+28.f+static_cast<float>(after_validation_y + 20);
+        metrics_content_height = 66.f+command_height+28.f+static_cast<float>(after_validation_y + 20);
 
         {
             const int validation_status_y = validation_header_y + 22;
@@ -9595,26 +9752,6 @@ void Visualizer::renderMetrics() {
             }
             drawSection(validation_header_y, "VALIDATION", vizgfx::Color(100, 190, 235));
             drawTableRow(validation_status_y, "STATUS", s, vizgfx::Color(100, 190, 235));
-
-            const auto feedback_icon = static_cast<ValidationFeedbackIcon>(
-                validation_feedback_icon_.load(std::memory_order_relaxed));
-            vizgfx::Sprite* feedback_sprite = nullptr;
-            if (feedback_icon == ValidationFeedbackIcon::Reward && validation_reward_icon_loaded_) {
-                feedback_sprite = &validation_reward_sprite_;
-            } else if (feedback_icon == ValidationFeedbackIcon::Penalty && validation_penalty_icon_loaded_) {
-                feedback_sprite = &validation_penalty_sprite_;
-            }
-            if (feedback_sprite && current_val_has && !current_val_in_progress) {
-                const auto bounds = feedback_sprite->getLocalBounds();
-                const float icon_size = 20.0f;
-                feedback_sprite->setScale(vizgfx::Vector2f(
-                    icon_size / std::max(1.0f, bounds.size.x),
-                    icon_size / std::max(1.0f, bounds.size.y)));
-                feedback_sprite->setPosition(vizgfx::Vector2f(
-                    static_cast<float>(metrics_x + panel_w - 30),
-                    static_cast<float>(metrics_y + validation_status_y - 2)));
-                window->draw(*feedback_sprite);
-            }
 
             if (current_val_has && !current_val_in_progress && !current_val_feedback.empty()) {
                 vizgfx::Color tag_color(145, 150, 165);
@@ -9663,7 +9800,7 @@ void Visualizer::renderMetrics() {
                         "  FN=" + std::to_string(current_detection_metrics_.false_negative),
                         vizgfx::Color(120, 190, 235));
                     after_validation_y += line_height;
-                    metrics_content_height = command_height+28.f+static_cast<float>(after_validation_y + 20);
+                    metrics_content_height = 66.f+command_height+28.f+static_cast<float>(after_validation_y + 20);
                 }
             }
         }
@@ -9796,7 +9933,7 @@ void Visualizer::renderMetrics() {
                 y += card_h + 8;
             }
             metrics_content_height = std::max(
-                metrics_content_height, command_height+28.f+static_cast<float>(y + line_height));
+                metrics_content_height, 66.f+command_height+28.f+static_cast<float>(y + line_height));
         }
     }
     setPanelContentHeight(PanelId::Metrics, metrics_content_height);

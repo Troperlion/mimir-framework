@@ -17,7 +17,7 @@
       "steps": 100,
       "repeats": 5,
       "baseline": "/tmp/mimir-audit-baseline",
-      "candidate": "/home/brito/Documents/lab/tensor-2/build/Tests/mimir_bench_whole_model",
+      "candidate": "build/Tests/mimir_bench_whole_model",
       "validation": "byte-identical final inference outputs and trained weights",
       "cases": [
         {
@@ -1407,7 +1407,7 @@
       "steps": 100,
       "repeats": 5,
       "baseline": "/tmp/mimir-audit-baseline",
-      "candidate": "/home/brito/Documents/lab/tensor-2/build/Tests/mimir_bench_whole_model",
+      "candidate": "build/Tests/mimir_bench_whole_model",
       "validation": "byte-identical final inference outputs and trained weights",
       "cases": [
         {

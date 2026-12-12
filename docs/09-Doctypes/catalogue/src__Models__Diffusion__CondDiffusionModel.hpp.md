@@ -60,8 +60,9 @@ public:
     int time_dim = 128;
     int hidden_dim = 2048;
     float dropout = 0.0f;
+    std::string sampler = "ddim";
+    std::string scheduler = "normal";
 };
 ```
 
-Membres directs : 7 donnée(s).
-
+Membres directs : 9 donnée(s).

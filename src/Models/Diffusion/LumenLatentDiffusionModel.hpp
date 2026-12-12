@@ -1,6 +1,7 @@
 #pragma once
 
 #include "../Model.hpp"
+#include "Sampling/Diffusion.hpp"
 
 #include <functional>
 #include <memory>
@@ -42,10 +43,15 @@ public:
         std::string vae_checkpoint;
         std::string text_vae_checkpoint;
         std::string text_t5_checkpoint;
+        std::string text_causal_checkpoint;
+        bool text_causal_trainable = false;
+        bool reflection = true;
         int patch_size = 4;
         int hidden_size = 384;
         int depth = 8;
         float mlp_ratio = 4.0f;
+        float residual_gate_init = 0.1f;
+        std::string prediction_type = "epsilon";
 
         int vocab_size = 32000;
         int text_seq_len = 77; // reference positional table, not an input limit in dynamic mode
@@ -59,6 +65,8 @@ public:
         int preview_timestep = 50; // legacy checkpoint field
         float kl_beta = 0.0f;
         int kl_warmup_steps = 0;
+        std::string sampler = "ddim";
+        std::string scheduler = "normal";
     };
 
     struct GeneratedImage {
@@ -72,7 +80,12 @@ public:
         float loss = 0.0f;
         float mse = 0.0f;
         float mse_unweighted = 0.0f;
+        float epsilon_zero_mse = 0.0f;
+        float epsilon_rms = 0.0f;
+        float epsilon_cosine = 0.0f;
         size_t bbox_count = 0;
+        size_t context_tokens = 0;
+        size_t mask_pixels = 0;
         size_t skeleton_region_count = 0;
         size_t relation_count = 0;
         float relation_loss = 0.0f;
@@ -81,6 +94,10 @@ public:
         float kl_beta_effective = 0.0f;
         float grad_norm = 0.0f;
         float grad_max_abs = 0.0f;
+        bool text_only_conditioning = false;
+        bool has_text_description = false;
+        float text_reconstruction_mae = 0.0f;
+        float text_reconstruction_mse = 0.0f;
         float reconstruction_mae = 0.0f;
         float reconstruction_mse = 0.0f;
         float wasserstein = 0.0f;
@@ -103,6 +120,9 @@ public:
 
     void buildFromConfig(const Config& cfg);
     const Config& getConfig() const { return cfg_; }
+    MimirViz::ComponentUsages componentUsage() const override;
+    MimirViz::ComponentUsages componentUsageDetails() const override;
+    double encoder_usage_ms_=0, decoder_usage_ms_=0;
     std::optional<TrainStepResult> trainStep(const TrainStepRequest& request) override;
 
     const std::vector<float>& forwardPassNamedView(
@@ -114,7 +134,13 @@ public:
                             int seed,
                             int sample_steps = 30,
                             float guidance_scale = 5.0f,
-                            const std::function<void(int, int)>& progress = {});
+                            const std::function<void(int, int)>& progress = {},
+                            const Mimir::Sampling::Options* sampling = nullptr);
+    GeneratedImage generate(const std::string& prompt, int seed,
+                            const Mimir::Sampling::Options& sampling, float guidance = 5.f,
+                            const std::function<void(int,int)>& progress = {}) {
+        return generate(prompt,seed,sampling.steps,guidance,progress,&sampling);
+    }
     TrainStats trainDiffusionStep(const std::vector<unsigned char>& rgb_image,
                                   const std::string& prompt,
                                   unsigned int seed,
@@ -122,12 +148,15 @@ public:
                                   float learning_rate,
                                   const json* annotation = nullptr,
                                   float bbox_loss_weight = 1.0f,
-                                  bool drop_conditioning = false);
+                                  bool drop_conditioning = false,
+                                  const std::vector<unsigned char>* mask = nullptr,
+                                  bool text_only = false);
     TrainStats validateDiffusionStep(const std::vector<unsigned char>& image,
                                      const std::string& prompt,
                                      unsigned int seed,
                                      const json* annotation = nullptr,
-                                     float bbox_loss_weight = 1.0f);
+                                     float bbox_loss_weight = 1.0f,
+                                     const std::vector<unsigned char>* mask = nullptr);
     void beginVaeCalibration();
     VaeCalibrationStats addVaeCalibrationImage(
         const std::vector<unsigned char>& rgb_image);
@@ -135,6 +164,7 @@ public:
 
     bool InitVizTips() override;
     bool UpdateVizTips(const Layer& layer, VizFrame& frame) override;
+    bool UpdateVizTips(const Layer& layer, VizFrame& frame, const std::vector<float>& output) override;
 
     static void buildInto(Model& model, const Config& cfg);
 
@@ -158,7 +188,7 @@ private:
     DiffusionExample prepareExample(const std::vector<unsigned char>& pixels, unsigned int seed);
     std::vector<int> promptIds(const std::string& prompt) const;
     std::vector<int> conditionedPromptIds(const std::string& prompt, const json* annotation) const;
-    std::vector<float> timestepEmbedding(int timestep, int dim) const;
+    std::vector<float> timestepEmbedding(double timestep, int dim) const;
     std::vector<float> encodeImageUncalibrated(const std::vector<float>& image);
     void appendReconstructionGraph();
     Config cfg_;

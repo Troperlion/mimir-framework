@@ -20,7 +20,10 @@ class Pool {
 public:
     static Pool& local() { thread_local Pool pool; return pool; }
     static size_t budget() {
-        return std::min(size_t(64)*1024*1024, MemoryGuard::instance().getLimit()/16);
+        // Variable-length dataset contexts can require panels above 64 MiB.
+        // A fixed cutoff made every calibration trial free/reallocate them.
+        // Keep the cache proportional to the configured memory allowance.
+        return MemoryGuard::instance().getLimit()/16;
     }
     void clear() noexcept {
         for (size_t i=0;i<used_;++i) idle_[i].reset();

@@ -12,17 +12,17 @@
 - [`Visualizer::Detection`](#type-l160-detection) — ligne 160.
 - [`Visualizer::DetectionMetrics`](#type-l174-detectionmetrics) — ligne 174.
 - [`Visualizer::BlockFrame`](#type-l191-blockframe) — ligne 191.
-- [`Visualizer::ImageData`](#type-l398-imagedata) — ligne 398.
-- [`Visualizer::GeneratedText`](#type-l460-generatedtext) — ligne 460.
-- [`Visualizer::GeneratedText::Line`](#type-l463-line) — ligne 463.
-- [`Visualizer::DatasetTextLayout`](#type-l510-datasettextlayout) — ligne 510.
-- [`Visualizer::Panel`](#type-l671-panel) — ligne 671.
-- [`Visualizer::LatentSpaceEdgeHit`](#type-l837-latentspaceedgehit) — ligne 837.
-- [`Visualizer`](#type-l918-visualizer) — ligne 918.
-- [`Visualizer::LiveTrainParams`](#type-l958-livetrainparams) — ligne 958.
-- [`Visualizer::Detection`](#type-l984-detection) — ligne 984.
-- [`Visualizer::DetectionMetrics`](#type-l998-detectionmetrics) — ligne 998.
-- [`Visualizer::BlockFrame`](#type-l1014-blockframe) — ligne 1014.
+- [`Visualizer::ImageData`](#type-l402-imagedata) — ligne 402.
+- [`Visualizer::GeneratedText`](#type-l464-generatedtext) — ligne 464.
+- [`Visualizer::GeneratedText::Line`](#type-l467-line) — ligne 467.
+- [`Visualizer::DatasetTextLayout`](#type-l514-datasettextlayout) — ligne 514.
+- [`Visualizer::Panel`](#type-l675-panel) — ligne 675.
+- [`Visualizer::LatentSpaceEdgeHit`](#type-l841-latentspaceedgehit) — ligne 841.
+- [`Visualizer`](#type-l922-visualizer) — ligne 922.
+- [`Visualizer::LiveTrainParams`](#type-l962-livetrainparams) — ligne 962.
+- [`Visualizer::Detection`](#type-l988-detection) — ligne 988.
+- [`Visualizer::DetectionMetrics`](#type-l1002-detectionmetrics) — ligne 1002.
+- [`Visualizer::BlockFrame`](#type-l1018-blockframe) — ligne 1018.
 
 <a id="type-l33-graphreportcontrol"></a>
 
@@ -138,6 +138,8 @@ private:
     std::shared_ptr<std::atomic<bool>> training_paused_ = std::make_shared<std::atomic<bool>>(false);
     std::optional<vizgfx::FloatRect> last_debug_json_button_rect_;
     std::optional<vizgfx::FloatRect> last_pause_button_rect_;
+    std::unordered_set<std::string> expanded_component_usage_;
+    std::vector<std::pair<vizgfx::FloatRect,std::string>> component_usage_hits_;
     std::optional<vizgfx::FloatRect> last_commands_rect_;
     std::optional<vizgfx::FloatRect> last_picker_rect_;
     std::string last_picker_text_;
@@ -179,6 +181,8 @@ private:
     std::atomic<int> runtime_kl_warmup_steps_ { /* définition ou initialisation détaillée dans la source */ } ;
     std::atomic<int> runtime_recon_loss_index_ { /* définition ou initialisation détaillée dans la source */ } ;
     std::atomic<int> validation_feedback_icon_ { /* définition ou initialisation détaillée dans la source */ } ;
+    vizgfx::FloatRect validation_feedback_rect_;
+    std::string validation_feedback_label_;
     bool live_ui_inited_ = false;
     float live_ui_lr_ = 0.0f;
     int live_ui_lr_warmup_steps_ = 0;
@@ -603,7 +607,7 @@ private:
 };
 ```
 
-Membres directs : 1 alias(s), 394 donnée(s), 116 méthode(s), 19 type imbriqué(s).
+Membres directs : 1 alias(s), 398 donnée(s), 116 méthode(s), 19 type imbriqué(s).
 
 Les types imbriqués ont leur propre entrée dans cette page lorsqu’ils possèdent une définition.
 
@@ -727,11 +731,11 @@ public:
 
 Membres directs : 12 donnée(s).
 
-<a id="type-l398-imagedata"></a>
+<a id="type-l402-imagedata"></a>
 
 ## `Visualizer::ImageData`
 
-Source : [src/Visualizer.hpp, ligne 398](../../../src/Visualizer.hpp#L398).
+Source : [src/Visualizer.hpp, ligne 402](../../../src/Visualizer.hpp#L402).
 
 Commentaire de la source : « Données de visualisation ». Ce type regroupe notamment `pixels`, `pixels_alt`, `prompt`, `w`, `h`, `channels`, `channels_alt`. Ses opérations déclarées comprennent `ImageData`.
 
@@ -760,11 +764,11 @@ public:
 
 Membres directs : 10 donnée(s), 3 méthode(s).
 
-<a id="type-l460-generatedtext"></a>
+<a id="type-l464-generatedtext"></a>
 
 ## `Visualizer::GeneratedText`
 
-Source : [src/Visualizer.hpp, ligne 460](../../../src/Visualizer.hpp#L460).
+Source : [src/Visualizer.hpp, ligne 464](../../../src/Visualizer.hpp#L464).
 
 Ce type regroupe notamment `details`, `validation`, `lines`, `layout_width`, `layout_stage`, `layout_complete`, `reference_expanded`.
 
@@ -791,11 +795,11 @@ Membres directs : 8 donnée(s), 1 type imbriqué(s).
 
 Les types imbriqués ont leur propre entrée dans cette page lorsqu’ils possèdent une définition.
 
-<a id="type-l463-line"></a>
+<a id="type-l467-line"></a>
 
 ## `Visualizer::GeneratedText::Line`
 
-Source : [src/Visualizer.hpp, ligne 463](../../../src/Visualizer.hpp#L463).
+Source : [src/Visualizer.hpp, ligne 467](../../../src/Visualizer.hpp#L467).
 
 Ce type regroupe notamment `text`, `size`, `color`, `y`.
 
@@ -815,11 +819,11 @@ public:
 
 Membres directs : 4 donnée(s).
 
-<a id="type-l510-datasettextlayout"></a>
+<a id="type-l514-datasettextlayout"></a>
 
 ## `Visualizer::DatasetTextLayout`
 
-Source : [src/Visualizer.hpp, ligne 510](../../../src/Visualizer.hpp#L510).
+Source : [src/Visualizer.hpp, ligne 514](../../../src/Visualizer.hpp#L514).
 
 Ce type regroupe notamment `cursor`, `width`, `lines`.
 
@@ -838,11 +842,11 @@ public:
 
 Membres directs : 3 donnée(s).
 
-<a id="type-l671-panel"></a>
+<a id="type-l675-panel"></a>
 
 ## `Visualizer::Panel`
 
-Source : [src/Visualizer.hpp, ligne 671](../../../src/Visualizer.hpp#L671).
+Source : [src/Visualizer.hpp, ligne 675](../../../src/Visualizer.hpp#L675).
 
 Ce type regroupe notamment `pos`, `size`, `title`, `visible`, `allow_drag`.
 
@@ -863,11 +867,11 @@ public:
 
 Membres directs : 5 donnée(s).
 
-<a id="type-l837-latentspaceedgehit"></a>
+<a id="type-l841-latentspaceedgehit"></a>
 
 ## `Visualizer::LatentSpaceEdgeHit`
 
-Source : [src/Visualizer.hpp, ligne 837](../../../src/Visualizer.hpp#L837).
+Source : [src/Visualizer.hpp, ligne 841](../../../src/Visualizer.hpp#L841).
 
 Ce type regroupe notamment `target`, `edge_index`.
 
@@ -885,11 +889,11 @@ public:
 
 Membres directs : 2 donnée(s).
 
-<a id="type-l918-visualizer"></a>
+<a id="type-l922-visualizer"></a>
 
 ## `Visualizer`
 
-Source : [src/Visualizer.hpp, ligne 918](../../../src/Visualizer.hpp#L918).
+Source : [src/Visualizer.hpp, ligne 922](../../../src/Visualizer.hpp#L922).
 
 Commentaire de la source : « Version headless (MIMIR_VIZ_BACKEND=NONE) : API compatible, pas de rendu. ». Ce type regroupe notamment `runtime_config_`, `config_editor_`, `skip_control_`. Ses opérations déclarées comprennent `Visualizer`, `~Visualizer`, `initialize`, `isOpen`, `processEvents`, `configureScript`, `pollScriptEvents`.
 
@@ -966,11 +970,11 @@ Membres directs : 3 donnée(s), 50 méthode(s), 6 type imbriqué(s).
 
 Les types imbriqués ont leur propre entrée dans cette page lorsqu’ils possèdent une définition.
 
-<a id="type-l958-livetrainparams"></a>
+<a id="type-l962-livetrainparams"></a>
 
 ## `Visualizer::LiveTrainParams`
 
-Source : [src/Visualizer.hpp, ligne 958](../../../src/Visualizer.hpp#L958).
+Source : [src/Visualizer.hpp, ligne 962](../../../src/Visualizer.hpp#L962).
 
 Ce type regroupe notamment `overrides_enabled`, `lr`, `lr_warmup_steps`, `kl_beta`, `kl_warmup_steps`, `kl_enabled`, `recon_loss`.
 
@@ -994,11 +998,11 @@ public:
 
 Membres directs : 8 donnée(s).
 
-<a id="type-l984-detection"></a>
+<a id="type-l988-detection"></a>
 
 ## `Visualizer::Detection`
 
-Source : [src/Visualizer.hpp, ligne 984](../../../src/Visualizer.hpp#L984).
+Source : [src/Visualizer.hpp, ligne 988](../../../src/Visualizer.hpp#L988).
 
 Ce type regroupe notamment `x1`, `y1`, `x2`, `y2`, `score`, `class_id`, `label`.
 
@@ -1021,11 +1025,11 @@ public:
 
 Membres directs : 7 donnée(s).
 
-<a id="type-l998-detectionmetrics"></a>
+<a id="type-l1002-detectionmetrics"></a>
 
 ## `Visualizer::DetectionMetrics`
 
-Source : [src/Visualizer.hpp, ligne 998](../../../src/Visualizer.hpp#L998).
+Source : [src/Visualizer.hpp, ligne 1002](../../../src/Visualizer.hpp#L1002).
 
 Ce type regroupe notamment `enabled`, `object_loss`, `box_loss`, `class_loss`, `positive_cells`, `validation_has`, `precision`.
 
@@ -1054,11 +1058,11 @@ public:
 
 Membres directs : 13 donnée(s).
 
-<a id="type-l1014-blockframe"></a>
+<a id="type-l1018-blockframe"></a>
 
 ## `Visualizer::BlockFrame`
 
-Source : [src/Visualizer.hpp, ligne 1014](../../../src/Visualizer.hpp#L1014).
+Source : [src/Visualizer.hpp, ligne 1018](../../../src/Visualizer.hpp#L1018).
 
 Ce type regroupe notamment `pixels`, `pixels_real`, `w`, `h`, `channels`, `label`, `heatmap_kind`.
 
@@ -1085,4 +1089,3 @@ public:
 ```
 
 Membres directs : 12 donnée(s).
-

@@ -10,6 +10,10 @@
 #include "viz/ModelGraphLanes.hpp"
 #include "viz/CommandCardLayout.hpp"
 #include "viz/TipDetails.hpp"
+#include "viz/ComponentUsage.hpp"
+#include "viz/ComponentUsageTree.hpp"
+#include "viz/ValidationFeedback.hpp"
+#include "viz/BrandAssets.hpp"
 #include <deque>
 #include <cstdlib>
 #include <filesystem>
@@ -55,6 +59,63 @@ protected:
     vizgfx::RenderTarget& renderTarget() override {return canvas_;}
 };
 struct VisualizerEventTestAccess {
+    static void runValidationFeedback() {
+        Visualizer v(json{{"visualization",{{"enabled",true},{"window_width",900},{"window_height",700}}}});
+        v.setLossLogEnabled(false);
+        auto window=std::make_unique<EventWindow>();window->setSize({900,700});v.window=std::move(window);
+        v.window_width=900;v.window_height=700;
+        TASSERT_TRUE(v.font.openFromFile("/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf"));v.font_loaded=true;
+        v.initDefaultPanelsIfNeeded();using P=Visualizer::PanelId;
+        for(auto& panel:v.panels_)panel.visible=false;
+        auto& panel=v.panels_[size_t(P::Metrics)];panel.visible=true;panel.pos={10,10};panel.size={650,680};
+        const auto asset=[&](const char* name){return (fs::path(MIMIR_TEST_SOURCE_DIR)/"assets/viz"/name).string();};
+        TASSERT_TRUE(v.validation_reward_texture_.loadFromFile(asset("validation-reward.png")));
+        TASSERT_TRUE(v.validation_penalty_texture_.loadFromFile(asset("validation-penalty.png")));
+        v.validation_reward_sprite_.setTexture(v.validation_reward_texture_,true);v.validation_reward_icon_loaded_=true;
+        v.validation_penalty_sprite_.setTexture(v.validation_penalty_texture_,true);v.validation_penalty_icon_loaded_=true;
+        const auto& brand=Mimir::Viz::mimirIconRaster();
+        vizgfx::Image brand_image;brand_image.resize({brand.width,brand.height});
+        for(unsigned y=0;y<brand.height;++y)for(unsigned x=0;x<brand.width;++x) {
+            const auto* rgba=brand.rgba+(size_t(y)*brand.width+x)*4;
+            brand_image.setPixel({x,y},vizgfx::Color(rgba[0],rgba[1],rgba[2],rgba[3]));
+        }
+        TASSERT_TRUE(v.logo_texture_.loadFromImage(brand_image));
+        v.logo_sprite_.setTexture(v.logo_texture_,true);v.logo_loaded_=true;
+        auto apply=[&](const std::string& feedback,bool progress) {
+            v.updateMetrics(1,1, 1.f,.001f,1.f,0,0,0,0,0,0,0,
+                1,10,1.f,0,0,0,0,0,0,0, 0,0,0,0,0,0,
+                true,true,100,20,.5f,0,0,"mse",progress,progress?3:20,20,0,feedback);
+            v.window->clear(vizgfx::Color(12,14,18));v.syncUIView();v.renderMetrics();v.window->display();
+        };
+        auto capture=[&](const char* name) {
+            if(const auto* path=std::getenv("MIMIR_VIZ_TEST_CAPTURE"))
+                TASSERT_TRUE(v.window->captureImage().saveToFile(std::string(path)+name));
+        };
+        apply(" REWARD ",false);
+        TASSERT_TRUE(v.current_val_feedback=="reward" && v.validation_feedback_icon_.load()==1);
+        TASSERT_TRUE(v.validation_feedback_label_=="Récompense de validation");
+        TASSERT_TRUE(v.validation_reward_sprite_.getLocalBounds().size.x*v.validation_reward_sprite_.getScale().x>30.f && v.validation_feedback_rect_.size.y>=58.f);
+        capture(".validation-reward.png");
+        apply("PENALTY",false);
+        TASSERT_TRUE(v.current_val_feedback=="penalty" && v.validation_feedback_icon_.load()==2);
+        TASSERT_TRUE(v.validation_feedback_label_=="Pénalité de validation");
+        TASSERT_TRUE(v.validation_penalty_sprite_.getLocalBounds().size.x*v.validation_penalty_sprite_.getScale().x>30.f);
+        capture(".validation-penalty.png");
+        apply("penalty",true);
+        TASSERT_TRUE(v.current_val_feedback.empty() && v.validation_feedback_icon_.load()==0);
+        TASSERT_TRUE(v.validation_feedback_label_=="Validation en cours");
+        capture(".validation-in-progress.png");
+        apply("WATCH",false);
+        TASSERT_TRUE(v.current_val_feedback=="plateau" && v.validation_feedback_icon_.load()==0);
+        TASSERT_TRUE(v.validation_feedback_label_=="Validation : surveillance");
+        apply("BASELINE",false);
+        TASSERT_TRUE(v.validation_feedback_icon_.load()==0);
+        TASSERT_TRUE(v.validation_feedback_label_=="Validation : référence");
+        v.showValidationFeedback(Visualizer::ValidationFeedbackIcon::Reward);
+        v.window->clear(vizgfx::Color(12,14,18));v.renderMetrics();v.window->display();
+        TASSERT_TRUE(v.validation_feedback_label_=="Récompense de validation");
+        std::cout<<"VALIDATION_FEEDBACK_ASSETS_OK reward, penalty, in-progress, baseline and watch\n";
+    }
     static void runLayerSpatialTips() {
         using namespace mimir::viz;
         Visualizer v(json{{"visualization",{{"enabled",true},{"window_width",1600},{"window_height",1200}}}});
@@ -158,6 +219,81 @@ struct VisualizerEventTestAccess {
         }
         TASSERT_TRUE(rendered==architectures.size());
         std::cout<<"ALL_REGISTERED_ARCHITECTURES_VIZ_OK count="<<rendered<<"\n";
+    }
+    static void runComponentUsage() {
+        Visualizer v(json{{"visualization",{{"enabled",true},{"window_width",1000},{"window_height",2400}}}});
+        v.setLossLogEnabled(false);
+        auto window=std::make_unique<EventWindow>();window->setSize({1000,2400});auto* events=window.get();v.window=std::move(window);
+        TASSERT_TRUE(v.font.openFromFile("/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf"));v.font_loaded=true;
+        v.initDefaultPanelsIfNeeded();using P=Visualizer::PanelId;
+        for(auto& panel:v.panels_)panel.visible=false;
+        auto& panel=v.panels_[size_t(P::Metrics)];panel.visible=true;panel.pos={10,10};panel.size={700,2380};
+        MimirViz::ComponentUsages usage;
+        usage["Encodeur"]={8,2,1048576,3*1048576};
+        usage["DiT"]={20,10,4*1048576,8*1048576};
+        auto metrics=MimirViz::componentUsageMetrics(usage);metrics["existing_metric"]=42;
+        MimirViz::ComponentUsages details;
+        details["DiT/dit/block1/attention"]={6,2,1048576,1048576};
+        details["DiT/dit/block1/mlp"]={4,3,1048576,2*1048576};
+        details["DiT/dit/block2/attention"]={10,5,2*1048576,5*1048576};
+        details["Encodeur/encoder/conv1"]={8,2,1048576,3*1048576};
+        const auto detail_metrics=MimirViz::componentDetailMetrics(details);
+        metrics.insert(detail_metrics.begin(),detail_metrics.end());
+        v.setModelMetrics(metrics);v.updateMetrics(1,1,.5f,.001f);
+        v.window->clear(vizgfx::Color(12,14,18));v.syncUIView();v.renderMetrics();v.window->display();
+        const auto image=v.window->captureImage();
+        auto bands=[&](vizgfx::Color colour) {
+            std::vector<int> widths;int last=-2,maximum=0;
+            for(unsigned y=0;y<image.getSize().y;++y) {
+                int run=0,best=0;
+                for(unsigned x=0;x<image.getSize().x;++x) {
+                    run=image.getPixel({x,y})==colour?run+1:0;best=std::max(best,run);
+                }
+                if(best) {
+                    if(int(y)>last+1 && maximum){widths.push_back(maximum);maximum=0;}
+                    maximum=std::max(maximum,best);last=int(y);
+                }
+            }
+            if(maximum)widths.push_back(maximum);
+            return widths;
+        };
+        for(const auto colour:{vizgfx::Color(45,115,145),vizgfx::Color(80,85,145)}) {
+            auto widths=bands(colour);TASSERT_TRUE(widths.size()==2);std::sort(widths.begin(),widths.end());
+            TASSERT_TRUE(widths[0]>10 && std::abs(widths[1]-3*widths[0])<=4);
+        }
+        TASSERT_TRUE(v.current_model_metrics_.at("existing_metric")==42);
+        if(const auto* path=std::getenv("MIMIR_VIZ_TEST_CAPTURE"))TASSERT_TRUE(image.saveToFile(std::string(path)+".components.png"));
+        auto draw=[&](){v.window->clear(vizgfx::Color(12,14,18));v.syncUIView();v.renderMetrics();v.window->display();};
+        auto hit=[&](const std::string& id) {
+            for(const auto& item:v.component_usage_hits_)if(item.second==id)return item.first;
+            throw std::runtime_error("Missing component row: "+id);
+        };
+        auto click=[&](const std::string& id) {
+            const auto r=hit(id);
+            events->events.emplace_back(vizgfx::Event::MouseButtonPressed{vizgfx::Mouse::Button::Left,
+                {int(r.position.x+20),int(r.position.y+r.size.y-10)}});
+            v.processEvents();draw();
+        };
+        const auto closed_y=hit("Encodeur").position.y;
+        click("DiT");TASSERT_TRUE(v.expanded_component_usage_.count("DiT"));
+        const auto expanded_y=hit("Encodeur").position.y;TASSERT_TRUE(expanded_y>closed_y);
+        (void)hit("DiT/dit/block1");
+        click("DiT/dit/block1");TASSERT_TRUE(v.expanded_component_usage_.count("DiT/dit/block1"));
+        TASSERT_TRUE(hit("Encodeur").position.y>expanded_y);
+        if(const auto* path=std::getenv("MIMIR_VIZ_TEST_CAPTURE"))
+            TASSERT_TRUE(v.window->captureImage().saveToFile(std::string(path)+".components-expanded.png"));
+        click("DiT/dit/block1");TASSERT_TRUE(!v.expanded_component_usage_.count("DiT/dit/block1"));
+        TASSERT_NEAR(hit("Encodeur").position.y,expanded_y,1.f);
+        click("DiT");TASSERT_TRUE(!v.expanded_component_usage_.count("DiT"));
+        TASSERT_NEAR(hit("Encodeur").position.y,closed_y,1.f);
+        for(const auto& item:v.component_usage_hits_)TASSERT_TRUE(item.second!="DiT/dit/block1");
+        // Hit regions follow the same vertical scrolling as the bars.
+        panel.size={500,600};draw();
+        v.panel_scroll_y_[size_t(P::Metrics)]=std::max(0.f,hit("DiT").position.y-v.panelContentRect(P::Metrics).position.y-20.f);
+        draw();click("DiT");TASSERT_TRUE(v.expanded_component_usage_.count("DiT"));
+        click("DiT");TASSERT_TRUE(!v.expanded_component_usage_.count("DiT"));
+        std::cout<<"COMPONENT_USAGE_TREE_OK mouse bars, nested blocks, collapse, scroll and relayout\n";
+        std::cout<<"COMPONENT_USAGE_BARS_OK\n";
     }
     static void runMetricsText() {
         Visualizer v(json{{"visualization",{{"enabled",true},{"window_width",1400},{"window_height",1000}}}});
@@ -2284,6 +2420,8 @@ int main(int argc, char** argv) {
         if (argc>1 && std::string(argv[1])=="--generated-text-only") VisualizerEventTestAccess::runGeneratedText();
         else if (argc>1 && std::string(argv[1])=="--architectures-only") VisualizerEventTestAccess::runArchitectureRegistry();
         else if (argc>1 && std::string(argv[1])=="--metrics-text-only") VisualizerEventTestAccess::runMetricsText();
+        else if (argc>1 && std::string(argv[1])=="--component-usage-only") VisualizerEventTestAccess::runComponentUsage();
+        else if (argc>1 && std::string(argv[1])=="--validation-feedback-only") VisualizerEventTestAccess::runValidationFeedback();
         else if (argc>1 && std::string(argv[1])=="--kl-only") VisualizerEventTestAccess::runKlControls();
         else if (argc>1 && std::string(argv[1])=="--scroll-padding-only") VisualizerEventTestAccess::runScrollPadding();
         else if (argc>1 && std::string(argv[1])=="--projection-only") VisualizerEventTestAccess::runGenericProjection();

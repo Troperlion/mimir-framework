@@ -1,19 +1,32 @@
 #include "training.hpp"
 #include "arcade_rival.hpp"
+#ifndef MIMIR_ARCADE_HEADLESS
 #include "snake_ui.hpp"
+#endif
 #include "snake_tests.hpp"
+#ifndef MIMIR_ARCADE_HEADLESS
 #include "pacman_ui.hpp"
+#endif
 #include "pacman_tests.hpp"
+#ifndef MIMIR_ARCADE_HEADLESS
 #include "breakout_ui.hpp"
+#endif
 #include "breakout_tests.hpp"
+#ifndef MIMIR_ARCADE_HEADLESS
 #include "biped_ui.hpp"
+#endif
 #include "locomotion_tests.hpp"
 #include "annotor_skeleton_tests.hpp"
+#ifndef MIMIR_ARCADE_HEADLESS
 #include "board_ui.hpp"
+#endif
 #include "board_tests.hpp"
 #include "board_selfplay_tests.hpp"
 #include "personal_games_tests.hpp"
+#include "shared_model_tests.hpp"
+#ifndef MIMIR_ARCADE_HEADLESS
 #include <SFML/Graphics.hpp>
+#endif
 #include <optional>
 #include "FrameworkLog.hpp"
 
@@ -52,8 +65,8 @@ Options parse(int argc,char** argv) {
         else if(arg=="--skeleton-entity")o.skeletonEntity=value();
         else if(arg=="--morph"){o.morphology=parseMorph(value());o.explicitMorph=true;}
         else if(arg=="--game") {
-            const auto name=value();require(name=="catch" || name=="rally" || name=="chess" || name=="go" || name=="draughts" || name=="snake" || name=="pacman" || name=="breakout" || name=="casse-brique" || name=="casse-briques" || (name=="biped" || name=="locomotion"),"Choisir catch, rally, chess, go, draughts, snake, pacman, biped ou breakout");
-            o.game=name=="rally"?Game::Rally:name=="chess"?Game::Chess:name=="go"?Game::Go:name=="draughts"?Game::Draughts:name=="snake"?Game::Snake:name=="pacman"?Game::Pacman:(name=="biped" || name=="locomotion")?Game::Biped:(name=="breakout" || name=="casse-brique" || name=="casse-briques")?Game::Breakout:Game::Catch;
+            const auto name=value();require(name=="reversi" || name=="catch" || name=="rally" || name=="chess" || name=="go" || name=="draughts" || name=="snake" || name=="pacman" || name=="breakout" || name=="casse-brique" || name=="casse-briques" || (name=="biped" || name=="locomotion"),"Choisir catch, rally, chess, go, draughts, snake, pacman, biped, breakout ou reversi");
+            o.game=name=="reversi"?Game::Reversi:name=="rally"?Game::Rally:name=="chess"?Game::Chess:name=="go"?Game::Go:name=="draughts"?Game::Draughts:name=="snake"?Game::Snake:name=="pacman"?Game::Pacman:(name=="biped" || name=="locomotion")?Game::Biped:(name=="breakout" || name=="casse-brique" || name=="casse-briques")?Game::Breakout:Game::Catch;
         }
         else if(arg=="--steps") { const auto v=value(); require(!v.empty() && v[0]!='-',"Nombre de pas invalide"); o.steps=std::stoull(v); }
         else if(arg=="--seed") { const auto v=value(); require(!v.empty() && v[0]!='-',"Graine invalide"); o.seed=unsigned(std::stoul(v)); }
@@ -61,9 +74,12 @@ Options parse(int argc,char** argv) {
         else if(arg=="--font") o.font=value();
         else if(arg=="--screenshot") o.screenshot=value();
         else if(arg=="--help") {
-            std::cout<<"Mimir Arcade | 9 jeux, adversaires personnels en apprentissage live\n"
+#ifdef MIMIR_ARCADE_HEADLESS
+            std::cout<<"Binaire sans interface : --train, --evaluate ou --self-test obligatoire.\n";
+#endif
+            std::cout<<"Mimir Arcade | 10 jeux, adversaires personnels en apprentissage live\n"
                 <<"  --train --steps 180000 [--seed 7319] [--resume]  Apprendre par recompenses\n"
-                <<"  --game catch|rally|chess|go|draughts|snake|pacman|biped|breakout  Choisir le jeu (F1-F9)\n"
+                <<"  --game catch|rally|chess|go|draughts|snake|pacman|biped|breakout|reversi  Choisir le jeu (F1-F10)\n"
                 <<"  --morph biped|quadruped|apode|hexapod|octopod|decapod|myriapod  Morphologie (F8, M)\n"
                 <<"  --skeleton ANNOTATION.json [--skeleton-entity ID]  Squelette Annotor pour F8\n"
                 <<"  --evaluate                                  Comparer IA / hasard\n"
@@ -73,9 +89,9 @@ Options parse(int argc,char** argv) {
                 <<"  --self-test                                 Tests sans fenetre\n"
                 <<"  --frames N --screenshot IMAGE.png            Capture de la vraie fenetre\n"
                 <<"  --font CHEMIN.ttf                            Police TrueType\n"
-                <<"Plateaux : Espace lance IA A contre IA B ; S joue un coup ; N reinitialise les deux IA.\n"
+                <<"Plateaux : Espace lance IA A contre IA B ; S joue un coup ; N reinitialise le modele commun pour tous les jeux.\n"
                 <<"Casse-brique (F9) : fleches gauche/droite ou souris ; S : un pas ; + / - : vitesse.\n"
-                <<"F1-F9 : jeux ; Tab : humain/IA ; Espace : pause ; R : nouvelle partie.\n";
+                <<"F1-F10 : jeux ; Tab : humain/IA ; Espace : pause ; R : nouvelle partie.\n";
             std::exit(0);
         } else throw std::runtime_error("Option inconnue : "+arg);
     }
@@ -85,21 +101,27 @@ Options parse(int argc,char** argv) {
     require(!(o.game==Game::Biped && o.manual),"La locomotion est autonome : --manual ne s’applique pas à ce jeu");
     if(!o.explicitOut) o.out=fs::path(MIMIR_ARCADE_DIR)/"artifacts"/gameSlug(o.game);
     require(int(o.training)+int(o.evaluation)+int(o.selfTest)<=1,"Choisir un seul mode");
+#ifdef MIMIR_ARCADE_HEADLESS
+    require(o.training || o.evaluation || o.selfTest,"Binaire sans interface : utiliser --train, --evaluate ou --self-test");
+#endif
     require(int(o.game)<2 || (!o.training && !o.evaluation && !o.resume),"Ces jeux apprennent seulement en live dans la fenetre, sans preentrainement");
     require(!o.resume || o.training,"--resume necessite --train");
     require(o.screenshot.empty() || o.frames>0,"Une capture necessite --frames N");
     return o;
 }
 
+#ifndef MIMIR_ARCADE_HEADLESS
 fs::path personalPath(const Options& o,Game game) {
-    const auto path=o.playerProfile/gameSlug(game);
-    if(o.resumePlayer && game==Game::Draughts && !fs::exists(path/"latest.json")) {
+    const auto path=(sharedArcade?o.playerProfile/"shared-v1"/"games":o.playerProfile)/gameSlug(game);
+    if(!sharedArcade && o.resumePlayer && game==Game::Draughts && !fs::exists(path/"latest.json")) {
         if(fs::exists(o.playerProfile/"latest.json"))return o.playerProfile;
         const auto legacy=fs::path(MIMIR_ARCADE_DIR)/"artifacts/draughts-player";
         if(o.playerProfile==fs::path(MIMIR_ARCADE_DIR)/"artifacts/player-profiles" && fs::exists(legacy/"latest.json"))return legacy;
     }
     return path;
 }
+
+#endif
 
 void selfTest() {
     Environment a,b;a.reset(42);b.reset(42);
@@ -193,9 +215,12 @@ void selfTest() {
     breakoutTests();
     locomotionTests();
     annotorSkeletonTests();
+    sharedModelTests();
     std::cout<<"ARCADE_TEST_OK catch_and_rally collisions rebounds goal15 lives shields checkpoint deterministic_resume reflection_39nodes no_future_spawns frozen_evaluation\n";
 }
 
+
+#ifndef MIMIR_ARCADE_HEADLESS
 const sf::Color cyan{74,238,224},violet{162,139,255},gold{255,208,100},red{255,105,128},ink{10,15,30};
 void panel(sf::RenderTarget& target,float x,float y,float w,float h,sf::Color fill,sf::Color border={38,49,77}) {
     sf::RectangleShape box({w,h}); box.setPosition({x,y}); box.setFillColor(fill);
@@ -233,8 +258,8 @@ struct PlaySession {
     PlaySession(Game game,const fs::path& path,const Options& o):agent(o.seed,game),gameSeed(o.seed) {
         rival=std::make_unique<ArcadeRival>(game,o.seed);profile=personalPath(o,game);
         if(o.resumePlayer && fs::exists(profile/"latest.json"))rival->load(profile);
-        env.game=game;env.reset(gameSeed);reflectionState=env;available=fs::exists(path/"policy/arcade.json");
-        if(available) agent.load(path/"policy");
+        env.game=game;env.reset(gameSeed);reflectionState=env;available=sharedArcade || fs::exists(path/"policy/arcade.json");
+        if(available && !sharedArcade) agent.load(path/"policy");
         fingerprint=agent.fingerprint();ai=available && !o.manual;
         if(o.manual)rival->start(gameSeed);
         updateReflection();
@@ -268,9 +293,9 @@ void play(const Options& o) {
     std::array<std::unique_ptr<LocomotionSession>,7> walkers;std::array<size_t,7> savedWalkerTrials{};
     auto skeletonFor=[&](int m){
         if(m==int(o.morphology) && !o.skeletonPath.empty())return readAnnotorSkeleton(o.skeletonPath,o.skeletonEntity);
-        if(m==0)return readAnnotorSkeleton(fs::path(MIMIR_ARCADE_DIR).parent_path()/"personnage_exemple.json");
+        if(m==0)return readAnnotorSkeleton(fs::path(MIMIR_ARCADE_DIR)/"assets/biped.json");
         return json();};
-    auto walkerPath=[&](int m){return o.playerProfile/"articulated-annotor-v3"/morphSlug(Morphology(m))/std::to_string(walkers[m]->world.skeletonFingerprint());};
+    auto walkerPath=[&](int m){return (sharedArcade?o.playerProfile/"shared-v1"/"games":o.playerProfile)/"articulated-annotor-v3"/morphSlug(Morphology(m))/std::to_string(walkers[m]->world.skeletonFingerprint());};
     auto ensureWalker=[&](int m){if(!walkers[m]){walkers[m]=std::make_unique<LocomotionSession>(Morphology(m),o.seed+unsigned(700+m),skeletonFor(m));
         if(o.resumePlayer && fs::exists(walkerPath(m)/"latest.json"))walkers[m]->load(walkerPath(m));else walkers[m]->paused=false;
         savedWalkerTrials[m]=walkers[m]->completed;}};
@@ -279,11 +304,12 @@ void play(const Options& o) {
     std::unique_ptr<BreakoutSession> breakout;size_t savedBreakoutTrials=0;
     bool breakoutLeftHeld=false,breakoutRightHeld=false;
     std::optional<float> breakoutMouseTarget;
-    std::array<std::unique_ptr<BoardSession>,3> boards;
-    std::array<size_t,3> savedPlayerObservations{};
-    std::array<uint64_t,3> savedBoardUpdates{};
-    std::array<int,3> savedBoardEpisodes{};
+    std::array<std::unique_ptr<BoardSession>,4> boards;
+    std::array<size_t,4> savedPlayerObservations{};
+    std::array<uint64_t,4> savedBoardUpdates{};
+    std::array<int,4> savedBoardEpisodes{};
     int selected=int(o.game),switches=0;
+    auto boardIndex=[](int game){return game==int(Game::Reversi)?3:game-2;};
     auto ensureBoard=[&](int game){
         if(game==8 && !breakout){breakout=std::make_unique<BreakoutSession>(o.seed+8);
             if(o.resumePlayer && fs::exists(personalPath(o,Game::Breakout)/"latest.json"))breakout->load(personalPath(o,Game::Breakout));
@@ -300,15 +326,20 @@ void play(const Options& o) {
             if(o.manual)snake->human=true;
             savedSnakeTrials=snake->completed;
         }
-        if(game>=2 && game<5 && !boards[game-2]){auto& session=boards[game-2];session=std::make_unique<BoardSession>(Game(game),o.seed+unsigned(game));session->human=o.manual;
+        if(((game>=2 && game<5) || game==int(Game::Reversi)) && !boards[boardIndex(game)]){auto& session=boards[boardIndex(game)];session=std::make_unique<BoardSession>(Game(game),o.seed+unsigned(game));session->human=o.manual;
             if(o.resumePlayer && fs::exists(personalPath(o,Game(game))/"latest.json"))session->loadPlayer(personalPath(o,Game(game)));
             if(o.manual && !session->human){session->human=true;session->refresh();}
-            savedPlayerObservations[game-2]=session->style->observations;
-            savedBoardUpdates[game-2]=session->totalUpdates();savedBoardEpisodes[game-2]=session->episodes;}};
-    auto saveBoard=[&](size_t index){auto& session=*boards[index];session.savePlayer(personalPath(o,Game(index+2)));
+            savedPlayerObservations[boardIndex(game)]=session->style->observations;
+            savedBoardUpdates[boardIndex(game)]=session->totalUpdates();savedBoardEpisodes[boardIndex(game)]=session->episodes;}};
+    auto saveBoard=[&](size_t index){auto& session=*boards[index];session.savePlayer(personalPath(o,session.board.game));
         savedPlayerObservations[index]=session.style->observations;savedBoardUpdates[index]=session.totalUpdates();savedBoardEpisodes[index]=session.episodes;};
     ensureBoard(selected);
     auto select=[&](int game){if(selected!=game){ensureBoard(game);selected=game;++switches;
+        if(game==9 || (game>=2 && game<=4))boards[boardIndex(game)]->refresh();
+        if(game==5)snake->preview();
+        if(game==6)pacman->preview();
+        if(game==7)walkers[morphology]->preview();
+        if(game==8)breakout->preview();
         breakoutLeftHeld=breakoutRightHeld=false;breakoutMouseTarget.reset();}};
     auto breakoutInput=[&](){
         if(breakoutLeftHeld!=breakoutRightHeld)return breakoutLeftHeld?0:2;
@@ -320,17 +351,29 @@ void play(const Options& o) {
         if(!breakoutLeftHeld && !breakoutRightHeld && !breakoutMouseTarget)breakout->queuedAction=1;};
     auto breakoutMode=[&](){breakout->human=!breakout->human;breakout->queuedAction=1;
         breakoutLeftHeld=breakoutRightHeld=false;breakoutMouseTarget.reset();};
+    const auto commonRoot=o.playerProfile/"shared-v1"/"model";
+    uint64_t savedCommonUpdates=sharedArcade->updates;
+    auto checkpointCommon=[&](){
+        for(const auto& session:sessions)if(session->rival->humanSteps || session->rival->aiSteps)session->rival->save(session->profile);
+        for(size_t i=0;i<boards.size();++i)if(boards[i] && boards[i]->totalMoves)saveBoard(i);
+        for(int m=0;m<7;++m)if(walkers[m] && walkers[m]->totalSteps)walkers[m]->save(walkerPath(m));
+        if(snake && snake->totalSteps)snake->save(personalPath(o,Game::Snake));
+        if(pacman && pacman->totalSteps)pacman->save(personalPath(o,Game::Pacman));
+        if(breakout && breakout->totalSteps)breakout->save(personalPath(o,Game::Breakout));
+        sharedArcade->save(commonRoot);savedCommonUpdates=sharedArcade->updates;
+    };
     sf::Font font;require(font.openFromFile(o.font),"Police absente : utiliser --font CHEMIN.ttf");
-    sf::RenderWindow window(sf::VideoMode({1280,820}),"MIMIR ARCADE | 9 jeux et apprentissage live",sf::Style::Titlebar|sf::Style::Close);
+    sf::RenderWindow window(sf::VideoMode({1280,820}),"MIMIR ARCADE | 10 jeux et apprentissage live",sf::Style::Titlebar|sf::Style::Close);
     window.setFramerateLimit(60);window.setKeyRepeatEnabled(false);
     sf::Clock clock;float elapsed=0;int rendered=0;
     auto numeric=[](float value,int precision=2){std::ostringstream s;s<<std::fixed<<std::setprecision(precision)<<value;return s.str();};
     auto selectors=[&](){
-        const char* names[]={"F1 CATCH","F2 RALLY","F3 ÉCHECS","F4 GO","F5 DAMES","F6 SNAKE","F7 PACMAN","F8 MARCHE","F9 BRIQUES"};
-        for(int i=0;i<9;++i){panel(window,470+i*86,36,80,46,selected==i?sf::Color{25,61,70}:sf::Color{23,32,54},selected==i?cyan:sf::Color{48,59,83});
-            text(window,font,names[i],475+i*86,51,10,selected==i?cyan:sf::Color{169,183,209});}
+        const char* names[]={"F1 CATCH","F2 RALLY","F3 ÉCHECS","F4 GO","F5 DAMES","F6 SNAKE","F7 PACMAN","F8 MARCHE","F9 BRIQUES","F10 REVERSI"};
+        for(int i=0;i<10;++i){panel(window,420+i*82,36,80,46,selected==i?sf::Color{25,61,70}:sf::Color{23,32,54},selected==i?cyan:sf::Color{48,59,83});
+            text(window,font,names[i],425+i*82,51,10,selected==i?cyan:sf::Color{169,183,209});}
+        text(window,font,"MODÈLE COMMUN · 10 jeux · "+std::to_string(sharedArcade->updates)+" mises à jour · N : réinitialiser pour tous",640,106,11,cyan);
     };
-    auto present=[&](){window.display();++rendered;if(o.frames>0 && rendered>=o.frames){
+    auto present=[&](){if(sharedArcade->updates>=savedCommonUpdates+32)checkpointCommon();window.display();++rendered;if(o.frames>0 && rendered>=o.frames){
         if(!o.screenshot.empty()){sf::Texture capture(window.getSize());capture.update(window);require(capture.copyToImage().saveToFile(o.screenshot),"Capture impossible");}window.close();}};
     while(window.isOpen()) {
         while(auto event=window.pollEvent()) {
@@ -342,11 +385,20 @@ void play(const Options& o) {
                 if(breakout && !breakout->paused && !breakoutLeftHeld && !breakoutRightHeld)breakout->queuedAction=1;
             }
             if(const auto* k=event->getIf<sf::Event::KeyPressed>()) {
-                int game=k->code==sf::Keyboard::Key::F1?0:k->code==sf::Keyboard::Key::F2?1:k->code==sf::Keyboard::Key::F3?2:k->code==sf::Keyboard::Key::F4?3:k->code==sf::Keyboard::Key::F5?4:k->code==sf::Keyboard::Key::F6?5:k->code==sf::Keyboard::Key::F7?6:k->code==sf::Keyboard::Key::F8?7:k->code==sf::Keyboard::Key::F9?8:-1;
+                int game=k->code==sf::Keyboard::Key::F1?0:k->code==sf::Keyboard::Key::F2?1:k->code==sf::Keyboard::Key::F3?2:k->code==sf::Keyboard::Key::F4?3:k->code==sf::Keyboard::Key::F5?4:k->code==sf::Keyboard::Key::F6?5:k->code==sf::Keyboard::Key::F7?6:k->code==sf::Keyboard::Key::F8?7:k->code==sf::Keyboard::Key::F9?8:k->code==sf::Keyboard::Key::F10?9:-1;
                 if(game>=0){select(game);continue;}
+                if(k->code==sf::Keyboard::Key::N){
+                    sharedArcade->reset(o.seed+unsigned(rendered)+1);
+                    for(auto& session:sessions){session->paused=true;session->updateReflection();}
+                    for(auto& board:boards)if(board){board->paused=true;board->invalidateOllamaTurn();board->refresh();}
+                    for(auto& walker:walkers)if(walker){walker->paused=true;walker->preview();}
+                    if(snake){snake->paused=true;snake->preview();}if(pacman){pacman->paused=true;pacman->preview();}
+                    if(breakout){breakout->paused=true;breakout->preview();}
+                    checkpointCommon();continue;
+                }
             }
-            if(const auto* c=event->getIf<sf::Event::MouseButtonPressed>();c && c->button==sf::Mouse::Button::Left && c->position.y>=36 && c->position.y<=82 && c->position.x>=470 && c->position.x<1238) {
-                select((c->position.x-470)/86);continue;
+            if(const auto* c=event->getIf<sf::Event::MouseButtonPressed>();c && c->button==sf::Mouse::Button::Left && c->position.y>=36 && c->position.y<=82 && c->position.x>=420 && c->position.x<1240) {
+                select((c->position.x-420)/82);continue;
             }
             if(selected==8){
                 if(event->is<sf::Event::Closed>())window.close();
@@ -452,7 +504,7 @@ void play(const Options& o) {
                 continue;
             }
             if(selected>=2) {
-                auto& b=*boards[selected-2];
+                auto& b=*boards[boardIndex(selected)];
                 if(event->is<sf::Event::Closed>())window.close();
                 if(const auto* k=event->getIf<sf::Event::KeyPressed>()){
                     if(k->code==sf::Keyboard::Key::Escape)window.close();
@@ -460,9 +512,9 @@ void play(const Options& o) {
                     if(k->code==sf::Keyboard::Key::Tab)b.toggleHuman();
                     if(k->code==sf::Keyboard::Key::O)b.toggleOllama();
                     if(k->code==sf::Keyboard::Key::R)b.newGame();
-                    if(k->code==sf::Keyboard::Key::N){boards[selected-2]=std::make_unique<BoardSession>(Game(selected),o.seed+unsigned(rendered+selected));
-                        savedPlayerObservations[selected-2]=0;savedBoardUpdates[selected-2]=0;savedBoardEpisodes[selected-2]=0;
-                        if(fs::exists(personalPath(o,Game(selected))/"latest.json"))saveBoard(size_t(selected-2));
+                    if(k->code==sf::Keyboard::Key::N){boards[boardIndex(selected)]=std::make_unique<BoardSession>(Game(selected),o.seed+unsigned(rendered+selected));
+                        savedPlayerObservations[boardIndex(selected)]=0;savedBoardUpdates[boardIndex(selected)]=0;savedBoardEpisodes[boardIndex(selected)]=0;
+                        if(fs::exists(personalPath(o,Game(selected))/"latest.json"))saveBoard(size_t(boardIndex(selected)));
                         continue;}
                     if(k->code==sf::Keyboard::Key::S)b.step();
                     if(k->code==sf::Keyboard::Key::P)b.pass();
@@ -517,10 +569,10 @@ void play(const Options& o) {
             if(snake->completed!=savedSnakeTrials){snake->save(personalPath(o,Game::Snake));savedSnakeTrials=snake->completed;}
             window.clear(ink);drawSnake(window,font,*snake);selectors();present();continue;}
         if(selected>=2){const float dt=std::min(.08f,clock.restart().asSeconds());elapsed+=dt;
-            const size_t index=size_t(selected-2);auto& session=*boards[index];session.advance(dt);
+            const size_t index=size_t(boardIndex(selected));auto& session=*boards[index];session.advance(dt);
             if(session.style->observations!=savedPlayerObservations[index] || session.episodes!=savedBoardEpisodes[index] ||
                 session.totalUpdates()>=savedBoardUpdates[index]+64)saveBoard(index);
-            window.clear(ink);drawBoardUI(window,font,*boards[selected-2]);selectors();present();continue;}
+            window.clear(ink);drawBoardUI(window,font,*boards[boardIndex(selected)]);selectors();present();continue;}
         auto& session=*sessions[selected];auto& env=session.env;auto& agent=session.agent;
         auto& ai=session.ai;auto& paused=session.paused;auto& accumulator=session.accumulator;
         auto& gameOverWait=session.gameOverWait;auto& visualPlayer=session.visualPlayer;auto& flash=session.flash;
@@ -543,9 +595,9 @@ void play(const Options& o) {
                 }
                 const auto before=env;
                 const float reward=env.step(lastAction);
-                if(challenge){bool human=rival.phase==ArcadeRival::Human;rival.record(before,lastAction,reward,env,human);
+                if(sharedArcade || challenge){bool human=challenge?rival.phase==ArcadeRival::Human:!ai;rival.record(before,lastAction,reward,env,human);
                     if(human && (rival.humanSteps%32==0 || env.done))rival.save(session.profile);
-                    if(env.done){if(human)rival.humanFinished(env.score);else rival.aiFinished(env.score);}}
+                    if(env.done && challenge){if(human)rival.humanFinished(env.score);else rival.aiFinished(env.score);}}
 
                 history.insert(history.begin(),"t"+std::to_string(reflectedAt)+"  "+actionNames[lastAction]+"  retour "+numeric(reward));
                 if(history.size()>4) history.pop_back();
@@ -670,7 +722,7 @@ void play(const Options& o) {
             text(window,font,"DERNIÈRES ACTIONS / RETOURS OBSERVÉS",932,679,10,{132,151,182});
             for(size_t i=0;i<history.size();++i) text(window,font,history[i],932,699+i*13,10,{174,191,215});
         } else text(window,font,"Entraîner le modèle pour voir ses évaluations.",932,270,11,{158,175,203});
-        text(window,font,"F1–F9   Jeux     ← →   Déplacer     ESPACE   Pause     TAB   Défi / démo     R   Rejouer     N   Nouveau rival",34,782,13,{132,151,182});
+        text(window,font,"F1–F10   Jeux     ← →   Déplacer     ESPACE   Pause     TAB   Défi / démo     R   Rejouer     N   Nouveau rival",34,782,13,{132,151,182});
         if(paused || env.done) {
             panel(window,87,306,462,168,{12,20,38,245},paused?violet:gold);
             text(window,font,paused?"PAUSE":rival.phase==ArcadeRival::Result?rival.outcome():rival.phase==ArcadeRival::Human?"L’IA VA VOUS DÉFIER":env.health==0?"PARTIE PERDUE":rally?"MATCH TERMINÉ":"SECTEUR TERMINÉ",110,330,26,paused?violet:gold);
@@ -681,48 +733,63 @@ void play(const Options& o) {
     }
     json saved=json::array();
     for(const auto& state:sessions) {
-        require(state->agent.fingerprint()==state->fingerprint,"Les poids ont change pendant le jeu");
+        if(!sharedArcade)require(state->agent.fingerprint()==state->fingerprint,"Les poids ont change pendant le jeu");
         saved.push_back({{"game",gameTitle(state->env.game)},{"ticks",state->env.ticks},{"score",state->env.score},{"paused",state->paused},
             {"ai",state->ai},{"game_seed",state->gameSeed},
-            {"weights_frozen",true},{"policy_fingerprint",state->fingerprint},{"personal",state->rival->report()}});
-        if(state->rival->humanSteps)state->rival->save(state->profile);
+            {"weights_frozen",!sharedArcade},{"policy_fingerprint",state->agent.fingerprint()},{"personal",state->rival->report()}});
+        if(state->rival->humanSteps || state->rival->aiSteps)state->rival->save(state->profile);
     }
     for(size_t i=0;i<boards.size();++i)if(boards[i] && (boards[i]->totalMoves || boards[i]->style->observations))saveBoard(i);
     for(int m=0;m<7;++m)if(walkers[m] && walkers[m]->totalSteps)walkers[m]->save(walkerPath(m));
     if(pacman && pacman->totalSteps)pacman->save(personalPath(o,Game::Pacman));
     if(snake && snake->totalSteps)snake->save(personalPath(o,Game::Snake));
     if(breakout && breakout->totalSteps)breakout->save(personalPath(o,Game::Breakout));
+    sharedArcade->save(commonRoot);
     json live=json::array();for(const auto& b:boards)if(b)live.push_back(b->report());
-    if(selected==8){std::cout<<"ARCADE_PLAY_COMPLETE "<<json{{"game","BREAKOUT"},{"breakout",breakout->report()},
+    if(selected==8){std::cout<<"ARCADE_PLAY_COMPLETE "<<json{{"shared_model",sharedArcade->report()},{"game","BREAKOUT"},{"breakout",breakout->report()},
         {"switches",switches},{"sessions",saved},{"board_sessions",live},{"frames",rendered}}.dump()<<'\n';return;}
-    if(selected==7){std::cout<<"ARCADE_PLAY_COMPLETE "<<json{{"game","LOCOMOTION"},{"locomotion",walkers[morphology]->report()},{"frames",rendered}}.dump()<<'\n';return;}
-    if(selected==6){std::cout<<"ARCADE_PLAY_COMPLETE "<<json{{"game","PACMAN"},{"pacman",pacman->report()},{"sessions",saved},{"board_sessions",live},{"frames",rendered}}.dump()<<'\n';return;}
-    if(selected==5){std::cout<<"ARCADE_PLAY_COMPLETE "<<json{{"game","SNAKE"},{"snake",snake->report()},{"sessions",saved},{"board_sessions",live},{"frames",rendered}}.dump()<<'\n';return;}
-    if(selected>=2){std::cout<<"ARCADE_PLAY_COMPLETE "<<json{{"game",gameTitle(Game(selected))},{"switches",switches},{"sessions",saved},
+    if(selected==7){std::cout<<"ARCADE_PLAY_COMPLETE "<<json{{"shared_model",sharedArcade->report()},{"game","LOCOMOTION"},{"locomotion",walkers[morphology]->report()},{"frames",rendered}}.dump()<<'\n';return;}
+    if(selected==6){std::cout<<"ARCADE_PLAY_COMPLETE "<<json{{"shared_model",sharedArcade->report()},{"game","PACMAN"},{"pacman",pacman->report()},{"sessions",saved},{"board_sessions",live},{"frames",rendered}}.dump()<<'\n';return;}
+    if(selected==5){std::cout<<"ARCADE_PLAY_COMPLETE "<<json{{"shared_model",sharedArcade->report()},{"game","SNAKE"},{"snake",snake->report()},{"sessions",saved},{"board_sessions",live},{"frames",rendered}}.dump()<<'\n';return;}
+    if(selected>=2){std::cout<<"ARCADE_PLAY_COMPLETE "<<json{{"shared_model",sharedArcade->report()},{"game",gameTitle(Game(selected))},{"switches",switches},{"sessions",saved},
         {"board_sessions",live},{"snake",snake?snake->report():json(nullptr)},{"breakout",breakout?breakout->report():json(nullptr)},{"frames",rendered},{"live_training",true}}.dump()<<'\n';return;}
     const auto& last=*sessions[selected];
-    std::cout<<"ARCADE_PLAY_COMPLETE "<<json{{"game",gameTitle(last.env.game)},{"switches",switches},{"sessions",saved},{"board_sessions",live},{"snake",snake?snake->report():json(nullptr)},{"breakout",breakout?breakout->report():json(nullptr)},
+    std::cout<<"ARCADE_PLAY_COMPLETE "<<json{{"shared_model",sharedArcade->report()},{"game",gameTitle(last.env.game)},{"switches",switches},{"sessions",saved},{"board_sessions",live},{"snake",snake?snake->report():json(nullptr)},{"breakout",breakout?breakout->report():json(nullptr)},
         {"ai",last.ai},{"paused",last.paused},{"game_seed",last.gameSeed},{"score",last.env.score},{"frames",rendered},
-        {"policy_fingerprint",last.fingerprint},{"weights_frozen",true},
+        {"policy_fingerprint",last.agent.fingerprint()},{"weights_frozen",!sharedArcade},
         {"reflection",(last.available || last.rival->phase!=ArcadeRival::Demo)?last.reflection.toJson():json(nullptr)}}.dump()<<'\n';
 }
+
+#else
+void play(const Options&) {
+    throw std::runtime_error("Ce binaire sans interface necessite --train, --evaluate ou --self-test");
+}
+#endif
 
 } // namespace
 
 int main(int argc,char** argv) {
     framework_log_set_stream(&std::clog,std::getenv("MIMIR_ARCADE_VERBOSE")!=nullptr);
     try {
+        // Release native tensors before process-wide allocator singletons are
+        // destroyed; the shared owner must not survive until static teardown.
+        struct SharedLifetime {~SharedLifetime(){sharedArcade.reset();}} sharedLifetime;
         const Options o=parse(argc,argv);
         if(o.selfTest) selfTest();
-        else if(o.training) train(o.out,o.steps,o.seed,o.resume,o.game);
+        else {
+        sharedArcade=std::make_shared<SharedArcadeModel>(o.seed);
+        const auto commonRoot=o.playerProfile/"shared-v1"/"model";
+        if(fs::exists(commonRoot/"latest.json"))sharedArcade->load(commonRoot);
+        if(o.training) trainShared(o.out,commonRoot,o.steps,o.seed,o.resume,o.game);
         else if(o.evaluation) {
-            Agent agent(o.seed,o.game); agent.load(o.out/"policy");
+            Agent agent(o.seed,o.game);require(sharedArcade->loaded,"Aucun modele commun sauvegarde a evaluer");
             const auto before=agent.fingerprint();
             std::cout<<json{{"trained",evaluate(&agent,200,2000000,true).toJson()},
                 {"raw_dqn",evaluate(&agent,200,2000000).toJson()},
                 {"random",evaluate(nullptr,200,2000000,false,o.game).toJson()}}.dump(2)<<'\n';
             require(before==agent.fingerprint(),"Evaluation non gelee");
         } else play(o);
+        }
         return 0;
     } catch(const std::exception& e) { std::cerr<<"[arcade] "<<e.what()<<'\n'; return 1; }
 }

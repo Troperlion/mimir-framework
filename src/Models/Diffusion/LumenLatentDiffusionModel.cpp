@@ -1,11 +1,15 @@
 #include "LumenLatentDiffusionModel.hpp"
+#include "Sampling/Registry.hpp"
 #include "Models/Vision/VAEConvModel.hpp"
 #include "Models/Registry/ModelArchitectures.hpp"
 #include "Serialization/Serialization.hpp"
 #include "training/BBoxSupervision.hpp"
+#include "training/LumenAnnotation.hpp"
 #include "runtimes/ops_loss_and_grad.hpp"
+#include "Planning/ExecutionCalibration.hpp"
 
 #include <algorithm>
+#include <chrono>
 #include <cmath>
 #include <filesystem>
 #include <limits>
@@ -160,9 +164,20 @@ double correlation(const std::vector<float>& left, const std::vector<float>& rig
 std::unordered_map<std::string, float> diffusionDiagnostics(
     const std::vector<float>& prediction,
     const std::vector<float>& target) {
+    if (prediction.size() != target.size() || target.empty())
+        throw std::invalid_argument("Lumen: invalid epsilon diagnostic shapes");
     std::unordered_map<std::string, float> metrics;
     const DistributionMoments prediction_moments = distributionMoments(prediction);
     const DistributionMoments target_moments = distributionMoments(target);
+    const double prediction_energy = prediction_moments.variance +
+        prediction_moments.mean * prediction_moments.mean;
+    const double target_energy = target_moments.variance + target_moments.mean * target_moments.mean;
+    double dot = 0.;
+    for (size_t i = 0; i < prediction.size(); ++i) dot += double(prediction[i]) * target[i];
+    metrics["epsilon_zero_mse"] = static_cast<float>(target_energy);
+    metrics["epsilon_rms"] = static_cast<float>(std::sqrt(std::max(0., prediction_energy)));
+    metrics["epsilon_cosine"] = static_cast<float>(dot / target.size() /
+        std::max(1e-12, std::sqrt(std::max(0., prediction_energy * target_energy))));
     const double prediction_variance = std::max(prediction_moments.variance, 1e-12);
     const double target_variance = std::max(target_moments.variance, 1e-12);
     const double mean_delta = target_moments.mean - prediction_moments.mean;
@@ -199,8 +214,8 @@ DiffusionLoss diffusionLoss(const std::vector<float>& prediction,
     RuntimeLossGrad::PixelLossOptions options;
     options.weights=weights;options.relations=relations;
     DiffusionLoss result;
-    // Keep epsilon prediction on MSE. The runtime owns both its scalar value
-    // and its VJP, including spatial weights and relational supervision.
+    // Both prediction modes use native MSE on their own target (epsilon or
+    // clean calibrated latent), including spatial weights and relations.
     result.objective=RuntimeLossGrad::pixel_loss_and_grad(prediction,target,"mse",options);
     const bool weighted=weights || (relations && !relations->empty());
     result.mse_unweighted=static_cast<float>(weighted
@@ -214,6 +229,43 @@ DiffusionLoss diffusionLoss(const std::vector<float>& prediction,
 LumenLatentDiffusionModel::LumenLatentDiffusionModel() {
     setModelName("LumenLatentDiffusionModel");
     setHasEncoder(false);
+}
+
+MimirViz::ComponentUsages LumenLatentDiffusionModel::componentUsage() const {
+    auto result=Model::componentUsage();
+    auto add=[&](const Model* model,const char* name,double elapsed) {
+        if(!model)return;
+        MimirViz::ComponentUsage total;
+        for(const auto& entry:model->componentUsage())total.add(entry.second);
+        total.forward_ms=elapsed;total.backward_ms=0;
+        result[name].add(total);
+    };
+    add(vae_encoder_.get(),"VAEConv encodeur",encoder_usage_ms_);
+    for(const auto& entry:vae_encoder_skips_)result["VAEConv encodeur"].buffers_bytes+=entry.second.capacity()*sizeof(float);
+    add(vae_decoder_.get(),"VAEConv decodeur",decoder_usage_ms_);
+    return result;
+}
+
+MimirViz::ComponentUsages LumenLatentDiffusionModel::componentUsageDetails() const {
+    auto result=Model::componentUsageDetails();
+    auto append=[&](const Model* model,const std::string& name,double elapsed) {
+        if(!model)return;
+        double attributed=0;
+        for(const auto& entry:model->componentUsageDetails()) {
+            auto detail=entry.second;
+            detail.backward_ms=0;
+            if(elapsed==0)detail.forward_ms=0;
+            attributed+=detail.forward_ms;
+            const auto slash=entry.first.find('/');
+            result[name+"/externe/"+entry.first.substr(slash==std::string::npos?0:slash+1)].add(detail);
+        }
+        if(elapsed>attributed)result[name+"/externe/Autres appels et orchestration"].forward_ms+=elapsed-attributed;
+    };
+    append(vae_encoder_.get(),"VAEConv encodeur",encoder_usage_ms_);
+    append(vae_decoder_.get(),"VAEConv decodeur",decoder_usage_ms_);
+    for(const auto& entry:vae_encoder_skips_)
+        result["VAEConv encodeur/Skips/"+entry.first].buffers_bytes+=entry.second.capacity()*sizeof(float);
+    return result;
 }
 
 std::optional<Model::TrainStepResult> LumenLatentDiffusionModel::trainStep(
@@ -241,7 +293,9 @@ std::optional<Model::TrainStepResult> LumenLatentDiffusionModel::trainStep(
     std::unordered_map<std::string, std::vector<float>> float_inputs;
     for (const auto& [name, values] : request.float_inputs) {
         if (values == nullptr) return std::nullopt;
-        float_inputs.emplace(name, *values);
+        // Loss-only supervision must never become a forward input or a
+        // materialized graph tensor visible to the denoiser.
+        if (name != "clean_latent_target") float_inputs.emplace(name, *values);
     }
     std::unordered_map<std::string, std::vector<int>> int_inputs;
     for (const auto& [name, values] : request.int_inputs) {
@@ -256,17 +310,36 @@ std::optional<Model::TrainStepResult> LumenLatentDiffusionModel::trainStep(
 
     TrainStepResult result;
     result.metrics = diffusionDiagnostics(prediction, *request.target);
-    auto loss=diffusionLoss(prediction,*request.target,request.loss_weights,request.relations);
+    const bool predicts_clean = cfg_.prediction_type == "sample";
+    std::vector<float> clean_target;
+    if (predicts_clean) {
+        const auto& noisy = getTensor("__input__");
+        const auto& signal = getTensor("diffusion_signal_scale");
+        const auto& sigma = getTensor("diffusion_noise_scale");
+        const auto clean = request.float_inputs.find("clean_latent_target");
+        if (clean != request.float_inputs.end() && clean->second->size() != prediction.size())
+            throw std::invalid_argument("Lumen: clean latent target size mismatch");
+        clean_target.resize(prediction.size());
+        for (size_t i=0;i<clean_target.size();++i) {
+            const float target_clean = clean != request.float_inputs.end() ? clean->second->at(i) :
+                (noisy.at(i)-sigma.at(i)*request.target->at(i))/signal.at(i);
+            clean_target[i] = target_clean;
+        }
+    }
+    auto loss=diffusionLoss(predicts_clean ? getTensor("lumen/dit/prediction") : prediction,
+        predicts_clean ? clean_target : *request.target,request.loss_weights,request.relations);
     result.loss=static_cast<float>(loss.objective.loss);
     result.metrics["relation_loss"]=static_cast<float>(loss.objective.relation_loss);
     std::vector<float> loss_gradient=std::move(loss.objective.grad);
     result.metrics["relation_count"] = request.relations ? static_cast<float>(request.relations->size()) : 0.0f;
-    result.metrics["mse_unweighted"]=loss.mse_unweighted;
-    result.metrics["mse"] = result.loss;
+    result.metrics["mse_unweighted"]=predicts_clean ?
+        static_cast<float>(RuntimeLossGrad::pixel_loss_and_grad(prediction,*request.target,"mse").loss) : loss.mse_unweighted;
+    result.metrics["mse"] = predicts_clean ? result.metrics["mse_unweighted"] : result.loss;
+    result.metrics["prediction_mse"] = loss.mse_unweighted;
     if (request.mode == TrainStepMode::Accumulate && request.grad_scale != 1.0f) {
         for (float& gradient : loss_gradient) gradient *= request.grad_scale;
     }
-    backwardPassFromTensor(loss_gradient, "x");
+    backwardPassFromTensor(loss_gradient, predicts_clean ? "lumen/dit/prediction" : "x");
 
     double gradient_sum = 0.0;
     for (const Layer& layer : getLayers()) {
@@ -376,6 +449,23 @@ static void adaptLumenConfigToVaeCheckpoint(
     }
 }
 
+static void publishVaeConfig(nlohmann::json& config, const LumenLatentDiffusionModel::Config& cfg) {
+    // Serialize the effective frozen codec, not the caller's stale defaults.
+    config["vae_base_channels"] = cfg.vae_base_channels;
+    config["vae_stochastic_latent"] = cfg.vae_stochastic_latent;
+    config["vae_resnet"] = cfg.vae_resnet;
+    config["vae_attention"] = cfg.vae_attention;
+    config["vae_use_skip_connections"] = cfg.vae_use_skip_connections;
+    config["vae_use_encoder_prior"] = cfg.vae_use_encoder_prior;
+    config["vae_enc_norm"] = cfg.vae_enc_norm;
+    config["vae_dec_norm"] = cfg.vae_dec_norm;
+    config["vae_enc_gn_groups"] = cfg.vae_enc_gn_groups;
+    config["vae_dec_gn_groups"] = cfg.vae_dec_gn_groups;
+    config["vae_attn_heads"] = cfg.vae_attn_heads;
+    config["vae_attn_max_tokens"] = cfg.vae_attn_max_tokens;
+    config["vae_resnet_max_tokens"] = cfg.vae_resnet_max_tokens;
+}
+
 bool LumenLatentDiffusionModel::InitVizTips() {
     clearVizTipsRegistry();
     // Keep canonical layer labels so graph selection and tensor picking stay linked.
@@ -385,10 +475,23 @@ bool LumenLatentDiffusionModel::InitVizTips() {
         if (name == "lumen/output/z") tip = "role=model_output tensor=z | reconstructed image";
         else if (name == "lumen/text/token_embedding") tip = "Prompt/tokens";
         else if (name == "lumen/text/final_norm") tip = "Prompt/context";
+        else if (layer.output == "lumen/text/context") tip = "Prompt/context";
+        else if (name == "lumen/text/causal/causal_lm/token_embedding" ||
+                 name == "lumen/text_vae/vae_text/tok_emb" || name == "lumen/t5/t5/shared") tip = "Prompt/tokens";
+        else if (name == "lumen/text/causal/causal_lm/final_hidden" ||
+                 name == "lumen/text/causal/causal_lm/final_norm") tip = "Prompt/causal_features";
+        else if (name == "lumen/text_vae/vae_text/mu") tip = "Prompt/VAEText_mu";
+        else if (name == "lumen/t5/t5/encoder/final_norm") tip = "Prompt/T5_features";
+        else if (name.rfind("lumen/text/causal/", 0) == 0 &&
+                 (layer.type_enum == LayerType::GatedDeltaNet || layer.type_enum == LayerType::GatedQueryAttention))
+            tip = "Prompt/causal_attention";
         else if (name == "lumen/time/output") tip = "Diffusion/time_condition";
+        else if (name == "lumen/time/block_projection") tip = "Diffusion/time_per_block";
+        else if (name == "lumen/reconstruction/clean_latent") tip = "Diffusion/clean_latent";
         else if (name == "lumen/dit/patch_embed") tip = "DiT/latent_patches";
         else if (name == "lumen/dit/final_norm") tip = "DiT/features";
-        else if (name == "lumen/dit/unpatchify") tip = "DiT/epsilon_latent";
+        else if (name == "lumen/dit/unpatchify") tip = cfg_.prediction_type == "sample" ? "DiT/clean_latent" : "DiT/epsilon_latent";
+        else if (name == "lumen/dit/epsilon") tip = "DiT/epsilon_latent";
         else if (name.rfind("lumen/dit/block", 0) == 0) {
             const auto slash = name.find('/', std::string("lumen/dit/").size());
             const auto block = name.substr(std::string("lumen/dit/").size(), slash - std::string("lumen/dit/").size());
@@ -398,24 +501,25 @@ bool LumenLatentDiffusionModel::InitVizTips() {
         }
         if (!tip.empty()) registerVizTip(name, tip);
     }
+    // Keep every registered graph tip together with the existing validation
+    // triptych, four residuals, decoded prediction and reference (nine frames).
+    // The historical twelve-frame default otherwise evicts these in sequence.
+    if (viz_taps_max_frames_ > 0)
+        viz_taps_max_frames_ = std::max(viz_taps_max_frames_,
+            static_cast<int>(viz_tips_by_layer_name_.size()) + 9);
     return true;
 }
 
 bool LumenLatentDiffusionModel::UpdateVizTips(const Layer& layer, VizFrame& frame) {
     const bool selected = Model::UpdateVizTips(layer, frame);
     if (!selected) return false;
-    if (layer.name == "lumen/output/z" && cfg_.image_c == 3 && !layer.inputs.empty() && hasTensor(layer.inputs[0])) {
-        const auto& image = getTensor(layer.inputs[0]);
-        if (image.size() == size_t(cfg_.image_w) * cfg_.image_h * 3)
-            frame = rgbTip(cfg_.image_w, cfg_.image_h, getVizTapsMaxSide(), frame.label,
-                "z: single-pass reconstructed RGB [-1,1]", [&](size_t i) { return image[i]; }, decodedColour);
-        return true;
-    }
-    if (layer.name.rfind("lumen/text/", 0) == 0) {
+    if (layer.name.rfind("lumen/text/", 0) == 0 || layer.name.rfind("lumen/text_vae/", 0) == 0 ||
+        layer.name.rfind("lumen/t5/", 0) == 0) {
         frame.tensor_info += " | prompt_tokens=" + std::to_string(
-            modelConfig.value("text_active_seq_len", cfg_.text_seq_len));
+            hasTensorInt("text_ids") ? getTensorInt("text_ids").size() :
+                size_t(modelConfig.value("text_active_seq_len", cfg_.text_seq_len)));
     } else if (layer.name == "lumen/dit/unpatchify") {
-        frame.tensor_info += " | epsilon CHW " + std::to_string(cfg_.latent_c) + "x" +
+        frame.tensor_info += std::string(cfg_.prediction_type == "sample" ? " | clean latent CHW " : " | epsilon CHW ") + std::to_string(cfg_.latent_c) + "x" +
             std::to_string(cfg_.latent_h) + "x" + std::to_string(cfg_.latent_w);
     } else if (layer.name.rfind("lumen/dit/block", 0) == 0) {
         frame.tensor_info += " | latent_patch_grid=" +
@@ -423,6 +527,16 @@ bool LumenLatentDiffusionModel::UpdateVizTips(const Layer& layer, VizFrame& fram
             std::to_string(cfg_.latent_w / cfg_.patch_size);
     }
     return true;
+}
+
+bool LumenLatentDiffusionModel::UpdateVizTips(const Layer& layer, VizFrame& frame,
+    const std::vector<float>& output) {
+    const bool selected=UpdateVizTips(layer,frame);
+    if(selected && layer.name=="lumen/output/z" && cfg_.image_c==3 &&
+       output.size()==size_t(cfg_.image_w)*cfg_.image_h*3)
+        frame=rgbTip(cfg_.image_w,cfg_.image_h,getVizTapsMaxSide(),frame.label,
+            "z: single-pass reconstructed RGB [-1,1]",[&](size_t i){return output[i];},decodedColour);
+    return selected;
 }
 
 void LumenLatentDiffusionModel::addDiffusionVizTips(
@@ -457,15 +571,18 @@ void LumenLatentDiffusionModel::addDiffusionComparisonVizTips(
     if (!isVizTapsEnabled() || cfg_.image_c != 3) return;
     const size_t count = static_cast<size_t>(cfg_.image_w) * cfg_.image_h * 3;
     if (oracle_image.size() != count || noisy_baseline_image.size() != count || predicted_image.size() != count) return;
-    auto emit = [&](const char* name, const std::vector<float>& image) {
-        const std::string label = std::string("diffusion/compare/") + name + " | timestep=" + std::to_string(timestep);
+    auto emit = [&](const char* name, const std::vector<float>& image, bool sampled = false) {
+        const std::string suffix = sampled ? " | from_noise | steps=" +
+            std::to_string(modelConfig.value("validation_sample_steps", std::min(30, cfg_.diffusion_steps))) :
+            " | timestep=" + std::to_string(timestep);
+        const std::string label = std::string("diffusion/compare/") + name + suffix;
         addVizTapFrame(rgbTip(cfg_.image_w, cfg_.image_h, getVizTapsMaxSide(), label,
-            "decoded latent [-1,1] | timestep=" + std::to_string(timestep),
+            (sampled ? "sampled from Gaussian noise [-1,1]" : "decoded latent [-1,1]") + suffix,
             [&](size_t i) { return image[i]; }, decodedColour));
     };
     emit("A_oracle_decode_z0", oracle_image);
     emit("B_noisy_baseline", noisy_baseline_image);
-    emit("C_model_decode_z0_pred", predicted_image);
+    emit("C_model_decode_z0_pred", predicted_image, true);
 }
 
 void LumenLatentDiffusionModel::buildFromConfig(const Config& cfg) {
@@ -669,9 +786,15 @@ void LumenLatentDiffusionModel::appendReconstructionGraph() {
         layer->output = name;
     };
     const std::string root = "lumen/reconstruction/";
-    binary(root + "scaled_epsilon", "Multiply", "x", "diffusion_noise_scale");
-    binary(root + "signal", "Subtract", "__input__", root + "scaled_epsilon");
-    binary(root + "clean_latent", "Divide", root + "signal", "diffusion_signal_scale");
+    if (cfg_.prediction_type == "sample") {
+        push(root + "clean_latent", "Identity", 0);
+        auto* clean=getLayerByName(root + "clean_latent");
+        clean->inputs={"lumen/dit/prediction"};clean->output=root + "clean_latent";
+    } else {
+        binary(root + "scaled_epsilon", "Multiply", "x", "diffusion_noise_scale");
+        binary(root + "signal", "Subtract", "__input__", root + "scaled_epsilon");
+        binary(root + "clean_latent", "Divide", root + "signal", "diffusion_signal_scale");
+    }
     std::string image;
     if (vae_decoder_) {
         binary(root + "unscaled", "Divide", root + "clean_latent", "vae_decode_scale");
@@ -716,7 +839,7 @@ void LumenLatentDiffusionModel::appendReconstructionGraph() {
     modelConfig["output_tensor"] = "z";
     modelConfig["diffusion_prediction_tensor"] = "x";
     modelConfig["output_dim"] = cfg_.image_w * cfg_.image_h * cfg_.image_c;
-    modelConfig["architecture_version"] = 5;
+    modelConfig["architecture_version"] = 7;
     modelConfig["graph_bindings"]["model_output"] = {{"model", "lumen"}, {"output", "z"}};
 }
 
@@ -750,8 +873,15 @@ LumenLatentDiffusionModel::TrainStats LumenLatentDiffusionModel::trainDiffusionS
     float learning_rate,
     const json* annotation,
     float bbox_loss_weight,
-    bool drop_conditioning
+    bool drop_conditioning,
+    const std::vector<unsigned char>* mask,
+    bool text_only
 ) {
+    // Reuse the framework's bounded, independent-row CPU policy. Without
+    // calibration, the router otherwise defaults every fallback to one worker.
+    Mimir::Planning::ExecutionPolicy::VaeCpuMatmulScope cpu_parallel(
+        modelConfig.value("lumen_cpu_parallel_matmul",true) && !Mimir::Planning::Calibration::enabled());
+    encoder_usage_ms_=decoder_usage_ms_=0;
     applyRuntimeConfiguration();
     if (!std::isfinite(learning_rate) || learning_rate <= 0.f)
         throw std::invalid_argument("Lumen: learning rate must be positive");
@@ -762,15 +892,21 @@ LumenLatentDiffusionModel::TrainStats LumenLatentDiffusionModel::trainDiffusionS
     const int timestep = example.timestep;
     const int context_dim = std::max(8, cfg_.hidden_size);
     const std::vector<float> timestep_embedding = timestepEmbedding(timestep, context_dim);
-    const std::vector<int> text_ids = (drop_conditioning ? promptIds("") : conditionedPromptIds(prompt,annotation));
-    const auto bbox_weights=BBoxSupervision::makeWeights(annotation,cfg_.latent_w,cfg_.latent_h,
+    const auto caption = LumenAnnotation::trainingCaption(prompt, annotation, seed);
+    const bool caption_only = text_only && caption.find_first_not_of(" \t\r\n") != std::string::npos;
+    const std::vector<int> text_ids = drop_conditioning ? promptIds("") :
+        (caption_only ? promptIds(caption) : conditionedPromptIds(caption, annotation));
+    auto bbox_weights=BBoxSupervision::makeWeights(annotation,cfg_.latent_w,cfg_.latent_h,
         cfg_.latent_c,BBoxSupervision::Layout::CHW,bbox_loss_weight, &modelConfig);
+    BBoxSupervision::combineMask(bbox_weights,LumenAnnotation::maskWeights(mask,cfg_.image_w,cfg_.image_h,
+        cfg_.latent_w,cfg_.latent_h,cfg_.latent_c));
     TrainStepRequest request;
     if (!bbox_weights.values.empty()) request.loss_weights=&bbox_weights.values;
     request.relations=&bbox_weights.relations;
     request.float_inputs = {{"__input__", &noisy_latent}, {"timestep", &timestep_embedding}};
     request.int_inputs = {{"text_ids", &text_ids}};
     request.target = &noise;
+    request.float_inputs["clean_latent_target"] = &clean_latent;
     request.optimizer = &optimizer;
     request.learning_rate = learning_rate;
     const DiffusionSchedule schedule(cfg_);
@@ -789,9 +925,16 @@ LumenLatentDiffusionModel::TrainStats LumenLatentDiffusionModel::trainDiffusionS
         const auto it = step_result->metrics.find(name);
         return it != step_result->metrics.end() ? it->second : 0.0f;
     };
+    stats.text_only_conditioning = caption_only && !drop_conditioning;
     stats.loss = step_result->loss;
     stats.mse = metric("mse");
     stats.mse_unweighted = metric("mse_unweighted");
+    stats.epsilon_zero_mse = metric("epsilon_zero_mse");
+    stats.epsilon_rms = metric("epsilon_rms");
+    stats.epsilon_cosine = metric("epsilon_cosine");
+    stats.mask_pixels=mask?mask->size():0;
+    stats.context_tokens=hasTensorInt("text_ids") ? getTensorInt("text_ids").size() :
+        modelConfig.value("text_active_seq_len",size_t(cfg_.text_seq_len));
     stats.skeleton_region_count=bbox_weights.skeleton_region_count;
     stats.relation_count=bbox_weights.relation_count;
     stats.bbox_count=bbox_weights.bbox_count;
@@ -815,8 +958,14 @@ LumenLatentDiffusionModel::TrainStats LumenLatentDiffusionModel::validateDiffusi
     const std::string& prompt,
     unsigned int seed,
     const json* annotation,
-    float bbox_loss_weight
+    float bbox_loss_weight,
+    const std::vector<unsigned char>* mask
 ) {
+    // Reuse the framework's bounded, independent-row CPU policy. Without
+    // calibration, the router otherwise defaults every fallback to one worker.
+    Mimir::Planning::ExecutionPolicy::VaeCpuMatmulScope cpu_parallel(
+        modelConfig.value("lumen_cpu_parallel_matmul",true) && !Mimir::Planning::Calibration::enabled());
+    encoder_usage_ms_=decoder_usage_ms_=0;
     applyRuntimeConfiguration();
     const auto example = prepareExample(rgb_image, seed);
     const auto& clean_latent = example.clean;
@@ -831,22 +980,51 @@ LumenLatentDiffusionModel::TrainStats LumenLatentDiffusionModel::validateDiffusi
         {{"__input__", noisy_latent},
          {"timestep", timestepEmbedding(timestep, context_dim)},
          {"diffusion_signal_scale", {signal_scale}}, {"diffusion_noise_scale", {noise_scale}}},
-        {{"text_ids", conditionedPromptIds(prompt,annotation)}}, false);
+        {{"text_ids", conditionedPromptIds(LumenAnnotation::trainingCaption(prompt,annotation,0),annotation)}}, false);
     const auto prediction = getTensor("x");
+    const auto clean_prediction = cfg_.prediction_type != "epsilon" ? getTensor("lumen/dit/prediction") : std::vector<float>{};
     if (prediction.size() != noise.size()) {
         throw std::runtime_error("LumenLatentDiffusionModel: validation output size mismatch");
     }
-    std::vector<float> predicted_clean(prediction.size());
     std::vector<float> noisy_baseline(prediction.size());
-    for (size_t index = 0; index < prediction.size(); ++index) {
-        predicted_clean[index] =
-            (noisy_latent[index] - noise_scale * prediction[index]) / signal_scale;
+    for (size_t index = 0; index < prediction.size(); ++index)
         noisy_baseline[index] = noisy_latent[index] / signal_scale;
+    const size_t context_tokens = hasTensorInt("text_ids") ? getTensorInt("text_ids").size() :
+        modelConfig.value("text_active_seq_len",size_t(cfg_.text_seq_len));
+    // Keep teacher-forced epsilon diagnostics separate from annotation-to-image
+    // validation. The sampled reconstruction starts from independent Gaussian
+    // noise; generate() decodes without any target-image encoder skip features.
+    const std::vector<float> oracle_image = decodeImage(clean_latent, true);
+    const std::vector<float> noisy_baseline_image = decodeImage(noisy_baseline, true);
+    const auto caption = LumenAnnotation::trainingCaption(prompt, annotation, 0);
+    // Validate the same context-length contract as the training conditioner.
+    (void)conditionedPromptIds(caption, annotation);
+    const auto context = BBoxSupervision::groundedPrompt(caption, annotation);
+    Mimir::Sampling::Options validation_sampling;
+    const Mimir::Sampling::Options* selected_sampling=nullptr;
+    if(modelConfig.contains("validation_sampler") || modelConfig.contains("validation_scheduler")) {
+        json override=json::object();
+        if(modelConfig.contains("validation_sampler"))override["sampler"]=modelConfig["validation_sampler"];
+        if(modelConfig.contains("validation_scheduler"))override["scheduler"]=modelConfig["validation_scheduler"];
+        if(modelConfig.contains("validation_sampler_eta"))override["eta"]=modelConfig["validation_sampler_eta"];
+        validation_sampling=Mimir::Sampling::Registry::resolve(modelConfig,override);
+        selected_sampling=&validation_sampling;
     }
-    const std::vector<float> reconstructed = hasTensor("z") ? getTensor("z") : decodeImage(predicted_clean, true);
+    const bool has_description = caption.find_first_not_of(" \t\r\n") != std::string::npos;
+    std::vector<float> text_reconstructed;
+    if (has_description && context != caption) {
+        (void)generate(caption, static_cast<int>(seed & 0x7fffffffU),
+            modelConfig.value("validation_sample_steps", std::min(30, cfg_.diffusion_steps)),
+            modelConfig.value("validation_guidance", 1.0f), {}, selected_sampling);
+        text_reconstructed = getTensor("z");
+    }
+    clearVizTaps();
+    (void)generate(context, static_cast<int>(seed & 0x7fffffffU),
+        modelConfig.value("validation_sample_steps", std::min(30, cfg_.diffusion_steps)),
+        modelConfig.value("validation_guidance", 1.0f), {}, selected_sampling);
+    const std::vector<float> reconstructed = getTensor("z");
+    modelConfig["lumen_validation_conditioning"] = "annotations_to_image";
     if (isVizTapsEnabled()) {
-        const std::vector<float> oracle_image = decodeImage(clean_latent, true);
-        const std::vector<float> noisy_baseline_image = decodeImage(noisy_baseline, true);
         addDiffusionComparisonVizTips(
             oracle_image,
             noisy_baseline_image,
@@ -863,25 +1041,48 @@ LumenLatentDiffusionModel::TrainStats LumenLatentDiffusionModel::validateDiffusi
     }
     const auto reconstruction_mae=RuntimeLossGrad::pixel_loss_and_grad(generated_image,target_image,"mae");
     const auto reconstruction_mse=RuntimeLossGrad::pixel_loss_and_grad(generated_image,target_image,"mse");
-    const auto bbox_weights=BBoxSupervision::makeWeights(annotation,cfg_.latent_w,cfg_.latent_h,
+    auto bbox_weights=BBoxSupervision::makeWeights(annotation,cfg_.latent_w,cfg_.latent_h,
         cfg_.latent_c,BBoxSupervision::Layout::CHW,bbox_loss_weight, &modelConfig);
-    const auto loss=diffusionLoss(prediction,noise,
+    BBoxSupervision::combineMask(bbox_weights,LumenAnnotation::maskWeights(mask,cfg_.image_w,cfg_.image_h,
+        cfg_.latent_w,cfg_.latent_h,cfg_.latent_c));
+    std::vector<float> clean_target;
+    if (cfg_.prediction_type != "epsilon") {
+        clean_target=clean_latent;
+    }
+    const auto loss=diffusionLoss(clean_target.empty() ? prediction : clean_prediction,
+        clean_target.empty() ? noise : clean_target,
         bbox_weights.values.empty()?nullptr:&bbox_weights.values,&bbox_weights.relations);
     TrainStats stats;
     stats.loss=static_cast<float>(loss.objective.loss);
-    stats.mse_unweighted=loss.mse_unweighted;
+    stats.mse_unweighted=clean_target.empty() ? loss.mse_unweighted :
+        static_cast<float>(RuntimeLossGrad::pixel_loss_and_grad(prediction,noise,"mse").loss);
     stats.relation_loss=static_cast<float>(loss.objective.relation_loss);
+    stats.mask_pixels=mask?mask->size():0;
+    stats.context_tokens=context_tokens;
     stats.skeleton_region_count=bbox_weights.skeleton_region_count;
     stats.relation_count=bbox_weights.relation_count;
     stats.bbox_count=bbox_weights.bbox_count; stats.bbox_loss_weight=bbox_weights.strength;
-    stats.mse = stats.loss;
+    stats.mse = clean_target.empty() ? stats.loss : stats.mse_unweighted;
     const auto diagnostics = diffusionDiagnostics(prediction, noise);
+    stats.epsilon_zero_mse = diagnostics.at("epsilon_zero_mse");
+    stats.epsilon_rms = diagnostics.at("epsilon_rms");
+    stats.epsilon_cosine = diagnostics.at("epsilon_cosine");
     stats.kl = diagnostics.at("kl");
     stats.wasserstein = diagnostics.at("wasserstein");
     stats.entropy_diff = diagnostics.at("entropy_diff");
     stats.moment_mismatch = diagnostics.at("moment_mismatch");
     stats.spatial_coherence = diagnostics.at("spatial_coherence");
     stats.temporal_consistency = diagnostics.at("temporal_consistency");
+    stats.has_text_description = has_description;
+    // Compare plain-prompt generation with the same held-out target and seed.
+    if (text_reconstructed.empty()) text_reconstructed = reconstructed;
+    double text_mae=0, text_mse=0;
+    for (size_t i=0; i<text_reconstructed.size(); ++i) {
+        const double error=std::clamp(double(text_reconstructed[i])*.5+.5,0.,1.)-target_image[i];
+        text_mae+=std::abs(error);text_mse+=error*error;
+    }
+    stats.text_reconstruction_mae=float(text_mae/text_reconstructed.size());
+    stats.text_reconstruction_mse=float(text_mse/text_reconstructed.size());
     stats.reconstruction_mae=static_cast<float>(reconstruction_mae.loss);
     stats.reconstruction_mse=static_cast<float>(reconstruction_mse.loss);
     stats.timestep = timestep;
@@ -889,7 +1090,15 @@ LumenLatentDiffusionModel::TrainStats LumenLatentDiffusionModel::validateDiffusi
 }
 
 void LumenLatentDiffusionModel::buildInto(Model& model, const Config& cfg) {
+    if (cfg.prediction_type != "epsilon" && cfg.prediction_type != "sample")
+        throw std::invalid_argument("Lumen: prediction_type must be epsilon or sample");
+    if (!std::isfinite(cfg.residual_gate_init) || cfg.residual_gate_init <= 0.f ||
+        cfg.residual_gate_init > 1.f)
+        throw std::invalid_argument("Lumen: residual_gate_init must be finite and in (0, 1]");
+    const auto selected_sampling=Mimir::Sampling::Registry::resolve({{"sampler",cfg.sampler},{"scheduler",cfg.scheduler}});
     model.getMutableLayers().clear();
+    model.modelConfig["sampler"]=Mimir::Sampling::name(selected_sampling.sampler);
+    model.modelConfig["scheduler"]=Mimir::Sampling::name(selected_sampling.scheduler);
     model.setModelName("LumenLatentDiffusionModel");
     model.modelConfig["type"] = "lumen_diffusion";
     model.modelConfig["task"] = "text_to_image_rgb_diffusion_transformer";
@@ -918,12 +1127,16 @@ void LumenLatentDiffusionModel::buildInto(Model& model, const Config& cfg) {
     model.modelConfig["latent_h"] = latent_h;
     model.modelConfig["latent_c"] = latent_c;
     model.modelConfig["architecture"] = "dit_latent_vae_conv";
-    model.modelConfig["architecture_version"] = 4;
-    model.modelConfig["time_projection_layout"] = "packed_per_block";
+    model.modelConfig["architecture_version"] = cfg.prediction_type != "epsilon" ? 8 : 7;
+    model.modelConfig["residual_gate_init"] = cfg.residual_gate_init;
+    model.modelConfig["constant_initializers"] = json::object();
+    model.modelConfig["initialize_from_layer_weights"] = true;
+    model.modelConfig["time_projection_layout"] = "normalized_gated_per_block";
     model.modelConfig["viz_registered_tips_only"] = true;
     model.modelConfig["preview_source"] = "validation";
-    model.modelConfig["prediction_type"] = "epsilon";
-    model.modelConfig["sampler"] = "ddim";
+    model.modelConfig["prediction_type"] = cfg.prediction_type;
+    if (cfg.prediction_type != "epsilon")
+        model.modelConfig["zero_initialized_layers"] = json::array({"lumen/dit/patch_output"});
     model.modelConfig["patch_size"] = patch_size;
     model.modelConfig["patch_tokens"] = patch_tokens;
     model.modelConfig["hidden_size"] = context_dim;
@@ -950,6 +1163,7 @@ void LumenLatentDiffusionModel::buildInto(Model& model, const Config& cfg) {
     model.modelConfig["vae_latent_detail_path"] = cfg.vae_latent_detail_path;
     model.modelConfig["vae_latent_context_channels"] = cfg.vae_latent_context_channels;
     model.modelConfig["vae_logvar_head_bias"] = cfg.vae_logvar_head_bias;
+    publishVaeConfig(model.modelConfig,cfg);
     model.modelConfig["vae_calibrated"] =
         std::isfinite(cfg.vae_scale) && cfg.vae_scale > 0.0f;
     model.modelConfig["input_dim"] = latent_w * latent_h * latent_c;
@@ -991,9 +1205,63 @@ void LumenLatentDiffusionModel::buildInto(Model& model, const Config& cfg) {
     };
 
     std::string context;
-    if (!cfg.text_t5_checkpoint.empty() && !cfg.text_vae_checkpoint.empty())
-        throw std::invalid_argument("Lumen: choose T5 or VAEText, not both");
-    if (!cfg.text_t5_checkpoint.empty()) {
+    if (int(!cfg.text_causal_checkpoint.empty()) + int(!cfg.text_t5_checkpoint.empty()) +
+        int(!cfg.text_vae_checkpoint.empty()) > 1)
+        throw std::invalid_argument("Lumen: choose a single pretrained text encoder");
+    if (!cfg.text_causal_checkpoint.empty()) {
+        Model metadata;
+        Mimir::Serialization::LoadOptions options;
+        options.format = Mimir::Serialization::CheckpointFormat::RawFolder;
+        options.load_optimizer = false; options.load_tokenizer = false; options.load_encoder = false;
+        options.metadata_only = true;
+        std::string error;
+        if (!Mimir::Serialization::load_checkpoint(metadata, cfg.text_causal_checkpoint, options, &error))
+            throw std::runtime_error("Lumen: cannot read CausalLM checkpoint: " + error);
+        auto config = metadata.modelConfig;
+        if (config.value("type", std::string()) != "causal_lm" || config.value("vocab_size", 0) != vocab)
+            throw std::runtime_error("Lumen: incompatible CausalLM vocabulary or architecture");
+        if (cfg.reflection && config.value("reflection_steps", 0) < 1)
+            throw std::runtime_error("Lumen: reflection requires trained CausalLM reflection layers");
+        const int dim = config.at("d_model").get<int>();
+        auto encoder = ModelArchitectures::create("causal_lm", config);
+        encoder->allocateParams();
+        options.metadata_only = false; options.apply_model_config = false;
+        if (!Mimir::Serialization::load_checkpoint(*encoder, cfg.text_causal_checkpoint, options, &error))
+            throw std::runtime_error("Lumen: cannot load CausalLM weights: " + error);
+        const std::string prefix = "lumen/text/causal/";
+        std::string before_reflection;
+        for (const auto& source : encoder->getLayers()) {
+            if (source.name == "causal_lm/lm_head") continue;
+            if (!cfg.reflection && source.name.rfind("causal_lm/reflection", 0) == 0) {
+                if (before_reflection.empty()) before_reflection = source.inputs.at(0);
+                continue;
+            }
+            Layer layer = source;
+            layer.name = prefix + source.name; layer.output = prefix + source.output;
+            for (auto& input : layer.inputs) {
+                if (!before_reflection.empty() && source.output == "causal_lm/final_hidden") input = before_reflection;
+                input = (input == "__input__" || input == "text_ids") ? "text_ids" : prefix + input;
+            }
+            if (!layer.shared_weights_from.empty()) layer.shared_weights_from = prefix + layer.shared_weights_from;
+            if (source.getWeightsSize()) layer.weights.assign(source.getWeights(), source.getWeights()+source.getWeightsSize());
+            layer.weight_block = nullptr; layer.grad_weights.clear();
+            model.getMutableLayers().push_back(std::move(layer));
+        }
+        model.modelConfig["text_causal_checkpoint"] = cfg.text_causal_checkpoint;
+        model.modelConfig["text_causal_trainable"] = cfg.text_causal_trainable;
+        model.modelConfig["reflection"] = cfg.reflection;
+        model.modelConfig["text_causal_reflection_steps"] = cfg.reflection ? config.value("reflection_steps", 0) : 0;
+        model.modelConfig["text_vae_tokenization"] = "bpe";
+        model.modelConfig["frozen_layer_prefixes"] = cfg.text_causal_trainable ? json::array() : json::array({prefix});
+        model.modelConfig["pretrained_layer_prefixes"] = json::array({prefix});
+        model.modelConfig["initialize_from_layer_weights"] = true;
+        model.push("lumen/text/causal_projection", "Linear", size_t(dim)*context_dim);
+        auto* projection = model.getLayerByName("lumen/text/causal_projection");
+        projection->inputs = {prefix+"causal_lm/final_hidden"}; projection->output = "lumen/text/context";
+        projection->in_features=dim; projection->out_features=context_dim;
+        projection->seq_len=text_len; projection->use_bias=false;
+        context=projection->output;
+    } else if (!cfg.text_t5_checkpoint.empty()) {
         Model metadata;
         Mimir::Serialization::LoadOptions options;
         options.format = Mimir::Serialization::CheckpointFormat::RawFolder;
@@ -1254,6 +1522,7 @@ void LumenLatentDiffusionModel::buildInto(Model& model, const Config& cfg) {
         layer->output = "lumen/dit/position_values";
         layer->seq_len = patch_tokens;
         layer->embed_dim = context_dim;
+        layer->trainable_parameter = true;
     }
     model.push("lumen/dit/add_position", "Add", 0);
     if (auto* layer = model.getLayerByName("lumen/dit/add_position")) {
@@ -1271,7 +1540,35 @@ void LumenLatentDiffusionModel::buildInto(Model& model, const Config& cfg) {
             layer->affine = true;
             layer->use_bias = true;
             layer->eps = 1e-5f;
+            // Also initialize newly added norms on legacy checkpoint migration,
+            // where the caller loads weights without global reinitialization.
+            layer->weights.assign(size_t(2 * context_dim), 0.f);
+            std::fill_n(layer->weights.begin(), context_dim, 1.f);
         }
+    };
+
+    // Pretrained encoders have different activation scales. Normalize each
+    // projected text token before it becomes K/V in every diffusion block.
+    addNorm("lumen/text/context_norm", context, "lumen/text/context_normalized");
+    context = "lumen/text/context_normalized";
+    auto scaleBranch = [&](const std::string& prefix, const std::string& branch) {
+        const std::string gate_name = prefix + "/" + branch + "_gate";
+        const std::string gate_output = gate_name + "_values";
+        model.push(gate_name, "Constant", size_t(context_dim));
+        auto* gate = model.getLayerByName(gate_name);
+        gate->output = gate_output;
+        gate->trainable_parameter = true;
+        gate->embed_dim = context_dim;
+        gate->seq_len = patch_tokens;
+        // A single channel vector repeated at all spatial positions. The
+        // Constant backward sums its gradients across the token dimension.
+        gate->shape = {-1, context_dim};
+        gate->weights.assign(size_t(context_dim), cfg.residual_gate_init);
+        model.modelConfig["constant_initializers"][gate_name] = cfg.residual_gate_init;
+        model.push(prefix + "/scale_" + branch, "Multiply", 0);
+        auto* multiply = model.getLayerByName(prefix + "/scale_" + branch);
+        multiply->inputs = {prefix + "/" + branch + "_out", gate_output};
+        multiply->output = prefix + "/" + branch + "_scaled";
     };
 
     model.push("lumen/time/block_projection", "Linear",
@@ -1283,9 +1580,12 @@ void LumenLatentDiffusionModel::buildInto(Model& model, const Config& cfg) {
         layer->out_features = depth * context_dim;
         layer->use_bias = true;
     }
+    // Each packed row is one block's time condition. Normalize its channels
+    // before gating, so increasing projection magnitude cannot wash out patches.
+    addNorm("lumen/time/block_norm", "lumen/time/blocks_packed", "lumen/time/blocks_normalized");
     model.push("lumen/time/split_blocks", "Split", 0);
     if (auto* layer = model.getLayerByName("lumen/time/split_blocks")) {
-        layer->inputs = {"lumen/time/blocks_packed"};
+        layer->inputs = {"lumen/time/blocks_normalized"};
         layer->output = "lumen/time/blocks";
         layer->split_sizes.assign(depth, context_dim);
         layer->split_axis = 0;
@@ -1295,9 +1595,24 @@ void LumenLatentDiffusionModel::buildInto(Model& model, const Config& cfg) {
         static_cast<size_t>(context_dim) * static_cast<size_t>(context_dim);
     for (int index = 0; index < depth; ++index) {
         const std::string prefix = "lumen/dit/block" + std::to_string(index + 1);
+        const std::string time_gate = prefix + "/time_gate";
+        model.push(time_gate, "Constant", size_t(context_dim));
+        if (auto* layer = model.getLayerByName(time_gate)) {
+            layer->output = time_gate + "_values";
+            layer->trainable_parameter = true;
+            layer->embed_dim = context_dim;
+            layer->seq_len = 1;
+            layer->weights.assign(size_t(context_dim), cfg.residual_gate_init);
+        }
+        model.modelConfig["constant_initializers"][time_gate] = cfg.residual_gate_init;
+        model.push(prefix + "/scale_time", "Multiply", 0);
+        if (auto* layer = model.getLayerByName(prefix + "/scale_time")) {
+            layer->inputs = {"lumen/time/blocks_" + std::to_string(index), time_gate + "_values"};
+            layer->output = prefix + "/time_scaled";
+        }
         model.push(prefix + "/add_time", "Add", 0);
         if (auto* layer = model.getLayerByName(prefix + "/add_time")) {
-            layer->inputs = {tokens, "lumen/time/blocks_" + std::to_string(index)};
+            layer->inputs = {tokens, prefix + "/time_scaled"};
             layer->output = prefix + "/conditioned";
         }
         tokens = prefix + "/conditioned";
@@ -1311,9 +1626,10 @@ void LumenLatentDiffusionModel::buildInto(Model& model, const Config& cfg) {
             layer->num_heads = heads;
             layer->causal = false;
         }
+        scaleBranch(prefix, "self");
         model.push(prefix + "/add_self", "Add", 0);
         if (auto* layer = model.getLayerByName(prefix + "/add_self")) {
-            layer->inputs = {tokens, prefix + "/self_out"};
+            layer->inputs = {tokens, prefix + "/self_scaled"};
             layer->output = prefix + "/res1";
         }
 
@@ -1327,9 +1643,10 @@ void LumenLatentDiffusionModel::buildInto(Model& model, const Config& cfg) {
             layer->num_heads = heads;
             layer->causal = false;
         }
+        scaleBranch(prefix, "cross");
         model.push(prefix + "/add_cross", "Add", 0);
         if (auto* layer = model.getLayerByName(prefix + "/add_cross")) {
-            layer->inputs = {prefix + "/res1", prefix + "/cross_out"};
+            layer->inputs = {prefix + "/res1", prefix + "/cross_scaled"};
             layer->output = prefix + "/res2";
         }
 
@@ -1361,9 +1678,10 @@ void LumenLatentDiffusionModel::buildInto(Model& model, const Config& cfg) {
             layer->out_features = context_dim;
             layer->use_bias = true;
         }
+        scaleBranch(prefix, "mlp");
         model.push(prefix + "/add_mlp", "Add", 0);
         if (auto* layer = model.getLayerByName(prefix + "/add_mlp")) {
-            layer->inputs = {prefix + "/res2", prefix + "/mlp_out"};
+            layer->inputs = {prefix + "/res2", prefix + "/mlp_scaled"};
             layer->output = prefix + "/out";
         }
         tokens = prefix + "/out";
@@ -1380,6 +1698,7 @@ void LumenLatentDiffusionModel::buildInto(Model& model, const Config& cfg) {
         layer->in_features = context_dim;
         layer->out_features = patch_dim;
         layer->use_bias = true;
+        if (cfg.prediction_type != "epsilon") layer->weights.assign(layer->params_count,0.f);
     }
     model.push("lumen/dit/to_patch_chw", "Permute", 0);
     if (auto* layer = model.getLayerByName("lumen/dit/to_patch_chw")) {
@@ -1391,13 +1710,23 @@ void LumenLatentDiffusionModel::buildInto(Model& model, const Config& cfg) {
     model.push("lumen/dit/unpatchify", "PixelShuffle", 0);
     if (auto* layer = model.getLayerByName("lumen/dit/unpatchify")) {
         layer->inputs = {"lumen/dit/patch_noise_chw"};
-        layer->output = "x";
+        layer->output = cfg.prediction_type != "epsilon" ? "lumen/dit/prediction" : "x";
         layer->scale_h = static_cast<float>(patch_size);
         layer->in_channels = patch_dim;
         layer->input_height = patch_h;
         layer->input_width = patch_w;
         layer->output_width = latent_w;
         layer->output_height = latent_h;
+    }
+    if (cfg.prediction_type != "epsilon") {
+        auto binary = [&](const std::string& name, const std::string& type,
+                          const std::string& left, const std::string& right, const std::string& output) {
+            model.push(name,type,0);auto* layer=model.getLayerByName(name);
+            layer->inputs={left,right};layer->output=output;
+        };
+        binary("lumen/dit/scaled_clean","Multiply","lumen/dit/prediction","diffusion_signal_scale","lumen/dit/scaled_clean");
+        binary("lumen/dit/noise_residual","Subtract","__input__","lumen/dit/scaled_clean","lumen/dit/noise_residual");
+        binary("lumen/dit/epsilon","Divide","lumen/dit/noise_residual","diffusion_noise_scale","x");
     }
     // Explicit tip geometry avoids treating token-major features as full images.
     for (auto& layer : model.getMutableLayers()) {
@@ -1415,7 +1744,7 @@ void LumenLatentDiffusionModel::buildInto(Model& model, const Config& cfg) {
 
 std::vector<int> LumenLatentDiffusionModel::conditionedPromptIds(const std::string& prompt, const json* annotation) const {
     const auto context=BBoxSupervision::groundedPrompt(prompt,annotation);
-    if(!modelConfig.value("dynamic_text_seq_len",cfg_.dynamic_text_seq_len) && annotation && annotation->is_object() && annotation->contains("entities") && !(*annotation)["entities"].empty()) {
+    if(!modelConfig.value("dynamic_text_seq_len",cfg_.dynamic_text_seq_len) && context != prompt) {
         const auto count=(modelConfig.value("text_vae_tokenization",std::string("words"))=="bpe"
             ? getTokenizer().tokenizeBPE(context) : getTokenizer().tokenize(context)).size();
         if(count>static_cast<size_t>(cfg_.text_seq_len))throw std::invalid_argument(
@@ -1444,6 +1773,48 @@ const std::vector<float>& LumenLatentDiffusionModel::forwardPassNamedView(
     const std::unordered_map<std::string,std::vector<float>>& float_inputs,
     const std::unordered_map<std::string,std::vector<int>>& int_inputs,
     bool training) {
+    if (!cfg_.text_causal_checkpoint.empty()) {
+        // A resume may restore the old freeze list. The explicit training
+        // policy selected when constructing this run owns the causal prefix;
+        // other frozen components (especially the VAE) remain untouched.
+        const std::string prefix = "lumen/text/causal/";
+        auto& frozen = modelConfig["frozen_layer_prefixes"];
+        if (!frozen.is_array()) frozen = json::array();
+        frozen.erase(std::remove(frozen.begin(), frozen.end(), json(prefix)), frozen.end());
+        if (!cfg_.text_causal_trainable) frozen.push_back(prefix);
+        modelConfig["text_causal_trainable"] = cfg_.text_causal_trainable;
+    }
+    if (vae_encoder_) publishVaeConfig(modelConfig,cfg_);
+    // A permissive native load can restore old metadata onto a newly built
+    // graph. Reconnect its existing branches to the new normalization/gates;
+    // weights of the new nodes were initialized at construction/allocation.
+    if (getLayerByName("lumen/time/block_norm") &&
+        modelConfig.value("architecture_version", 0) < 7) {
+        if (auto* split = getLayerByName("lumen/time/split_blocks"))
+            split->inputs = {"lumen/time/blocks_normalized"};
+        for (int index = 0; index < std::max(1, cfg_.depth); ++index) {
+            const std::string prefix = "lumen/dit/block" + std::to_string(index + 1);
+            if (auto* add = getLayerByName(prefix + "/add_time"))
+                add->inputs = {index == 0 ? "lumen/dit/positioned" :
+                    "lumen/dit/block" + std::to_string(index) + "/out", prefix + "/time_scaled"};
+            modelConfig["constant_initializers"][prefix + "/time_gate"] = cfg_.residual_gate_init;
+            if (auto* cross = getLayerByName(prefix + "/cross_attention"))
+                cross->inputs = {prefix + "/norm2_out", "lumen/text/context_normalized"};
+            for (const std::string branch : {"self", "cross", "mlp"}) {
+                if (auto* add = getLayerByName(prefix + "/add_" + branch))
+                    add->inputs = {prefix + (branch == "self" ? "/conditioned" :
+                                             branch == "cross" ? "/res1" : "/res2"),
+                                   prefix + "/" + branch + "_scaled"};
+                modelConfig["constant_initializers"][prefix + "/" + branch + "_gate"] = cfg_.residual_gate_init;
+            }
+        }
+        if (auto* position = getLayerByName("lumen/dit/position"))
+            position->trainable_parameter = true;
+        modelConfig["residual_gate_init"] = cfg_.residual_gate_init;
+        modelConfig["time_projection_layout"] = "normalized_gated_per_block";
+        modelConfig["architecture_version"] = 7;
+        static_plan_.built = false;
+    }
     if(modelConfig.value("dynamic_text_seq_len",cfg_.dynamic_text_seq_len)) {
         // Match Model's legacy alias precedence and normalize an absent/empty context.
         auto ids=int_inputs.find("seq");
@@ -1459,7 +1830,7 @@ const std::vector<float>& LumenLatentDiffusionModel::forwardPassNamedView(
             bool changed=false;
             for(auto& layer:getMutableLayers())if(layer.name.rfind("lumen/text/",0)==0) {
                 if(layer.seq_len>0 && layer.seq_len!=int(count)){layer.seq_len=int(count);changed=true;}
-                if (layer.output_width != std::max(8, cfg_.hidden_size) || layer.output_height != int(count)) {
+                if (layer.name.rfind("lumen/text/causal/",0)!=0 && (layer.output_width != std::max(8, cfg_.hidden_size) || layer.output_height != int(count))) {
                     layer.output_width = std::max(8, cfg_.hidden_size);
                     layer.output_height = int(count);
                     changed = true;
@@ -1479,7 +1850,8 @@ const std::vector<float>& LumenLatentDiffusionModel::forwardPassNamedView(
     modelConfig["forward_output_tensor"] = "z";
     modelConfig["output_tensor"] = "z";
     modelConfig["output_dim"] = cfg_.image_w * cfg_.image_h * cfg_.image_c;
-    modelConfig["architecture_version"] = 5;
+    modelConfig["architecture_version"] = cfg_.prediction_type != "epsilon" ? 8 : getLayerByName("lumen/time/block_norm") ? 7 :
+        getLayerByName("lumen/text/context_norm") ? 6 : 5;
     if (!modelConfig.contains("inference_output_tensor")) modelConfig["inference_output_tensor"] = "z";
     if (vae_decoder_) {
         auto& prefixes = modelConfig["frozen_layer_prefixes"];
@@ -1507,7 +1879,7 @@ const std::vector<float>& LumenLatentDiffusionModel::forwardPassNamedView(
     return Model::forwardPassNamedView(inputs,int_inputs,training);
 }
 
-std::vector<float> LumenLatentDiffusionModel::timestepEmbedding(int timestep, int dim) const {
+std::vector<float> LumenLatentDiffusionModel::timestepEmbedding(double timestep, int dim) const {
     std::vector<float> embedding(static_cast<size_t>(dim), 0.0f);
     const int half = std::max(1, dim / 2);
     for (int index = 0; index < half; ++index) {
@@ -1531,8 +1903,10 @@ std::vector<float> LumenLatentDiffusionModel::encodeImageUncalibrated(
     }
     if (vae_encoder_) {
         vae_encoder_skips_.clear();
+        const auto started=std::chrono::steady_clock::now();
         (void)vae_encoder_->forwardPassNamed(
             {{"__input__", image}}, {}, false);
+        encoder_usage_ms_+=std::chrono::duration<double,std::milli>(std::chrono::steady_clock::now()-started).count();
         if (!vae_encoder_->hasTensor(vae_encoder_output_)) {
             throw std::runtime_error(
                 "LumenLatentDiffusionModel: VAE encoder did not produce " +
@@ -1691,8 +2065,10 @@ std::vector<float> LumenLatentDiffusionModel::decodeImage(
                     binding.decoder_input, std::vector<float>(binding.values, 0.0f));
             }
         }
+        const auto started=std::chrono::steady_clock::now();
         const std::vector<float> decoded = vae_decoder_->forwardPassNamed(
             decoder_inputs, {}, false);
+        decoder_usage_ms_+=std::chrono::duration<double,std::milli>(std::chrono::steady_clock::now()-started).count();
         const size_t image_values = static_cast<size_t>(cfg_.image_w) *
             cfg_.image_h * cfg_.image_c;
         if (decoded.size() != image_values) {
@@ -1723,7 +2099,20 @@ std::vector<float> LumenLatentDiffusionModel::decodeImage(
 
 LumenLatentDiffusionModel::GeneratedImage LumenLatentDiffusionModel::generate(
     const std::string& prompt, int seed, int sample_steps, float guidance_scale,
-    const std::function<void(int, int)>& progress) {
+    const std::function<void(int, int)>& progress,
+    const Mimir::Sampling::Options* sampling) {
+    // Reuse the framework's bounded, independent-row CPU policy. Without
+    // calibration, the router otherwise defaults every fallback to one worker.
+    Mimir::Planning::ExecutionPolicy::VaeCpuMatmulScope cpu_parallel(
+        modelConfig.value("lumen_cpu_parallel_matmul",true) && !Mimir::Planning::Calibration::enabled());
+    encoder_usage_ms_=decoder_usage_ms_=0;
+    component_forward_ms_.assign(getLayers().size(),0.);
+    component_backward_ms_.assign(getLayers().size(),0.);
+    struct RestoreUsage {
+        bool& flag;bool previous;
+        ~RestoreUsage(){flag=previous;}
+    } restore_usage{component_usage_accumulate_,component_usage_accumulate_};
+    component_usage_accumulate_=true;
     if (getLayers().empty()) throw std::runtime_error("Lumen: model is not built");
     if (sample_steps < 1 || !std::isfinite(guidance_scale))
         throw std::invalid_argument("Lumen: invalid sampling settings");
@@ -1733,6 +2122,51 @@ LumenLatentDiffusionModel::GeneratedImage LumenLatentDiffusionModel::generate(
         ~RestoreOutput() { if (saved.is_null()) config.erase("inference_output_tensor"); else config["inference_output_tensor"] = saved; }
     } restore{modelConfig, modelConfig.value("inference_output_tensor", json())};
     modelConfig["inference_output_tensor"] = "x";
+    const size_t count = static_cast<size_t>(cfg_.latent_w) * cfg_.latent_h * cfg_.latent_c;
+    std::vector<float> sample;
+    Mimir::Sampling::Options configured_sampling;
+    if (!sampling && (modelConfig.contains("scheduler") || modelConfig.contains("sampling") || modelConfig.value("sampler",std::string("ddim"))!="ddim")) {
+        configured_sampling=Mimir::Sampling::Registry::resolve(modelConfig);
+        sampling=&configured_sampling;
+    }
+    if (sampling) {
+        using namespace Mimir::Sampling;
+        Options options=*sampling;options.steps=sample_steps;options.seed=static_cast<unsigned int>(seed);
+        const VPSchedule vp(cfg_.diffusion_steps,cfg_.beta_start,cfg_.beta_end);
+        const auto sigmas=Diffusion::schedule(vp,options);
+        const auto conditioned=promptIds(prompt),unconditioned=promptIds("");
+        auto denoise=[&](const Tensor& x,double sigma) {
+            Tensor normalized(x.size());const double alpha=1/std::sqrt(1+sigma*sigma);
+            for(size_t j=0;j<x.size();++j) normalized[j]=float(x[j]*alpha);
+            const std::unordered_map<std::string,std::vector<float>> inputs{
+                {"__input__",normalized},{"timestep",timestepEmbedding(vp.timestep(sigma),std::max(8,cfg_.hidden_size))},
+                {"diffusion_signal_scale",{float(alpha)}},{"diffusion_noise_scale",{float(sigma*alpha)}}};
+            Tensor empty,empty_clean;
+            if(guidance_scale!=1.f) {
+                empty=forwardPassNamed(inputs,{{"text_ids",unconditioned}},false);
+                if(cfg_.prediction_type!="epsilon")empty_clean=getTensor("lumen/dit/prediction");
+            }
+            auto epsilon=forwardPassNamed(inputs,{{"text_ids",conditioned}},false);
+            if(epsilon.size()!=count || (guidance_scale!=1.f && empty.size()!=count))
+                throw std::runtime_error("Lumen: sampler denoiser output size mismatch");
+            Tensor clean(count);
+            if(cfg_.prediction_type!="epsilon") {
+                const auto& clean_prediction=getTensor("lumen/dit/prediction");
+                for(size_t j=0;j<count;++j) {
+                    double v=clean_prediction[j];
+                    if(guidance_scale!=1.f)v=empty_clean[j]+guidance_scale*(v-empty_clean[j]);
+                    clean[j]=float(v);
+                }
+            } else {
+                for(size_t j=0;j<count;++j){double e=epsilon[j];if(guidance_scale!=1.f)e=empty[j]+guidance_scale*(e-empty[j]);clean[j]=float(x[j]-sigma*e);}
+            }
+            return clean;
+        };
+        sample=Diffusion::sample(Diffusion::noise(count,sigmas.front(),options.seed),sigmas,denoise,options,progress);
+        modelConfig["last_sampler"]=Mimir::Sampling::name(options.sampler);
+        modelConfig["last_scheduler"]=Mimir::Sampling::name(options.scheduler);
+        modelConfig["last_sampling_steps"]=sigmas.size()-1;
+    } else {
     const DiffusionSchedule schedule(cfg_);
     const int steps = std::min(sample_steps, schedule.size());
     std::vector<int> timesteps;
@@ -1741,17 +2175,17 @@ LumenLatentDiffusionModel::GeneratedImage LumenLatentDiffusionModel::generate(
             static_cast<int>(std::lround(double(steps - 1 - i) *
                 (schedule.size() - 1) / (steps - 1))));
     }
-    const size_t count = static_cast<size_t>(cfg_.latent_w) * cfg_.latent_h * cfg_.latent_c;
     std::mt19937 random(static_cast<unsigned int>(seed));
     std::normal_distribution<float> normal(0.f, 1.f);
-    std::vector<float> sample(count);
+    sample.resize(count);
     for (float& value : sample) value = normal(random);
     const auto conditioned_ids = promptIds(prompt);
     const auto empty_ids = promptIds("");
     for (int i = 0; i < steps; ++i) {
         const int t = timesteps[i];
         const std::unordered_map<std::string, std::vector<float>> inputs{
-            {"__input__", sample}, {"timestep", timestepEmbedding(t, std::max(8, cfg_.hidden_size))}};
+            {"__input__", sample}, {"timestep", timestepEmbedding(t, std::max(8, cfg_.hidden_size))},
+            {"diffusion_signal_scale", {schedule.signal(t)}}, {"diffusion_noise_scale", {schedule.noise(t)}}};
         std::vector<float> unconditional;
         if (guidance_scale != 1.f)
             unconditional = forwardPassNamed(inputs, {{"text_ids", empty_ids}}, false);
@@ -1766,6 +2200,8 @@ LumenLatentDiffusionModel::GeneratedImage LumenLatentDiffusionModel::generate(
         schedule.advance(sample, epsilon, t, i + 1 < steps ? timesteps[i + 1] : -1);
         if (progress) progress(i + 1, steps);
     }
+    }
+    storeTensor("lumen/sampled_latent",sample);
     const auto decoded = decodeImage(sample);
     const size_t expected = static_cast<size_t>(cfg_.image_w) * cfg_.image_h * cfg_.image_c;
     if (decoded.size() != expected) throw std::runtime_error("Lumen: decoded image size mismatch");

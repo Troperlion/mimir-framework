@@ -111,3 +111,36 @@ assert(UI.run(initial,function(settings)
   return generate(settings)
 end) and attempts==2 and viz.stopped==1)
 print("LUMEN_INFERENCE_UI_OK preflight, edits, UTF-8, validation, cancel, repeat, errors, fallback")
+
+-- Clipboard insertion uses data verbatim, replaces selection, and respects UTF-8 cursors.
+local original_popen=io.popen
+local clipboard="été\n$(texte) `brut`"
+io.popen=function(command,mode)
+  assert(mode=="r" and (command:match("^xclip ") or command:match("^xsel ") or command:match("^wl%-paste ")))
+  return {read=function() return clipboard end,close=function() return true end}
+end
+local start=#calls
+viz=fake({events(click("edit_prompt"),key(21,true),key(58),click("generate")),{click("cancel")}})
+assert(UI.run(initial,generate) and calls[start+1].prompt==clipboard)
+clipboard="ô\r\nà"
+viz=fake({events(click("edit_prompt"),typing("éZ"),key(71),key(21,true),key(58),click("generate")),{click("cancel")}})
+assert(UI.run(initial,generate) and calls[start+2].prompt=="éô\nàZ")
+clipboard=string.char(255)
+viz=fake({events(click("edit_prompt"),key(21,true),key(58),click("generate")),{click("cancel")}})
+assert(UI.run(initial,generate) and calls[start+3].prompt==initial.prompt)
+io.popen=original_popen
+print("LUMEN_CLIPBOARD_OK selection, UTF-8 cursor, multiline, literal shell text, invalid UTF-8")
+
+-- Sampling choices come from the runtime catalog, including future names.
+local selection_initial={};for k,v in pairs(initial)do selection_initial[k]=v end
+selection_initial.sampler="future_sampler_a";selection_initial.scheduler="future_grid_a"
+local previous_calls=#calls
+viz=fake({events(click("cycle_sampler"),click("cycle_scheduler"),click("generate")),
+  events(click("reset"),click("generate")),{click("cancel")}})
+Mimir.Sampling={catalog=function()return {
+  samplers={{name="future_sampler_a"},{name="future_sampler_b"}},
+  schedulers={{name="future_grid_a"},{name="future_grid_b"}}}end}
+assert(UI.run(selection_initial,generate))
+assert(calls[previous_calls+1].sampler=="future_sampler_b" and calls[previous_calls+1].scheduler=="future_grid_b")
+assert(calls[previous_calls+2].sampler=="future_sampler_a" and calls[previous_calls+2].scheduler=="future_grid_a")
+print("LUMEN_SAMPLING_UI_OK native catalog choices, generation snapshot, reset")

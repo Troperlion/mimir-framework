@@ -6,22 +6,24 @@
 
 ## Types de ce fichier
 
-- [`<fonction captureNeuronNetworkSnapshot@L1209>::External`](#type-l1215-external) — ligne 1215.
-- [`<fonction captureNeuronNetworkSnapshot@L1209>::WidthConstraint`](#type-l1363-widthconstraint) — ligne 1363.
-- [`<fonction captureLiveWeightNetworkSnapshot@L1404>::VisibleRow`](#type-l1426-visiblerow) — ligne 1426.
-- [`<fonction captureLiveWeightNetworkSnapshot@L1404>::Source`](#type-l1427-source) — ligne 1427.
-- [`<fonction captureLatentSpaceSnapshot@L1665>::Source`](#type-l1692-source) — ligne 1692.
-- [`<fonction captureLatentCorrelationObservation@L2139>::Available`](#type-l2153-available) — ligne 2153.
-- [`<fonction captureLatentCorrelationObservation@L2139>::Geometry`](#type-l2218-geometry) — ligne 2218.
-- [`<fonction forwardPassView@L4288>::ForwardValidityGuard`](#type-l4291-forwardvalidityguard) — ligne 4291.
-- [`<fonction forwardPassView@L4288>::<fonction bloc@L5142>::StreamedWeightsRelease`](#type-l5164-streamedweightsrelease) — ligne 5164.
-- [`<fonction backwardPassFromTensor@L6970>::<fonction bloc@L7026>::StreamedWeightsRelease`](#type-l7034-streamedweightsrelease) — ligne 7034.
+- [`<fonction captureNeuronNetworkSnapshot@L1296>::External`](#type-l1302-external) — ligne 1302.
+- [`<fonction captureNeuronNetworkSnapshot@L1296>::WidthConstraint`](#type-l1450-widthconstraint) — ligne 1450.
+- [`<fonction captureLiveWeightNetworkSnapshot@L1491>::VisibleRow`](#type-l1513-visiblerow) — ligne 1513.
+- [`<fonction captureLiveWeightNetworkSnapshot@L1491>::Source`](#type-l1514-source) — ligne 1514.
+- [`<fonction captureLatentSpaceSnapshot@L1752>::Source`](#type-l1779-source) — ligne 1779.
+- [`<fonction captureLatentCorrelationObservation@L2226>::Available`](#type-l2240-available) — ligne 2240.
+- [`<fonction captureLatentCorrelationObservation@L2226>::Geometry`](#type-l2305-geometry) — ligne 2305.
+- [`<fonction forwardPassView@L4418>::ForwardValidityGuard`](#type-l4422-forwardvalidityguard) — ligne 4422.
+- [`<fonction forwardPassView@L4418>::<fonction bloc@L5132>::CaptureTimer`](#type-l5134-capturetimer) — ligne 5134.
+- [`<fonction forwardPassView@L4418>::<fonction bloc@L6243>::ComponentForwardTimer`](#type-l6263-componentforwardtimer) — ligne 6263.
+- [`<fonction forwardPassView@L4418>::<fonction bloc@L6243>::StreamedWeightsRelease`](#type-l6273-streamedweightsrelease) — ligne 6273.
+- [`<fonction backwardPassFromTensor@L7203>::<fonction bloc@L7300>::StreamedWeightsRelease`](#type-l7308-streamedweightsrelease) — ligne 7308.
 
-<a id="type-l1215-external"></a>
+<a id="type-l1302-external"></a>
 
-## `<fonction captureNeuronNetworkSnapshot@L1209>::External`
+## `<fonction captureNeuronNetworkSnapshot@L1296>::External`
 
-Source : [src/Model.cpp, ligne 1215](../../../src/Model.cpp#L1215).
+Source : [src/Model.cpp, ligne 1302](../../../src/Model.cpp#L1302).
 
 Commentaire de la source : « External inputs are actual unresolved tensor names, not imaginary dense layers. Their width is known only when the consumers agree on it. ». Ce type regroupe notamment `index`, `units`, `kind`, `ambiguous`. Ce type est local à une fonction ou un bloc de cette unité de compilation.
 
@@ -41,11 +43,11 @@ public:
 
 Membres directs : 4 donnée(s).
 
-<a id="type-l1363-widthconstraint"></a>
+<a id="type-l1450-widthconstraint"></a>
 
-## `<fonction captureNeuronNetworkSnapshot@L1209>::WidthConstraint`
+## `<fonction captureNeuronNetworkSnapshot@L1296>::WidthConstraint`
 
-Source : [src/Model.cpp, ligne 1363](../../../src/Model.cpp#L1363).
+Source : [src/Model.cpp, ligne 1450](../../../src/Model.cpp#L1450).
 
 Ce type regroupe notamment `units`, `kind`, `conflict`, `has_known_axis`. Ce type est local à une fonction ou un bloc de cette unité de compilation.
 
@@ -65,11 +67,11 @@ public:
 
 Membres directs : 4 donnée(s).
 
-<a id="type-l1426-visiblerow"></a>
+<a id="type-l1513-visiblerow"></a>
 
-## `<fonction captureLiveWeightNetworkSnapshot@L1404>::VisibleRow`
+## `<fonction captureLiveWeightNetworkSnapshot@L1491>::VisibleRow`
 
-Source : [src/Model.cpp, ligne 1426](../../../src/Model.cpp#L1426).
+Source : [src/Model.cpp, ligne 1513](../../../src/Model.cpp#L1513).
 
 Ce type regroupe notamment `output`. Ce type est local à une fonction ou un bloc de cette unité de compilation.
 
@@ -86,11 +88,11 @@ public:
 
 Membres directs : 1 donnée(s).
 
-<a id="type-l1427-source"></a>
+<a id="type-l1514-source"></a>
 
-## `<fonction captureLiveWeightNetworkSnapshot@L1404>::Source`
+## `<fonction captureLiveWeightNetworkSnapshot@L1491>::Source`
 
-Source : [src/Model.cpp, ligne 1427](../../../src/Model.cpp#L1427).
+Source : [src/Model.cpp, ligne 1514](../../../src/Model.cpp#L1514).
 
 Ce type regroupe notamment `layer`, `values`, `from`, `in`, `geometry`, `bias`, `key`. Ce type est local à une fonction ou un bloc de cette unité de compilation.
 
@@ -118,11 +120,11 @@ public:
 
 Membres directs : 12 donnée(s).
 
-<a id="type-l1692-source"></a>
+<a id="type-l1779-source"></a>
 
-## `<fonction captureLatentSpaceSnapshot@L1665>::Source`
+## `<fonction captureLatentSpaceSnapshot@L1752>::Source`
 
-Source : [src/Model.cpp, ligne 1692](../../../src/Model.cpp#L1692).
+Source : [src/Model.cpp, ligne 1779](../../../src/Model.cpp#L1779).
 
 Ce type regroupe notamment `values`, `rows`, `layer`, `group`, `axis`, `sequence`, `row_indices`. Ce type est local à une fonction ou un bloc de cette unité de compilation.
 
@@ -146,11 +148,11 @@ public:
 
 Membres directs : 8 donnée(s).
 
-<a id="type-l2153-available"></a>
+<a id="type-l2240-available"></a>
 
-## `<fonction captureLatentCorrelationObservation@L2139>::Available`
+## `<fonction captureLatentCorrelationObservation@L2226>::Available`
 
-Source : [src/Model.cpp, ligne 2153](../../../src/Model.cpp#L2153).
+Source : [src/Model.cpp, ligne 2240](../../../src/Model.cpp#L2240).
 
 Ce type regroupe notamment `values`, `consumer`, `recovered_input`. Ce type est local à une fonction ou un bloc de cette unité de compilation.
 
@@ -169,11 +171,11 @@ public:
 
 Membres directs : 3 donnée(s).
 
-<a id="type-l2218-geometry"></a>
+<a id="type-l2305-geometry"></a>
 
-## `<fonction captureLatentCorrelationObservation@L2139>::Geometry`
+## `<fonction captureLatentCorrelationObservation@L2226>::Geometry`
 
-Source : [src/Model.cpp, ligne 2218](../../../src/Model.cpp#L2218).
+Source : [src/Model.cpp, ligne 2305](../../../src/Model.cpp#L2305).
 
 Ce type regroupe notamment `layout`, `width`, `sequence`. Ce type est local à une fonction ou un bloc de cette unité de compilation.
 
@@ -192,11 +194,11 @@ public:
 
 Membres directs : 3 donnée(s).
 
-<a id="type-l4291-forwardvalidityguard"></a>
+<a id="type-l4422-forwardvalidityguard"></a>
 
-## `<fonction forwardPassView@L4288>::ForwardValidityGuard`
+## `<fonction forwardPassView@L4418>::ForwardValidityGuard`
 
-Source : [src/Model.cpp, ligne 4291](../../../src/Model.cpp#L4291).
+Source : [src/Model.cpp, ligne 4422](../../../src/Model.cpp#L4422).
 
 Ce type regroupe notamment `valid`, `owner`, `completed`. Ses opérations déclarées comprennent `~ForwardValidityGuard`. Ce type est local à une fonction ou un bloc de cette unité de compilation.
 
@@ -216,11 +218,59 @@ public:
 
 Membres directs : 3 donnée(s), 1 méthode(s).
 
-<a id="type-l5164-streamedweightsrelease"></a>
+<a id="type-l5134-capturetimer"></a>
 
-## `<fonction forwardPassView@L4288>::<fonction bloc@L5142>::StreamedWeightsRelease`
+## `<fonction forwardPassView@L4418>::<fonction bloc@L5132>::CaptureTimer`
 
-Source : [src/Model.cpp, ligne 5164](../../../src/Model.cpp#L5164).
+Source : [src/Model.cpp, ligne 5134](../../../src/Model.cpp#L5134).
+
+Ce type regroupe notamment `total`, `start`. Ses opérations déclarées comprennent `~CaptureTimer`. Ce type est local à une fonction ou un bloc de cette unité de compilation.
+
+Nature : `struct`, définition locale.
+
+Prototype de définition et membres directs ; corps des méthodes et initialisations complexes élidés :
+
+```cpp
+struct CaptureTimer {
+public:
+    double& total;
+    std::chrono::steady_clock::time_point start=std::chrono::steady_clock::now();
+    ~CaptureTimer();
+};
+```
+
+Membres directs : 2 donnée(s), 1 méthode(s).
+
+<a id="type-l6263-componentforwardtimer"></a>
+
+## `<fonction forwardPassView@L4418>::<fonction bloc@L6243>::ComponentForwardTimer`
+
+Source : [src/Model.cpp, ligne 6263](../../../src/Model.cpp#L6263).
+
+Ce type regroupe notamment `elapsed`, `start`, `capture_ms`, `capture_before`. Ses opérations déclarées comprennent `~ComponentForwardTimer`. Ce type est local à une fonction ou un bloc de cette unité de compilation.
+
+Nature : `struct`, définition locale.
+
+Prototype de définition et membres directs ; corps des méthodes et initialisations complexes élidés :
+
+```cpp
+struct ComponentForwardTimer {
+public:
+    double& elapsed;
+    std::chrono::steady_clock::time_point start;
+    const double& capture_ms;
+    double capture_before;
+    ~ComponentForwardTimer();
+};
+```
+
+Membres directs : 4 donnée(s), 1 méthode(s).
+
+<a id="type-l6273-streamedweightsrelease"></a>
+
+## `<fonction forwardPassView@L4418>::<fonction bloc@L6243>::StreamedWeightsRelease`
+
+Source : [src/Model.cpp, ligne 6273](../../../src/Model.cpp#L6273).
 
 Ce type regroupe notamment `block`. Ses opérations déclarées comprennent `~StreamedWeightsRelease`. Ce type est local à une fonction ou un bloc de cette unité de compilation.
 
@@ -238,11 +288,11 @@ public:
 
 Membres directs : 1 donnée(s), 1 méthode(s).
 
-<a id="type-l7034-streamedweightsrelease"></a>
+<a id="type-l7308-streamedweightsrelease"></a>
 
-## `<fonction backwardPassFromTensor@L6970>::<fonction bloc@L7026>::StreamedWeightsRelease`
+## `<fonction backwardPassFromTensor@L7203>::<fonction bloc@L7300>::StreamedWeightsRelease`
 
-Source : [src/Model.cpp, ligne 7034](../../../src/Model.cpp#L7034).
+Source : [src/Model.cpp, ligne 7308](../../../src/Model.cpp#L7308).
 
 Ce type regroupe notamment `block`. Ses opérations déclarées comprennent `~StreamedWeightsRelease`. Ce type est local à une fonction ou un bloc de cette unité de compilation.
 
@@ -259,4 +309,3 @@ public:
 ```
 
 Membres directs : 1 donnée(s), 1 méthode(s).
-

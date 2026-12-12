@@ -3,6 +3,7 @@
 
 #include "viz/TrainingCapture.hpp"
 #include "viz/ReconstructionLossSelection.hpp"
+#include "viz/ValidationFeedback.hpp"
 #include <thread>
 #include <mutex>
 #include <atomic>
@@ -247,8 +248,39 @@ public:
             });
         }
 
+        // An unsuccessful initializer still owns a joinable std::thread.
+        // Serialize its replacement with htop's reaper, including while init is
+        // in flight and has not published viz_ yet.
+        std::lock_guard<std::mutex> viz_lifecycle_lock(viz_thread_mutex_);
+        if (viz_thread_finished_.load(std::memory_order_acquire)) {
+            if (viz_thread_.joinable()) viz_thread_.join();
+            viz_thread_finished_.store(false, std::memory_order_release);
+            viz_launch_requested_ = false;
+        }
         auto current_viz = std::atomic_load_explicit(&viz_, std::memory_order_acquire);
-        if (enable_viz && (!current_viz || !viz_thread_.joinable())) {
+        if (enable_viz && !viz_thread_.joinable()) {
+            // SFML resources may acquire an X11/OpenGL context during the
+            // Visualizer constructor, before initialize() runs in its worker.
+            std::string unavailable;
+#if !defined(ENABLE_VIZ)
+            unavailable = "Visualizer indisponible (MIMIR_VIZ_BACKEND=NONE)";
+#elif !defined(_WIN32)
+            const char* display = std::getenv("DISPLAY");
+            const char* wayland = std::getenv("WAYLAND_DISPLAY");
+            if (!(display && *display) && !(wayland && *wayland))
+                unavailable = "Aucun display graphique (DISPLAY/WAYLAND_DISPLAY absent)";
+#endif
+            if (!unavailable.empty()) {
+                {
+                    std::lock_guard<std::mutex> lock(viz_init_mutex_);
+                    viz_init_done_ = true;
+                    viz_init_ok_ = false;
+                    viz_init_err_ = std::move(unavailable);
+                }
+                viz_launch_requested_ = false;
+                if (htop_) htop_->setVizActionState(HtopDisplay::VizActionState::Unavailable);
+                return;
+            }
             viz_launch_requested_ = true;
             json effective_viz_config = viz_config;
             // Si la Viz est explicitement demandée (enable_viz=true), on force
@@ -404,8 +436,11 @@ public:
             htop_thread_.join();
         }
         
-        if (viz_thread_.joinable() && std::this_thread::get_id() != viz_thread_.get_id()) {
-            viz_thread_.join();
+        {
+            std::lock_guard<std::mutex> lock(viz_thread_mutex_);
+            if (viz_thread_.joinable() && std::this_thread::get_id() != viz_thread_.get_id()) {
+                viz_thread_.join();
+            }
         }
 
         // Arrêter la capture stdout/stderr (si active) AVANT de détruire htop_.
@@ -496,6 +531,20 @@ public:
         metrics_version_.fetch_add(1, std::memory_order_relaxed);
     }
 
+    // Merge model-specific observations without resetting the training counters
+    // or the validation summary (validation may publish between training steps).
+    void updateModelMetrics(const std::map<std::string, double>& values,
+                            const std::map<std::string, std::string>& text = {},
+                            const std::string& replace_prefix = {}) {
+        std::lock_guard<std::mutex> lock(mutex_);
+        if(!replace_prefix.empty())for(auto it=metrics_.model_metrics.begin();it!=metrics_.model_metrics.end();) {
+            if(it->first.rfind(replace_prefix,0)==0)it=metrics_.model_metrics.erase(it);else ++it;
+        }
+        for (const auto& entry : values) metrics_.model_metrics[entry.first] = entry.second;
+        for (const auto& entry : text) metrics_.model_metric_text[entry.first] = entry.second;
+        metrics_version_.fetch_add(1, std::memory_order_relaxed);
+    }
+
     // Mettre à jour uniquement l'état de validation (thread-safe) sans écraser
     // les métriques d'entraînement déjà poussées par le C++.
     void updateValidation(bool in_progress,
@@ -530,7 +579,7 @@ public:
         metrics_.val_recon = recon;
         metrics_.val_kl = kl;
         metrics_.val_align = align;
-        metrics_.val_feedback = feedback;
+        metrics_.val_feedback = in_progress ? std::string() : Mimir::Viz::normalizeValidationFeedback(feedback);
 
         // Compat UI: val_items représente le volume de validation (total si connu, sinon done).
         if (metrics_.val_total > 0) metrics_.val_items = metrics_.val_total;
@@ -1835,16 +1884,17 @@ private:
         uint64_t last_ver = 0;
         while (running_) {
             processHtopInput();
-            if (viz_thread_finished_.exchange(false, std::memory_order_acq_rel)) {
-                if (viz_thread_.joinable()) {
-                    viz_thread_.join();
-                }
-                viz_launch_requested_ = false;
-                if (htop_) {
-                    htop_->setVizActionState(vizInitOk()
-                        ? HtopDisplay::VizActionState::Ready
-                        : HtopDisplay::VizActionState::Unavailable);
-                    htop_->render();
+            {
+                std::lock_guard<std::mutex> lock(viz_thread_mutex_);
+                if (viz_thread_finished_.exchange(false, std::memory_order_acq_rel)) {
+                    if (viz_thread_.joinable()) viz_thread_.join();
+                    viz_launch_requested_ = false;
+                    if (htop_) {
+                        htop_->setVizActionState(vizInitOk()
+                            ? HtopDisplay::VizActionState::Ready
+                            : HtopDisplay::VizActionState::Unavailable);
+                        htop_->render();
+                    }
                 }
             }
             if (htop_open_viz_requested_.exchange(false) && !viz_launch_requested_.exchange(true)) {
@@ -1967,6 +2017,13 @@ private:
     }
 
     void processHtopKey(char key) {
+        if (htop_ && (htop_->metricsVisible() ||
+            (!htop_->debugJsonVisible() && !htop_->configVisible() && !htop_->modelGraphVisible() &&
+             (key == 'm' || key == 'M')))) {
+            htop_->metricsKey(key);
+            htop_->render();
+            return;
+        }
         if (htop_ && (htop_->debugJsonVisible() ||
             (!htop_->configVisible() && !htop_->modelGraphVisible() && (key == 'd' || key == 'D')))) {
             htop_->debugJsonKey(key);
@@ -2022,6 +2079,11 @@ private:
     }
 
     void processHtopArrow(char arrow) {
+        if (htop_ && htop_->metricsVisible()) {
+            htop_->metricsArrow(arrow);
+            htop_->render();
+            return;
+        }
         if (htop_ && htop_->debugJsonVisible()) {
             htop_->debug_json_dialog_.move();
             htop_->render();
@@ -2054,6 +2116,12 @@ private:
                 if (extended == 80) processHtopArrow('B');
                 if (extended == 75) processHtopArrow('D');
                 if (extended == 77) processHtopArrow('C');
+                if (htop_ && htop_->metricsVisible()) {
+                    if (extended == 71) processHtopArrow('H');
+                    if (extended == 79) processHtopArrow('F');
+                    if (extended == 73) processHtopArrow('5');
+                    if (extended == 81) processHtopArrow('6');
+                }
             } else processHtopKey(static_cast<char>(key));
         }
 #else
@@ -2071,11 +2139,16 @@ private:
             }
             htop_escape_sequence_ += key;
             if (htop_escape_sequence_.size() == 2 && key == '[') continue;
-            if (htop_escape_sequence_.size() == 3 && (key == '5' || key == '6')) continue;
+            if (htop_escape_sequence_.size() == 3 &&
+                (key == '1' || key == '4' || key == '5' || key == '6' || key == '7' || key == '8')) continue;
             if (htop_escape_sequence_[1] == '[') {
                 const char code = htop_escape_sequence_[2];
                 if (code == 'A' || code == 'B' || code == 'C' || code == 'D' ||
                     ((code == '5' || code == '6') && key == '~')) processHtopArrow(code);
+                else if (htop_ && htop_->metricsVisible() &&
+                    (code == 'H' || code == 'F' ||
+                     ((code == '1' || code == '4' || code == '7' || code == '8') && key == '~')))
+                    processHtopArrow(code);
             } else { processHtopKey('\033'); processHtopKey(key); }
             htop_escape_sequence_.clear();
         }
@@ -2411,6 +2484,7 @@ private:
     std::vector<std::pair<std::string, MetricsRecord>> csv_queue_;
     std::thread htop_thread_;
     std::thread viz_thread_;
+    std::mutex viz_thread_mutex_;
     std::shared_ptr<GraphReportControl> graph_report_control_ =
         std::make_shared<GraphReportControl>();
     std::mutex graph_report_config_mutex_;

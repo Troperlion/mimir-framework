@@ -18,10 +18,10 @@
 - [`Mimir::Planning::ExecutionPlan::PlannedFusionGroup`](#type-l183-plannedfusiongroup) — ligne 183.
 - [`Mimir::Planning::ExecutionPlan::Stats`](#type-l194-stats) — ligne 194.
 - [`Mimir::Planning::<fonction plan_host_buffer_reuse@L617>::Slot`](#type-l618-slot) — ligne 618.
-- [`Mimir::Planning::BenchmarkRecord`](#type-l910-benchmarkrecord) — ligne 910.
-- [`Mimir::Planning::BenchmarkCache`](#type-l919-benchmarkcache) — ligne 919.
-- [`Mimir::Planning::ScratchRequest`](#type-l966-scratchrequest) — ligne 966.
-- [`Mimir::Planning::Conv2dScratchPlan`](#type-l973-conv2dscratchplan) — ligne 973.
+- [`Mimir::Planning::BenchmarkRecord`](#type-l912-benchmarkrecord) — ligne 912.
+- [`Mimir::Planning::BenchmarkCache`](#type-l921-benchmarkcache) — ligne 921.
+- [`Mimir::Planning::ScratchRequest`](#type-l968-scratchrequest) — ligne 968.
+- [`Mimir::Planning::Conv2dScratchPlan`](#type-l975-conv2dscratchplan) — ligne 975.
 
 <a id="type-l27-tensorlifetime"></a>
 
@@ -358,11 +358,11 @@ public:
 
 Membres directs : 4 donnée(s).
 
-<a id="type-l910-benchmarkrecord"></a>
+<a id="type-l912-benchmarkrecord"></a>
 
 ## `Mimir::Planning::BenchmarkRecord`
 
-Source : [src/Planning/Planner.hpp, ligne 910](../../../src/Planning/Planner.hpp#L910).
+Source : [src/Planning/Planner.hpp, ligne 912](../../../src/Planning/Planner.hpp#L912).
 
 Ce type regroupe notamment `layer_type`, `runtime`, `dtype`, `shape`, `parameters_key`, `observed_seconds`.
 
@@ -384,11 +384,11 @@ public:
 
 Membres directs : 6 donnée(s).
 
-<a id="type-l919-benchmarkcache"></a>
+<a id="type-l921-benchmarkcache"></a>
 
 ## `Mimir::Planning::BenchmarkCache`
 
-Source : [src/Planning/Planner.hpp, ligne 919](../../../src/Planning/Planner.hpp#L919).
+Source : [src/Planning/Planner.hpp, ligne 921](../../../src/Planning/Planner.hpp#L921).
 
 Ce type regroupe notamment `records_`. Ses opérations déclarées comprennent `record`, `lookup`, `key`.
 
@@ -409,11 +409,11 @@ private:
 
 Membres directs : 1 donnée(s), 3 méthode(s).
 
-<a id="type-l966-scratchrequest"></a>
+<a id="type-l968-scratchrequest"></a>
 
 ## `Mimir::Planning::ScratchRequest`
 
-Source : [src/Planning/Planner.hpp, ligne 966](../../../src/Planning/Planner.hpp#L966).
+Source : [src/Planning/Planner.hpp, ligne 968](../../../src/Planning/Planner.hpp#L968).
 
 Commentaire de la source : « -------------------------- Memory planner (scratch) -------------------------- ». Ce type regroupe notamment `tag`, `min_bytes`.
 
@@ -431,11 +431,11 @@ public:
 
 Membres directs : 2 donnée(s).
 
-<a id="type-l973-conv2dscratchplan"></a>
+<a id="type-l975-conv2dscratchplan"></a>
 
 ## `Mimir::Planning::Conv2dScratchPlan`
 
-Source : [src/Planning/Planner.hpp, ligne 973](../../../src/Planning/Planner.hpp#L973).
+Source : [src/Planning/Planner.hpp, ligne 975](../../../src/Planning/Planner.hpp#L975).
 
 Commentaire de la source : « Best-effort scratch size planning for Conv2d fast path. Goal: allow callers to pre-warm a scratch pool and use shared tags. ». Ce type regroupe notamment `wT_bytes`, `xcol_bytes`, `c_bytes`.
 
@@ -453,4 +453,3 @@ public:
 ```
 
 Membres directs : 3 donnée(s).
-

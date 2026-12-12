@@ -6,13 +6,13 @@
 
 ## Types de ce fichier
 
-- [`RocmRuntime`](#type-l5-rocmruntime) — ligne 5.
+- [`RocmRuntime`](#type-l6-rocmruntime) — ligne 6.
 
-<a id="type-l5-rocmruntime"></a>
+<a id="type-l6-rocmruntime"></a>
 
 ## `RocmRuntime`
 
-Source : [src/runtimes/rocm/RocmRuntime.hpp, ligne 5](../../../src/runtimes/rocm/RocmRuntime.hpp#L5).
+Source : [src/runtimes/rocm/RocmRuntime.hpp, ligne 6](../../../src/runtimes/rocm/RocmRuntime.hpp#L6).
 
 Ce type regroupe notamment `impl_`. Ses opérations déclarées comprennent `supportsReconstructionLoss`, `reconstructionLoss`, `supportsOptimizer`, `optimizerStep`, `~RocmRuntime`, `name`, `initialize`. Ses bases déclarées sont `public AbstractRuntime`.
 
@@ -32,6 +32,7 @@ public:
     bool initialize(const RuntimeConfig& cfg) override;
     void shutdown() override;
     bool isInitialized() const override;
+    Mimir::GpuMemory::ParameterTransferStatistics parameterTransferStatistics() const;
     bool linearForward( const float* input, const float* weights, const float* bias_or_null, float* output, int batch, int in_f, int out_f ) override;
     bool forwardLayer( const std::vector<const std::vector<float>*>& inputs, std::vector<std::vector<float>>& outputs, const Layer& layer, bool training ) override;
     bool supportsForwardLayerType(LayerType type) const override;
@@ -43,6 +44,7 @@ public:
     bool backwardLayer( const std::vector<const std::vector<float>*>& inputs, const std::vector<const std::vector<float>*>& grad_outputs, std::vector<std::vector<float>>& grad_inputs, Layer& layer, bool training ) override;
     RuntimeCapabilityLevel queryPointwiseFusionCapability( const std::vector<const Layer*>&,bool backward,bool training) const override;
     bool pointwiseFusionForward(const std::vector<const Layer*>&,const std::vector<float>&, std::vector<std::vector<float>>&,bool retain,bool training) override;
+    bool producerFusionForward(const std::vector<const Layer*>&, const std::vector<const std::vector<float>*>&,std::vector<std::vector<float>>&,bool,bool) override;
     bool pointwiseFusionBackward(const std::vector<const Layer*>&, const std::vector<const std::vector<float>*>&,const std::vector<float>&,std::vector<float>&) override;
 private:
     struct Impl;
@@ -50,7 +52,6 @@ private:
 };
 ```
 
-Membres directs : 1 donnée(s), 21 méthode(s), 1 type imbriqué(s).
+Membres directs : 1 donnée(s), 23 méthode(s), 1 type imbriqué(s).
 
 Les types imbriqués ont leur propre entrée dans cette page lorsqu’ils possèdent une définition.
-

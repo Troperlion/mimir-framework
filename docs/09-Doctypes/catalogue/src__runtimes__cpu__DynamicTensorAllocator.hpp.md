@@ -16,7 +16,7 @@
 
 Source : [src/runtimes/cpu/DynamicTensorAllocator.hpp, ligne 31](../../../src/runtimes/cpu/DynamicTensorAllocator.hpp#L31).
 
-Commentaire de la source : « DynamicTensorAllocator - Allocation RAM dynamique pour tenseurs Combine AdvancedRAMManager (compression, éviction) + MemoryGuard (limite stricte) pour gérer intelligemment la mémoire des tenseurs avec: - Allocation à la demande (lazy loading) - Compression automatique des tenseurs inactifs - Éviction LRU si limite atteinte - Rechargement transparent depuis disque/mémoire compressée ». Ce type regroupe notamment `mutex_`, `max_ram_bytes_`, `compression_enabled_`, `lazy_mode_`, `next_id_`, `access_counter_`, `handles_`. Ses opérations déclarées comprennent `instance`, `configure`, `allocateTensor`, `getTensorData`, `compressTensor`, `freeTensor`, `printStats`.
+Commentaire de la source : « DynamicTensorAllocator - Allocation RAM dynamique pour tenseurs Combine AdvancedRAMManager (compression, éviction) + MemoryGuard (limite stricte) pour gérer intelligemment la mémoire des tenseurs avec: - Allocation à la demande (lazy loading) - Compression automatique des tenseurs inactifs - Éviction LRU si limite atteinte - Rechargement transparent depuis disque/mémoire compressée ». Ce type regroupe notamment `mutex_`, `max_ram_bytes_`, `compression_enabled_`, `lazy_mode_`, `next_id_`, `access_counter_`, `handles_`. Ses opérations déclarées comprennent `instance`, `loadedHeapBytes`, `configure`, `allocateTensor`, `getTensorData`, `compressTensor`, `freeTensor`.
 
 Nature : `class`, définition nommée.
 
@@ -28,6 +28,7 @@ public:
     static DynamicTensorAllocator& instance();
     struct TensorHandle { /* définition ou initialisation détaillée dans la source */ } ;
     struct StatsSnapshot { /* définition ou initialisation détaillée dans la source */ } ;
+    size_t loadedHeapBytes(const TensorHandle* handle) const;
     void configure(double max_ram_gb, bool enable_compression = true, bool lazy_mode = true);
     TensorHandle* allocateTensor(size_t num_elements, const std::string& tag = "");
     float* getTensorData(TensorHandle* handle);
@@ -55,7 +56,7 @@ private:
 };
 ```
 
-Membres directs : 8 donnée(s), 16 méthode(s), 2 type imbriqué(s).
+Membres directs : 8 donnée(s), 17 méthode(s), 2 type imbriqué(s).
 
 Les types imbriqués ont leur propre entrée dans cette page lorsqu’ils possèdent une définition.
 
@@ -113,4 +114,3 @@ public:
 ```
 
 Membres directs : 7 donnée(s).
-

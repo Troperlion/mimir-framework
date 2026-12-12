@@ -1,4 +1,5 @@
 #pragma once
+#include "OutputEpilogue.hpp"
 
 #include <vector>
 #include <cmath>
@@ -298,6 +299,7 @@ inline std::vector<float> instance_norm2d_forward(
     std::vector<float> output = input;
     const int spatial_size = height * width;
     
+    auto* epilogue=CpuOutputEpilogue::prepare(input.size());
     // Normalize each channel independently
     RuntimeParallel::forEach(channels, RuntimeParallel::workers(input.size()), [&](int c) {
         const float* channel_data = &input[c * spatial_size];
@@ -321,23 +323,12 @@ inline std::vector<float> instance_norm2d_forward(
         var /= spatial_size;
         float std = std::sqrt(var + eps);
         
-        // Normalize
-        #pragma omp simd
-        for (int i = 0; i < spatial_size; ++i) {
-            out_channel[i] = (channel_data[i] - mean) / std;
+        for(int i=0;i<spatial_size;++i) {
+            float value=(channel_data[i]-mean)/std;
+            if(layer.affine && layer.getWeights())value=layer.getWeights()[c]*value+layer.getWeights()[channels+c];
+            out_channel[i]=value;
         }
-        
-        // Apply affine transform if enabled
-        if (layer.affine && layer.getWeights()) {
-            const float* weights = layer.getWeights();
-            float gamma = weights[c];
-            float beta = weights[channels + c];
-            
-            #pragma omp simd
-            for (int i = 0; i < spatial_size; ++i) {
-                out_channel[i] = gamma * out_channel[i] + beta;
-            }
-        }
+        CpuOutputEpilogue::finishSpan(epilogue,size_t(c)*spatial_size,out_channel,spatial_size);
     });
     
     return output;
@@ -408,6 +399,7 @@ inline std::vector<float> conv1d_forward(
     const size_t output_size = out_channels * out_length;
     
     std::vector<float> output(output_size, 0.0f);
+    auto* epilogue=CpuOutputEpilogue::prepare(output.size());
     const float* weights = layer.getWeights();
     const int weights_size = static_cast<int>(layer.getWeightsSize());
     const float* bias = layer.use_bias ? 
@@ -439,7 +431,7 @@ inline std::vector<float> conv1d_forward(
             // Add bias
             if (bias) sum += bias[oc];
             
-            output[oc * out_length + ol] = sum;
+            output[oc * out_length + ol] = CpuOutputEpilogue::store(epilogue,oc * out_length + ol,sum);
         }
     }
     
@@ -473,6 +465,7 @@ inline std::vector<float> depthwise_conv2d_forward(
     const size_t output_size = channels * out_height * out_width;
     
     std::vector<float> output(output_size, 0.0f);
+    auto* epilogue=CpuOutputEpilogue::prepare(output.size());
     const float* weights = layer.getWeights();
     const int weights_size = static_cast<int>(layer.getWeightsSize());
     const float* bias = layer.use_bias ? (weights + channels * kernel_size * kernel_size) : nullptr;
@@ -505,7 +498,7 @@ inline std::vector<float> depthwise_conv2d_forward(
 
         if (bias) sum += bias[c];
 
-        output[out_idx] = sum;
+        output[out_idx] = CpuOutputEpilogue::store(epilogue,out_idx,sum);
     });
     
     return output;

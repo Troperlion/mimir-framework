@@ -11,15 +11,18 @@
 #include <thread>
 
 namespace arcade {
-// Native value networks start randomly. Self-play uses two independent copies
-// of the same initial policy; all learning samples come from actual visible moves.
+// Runtime value views share the common model and Adam. Standalone networks
+// remain available to the isolated regression suite. Samples are actual moves.
 struct LiveValue {
     static constexpr int inputs=1208;
-    std::unique_ptr<Model> model;
-    Optimizer optimizer;
+    Game game;
+    std::shared_ptr<Model> model;
+    Optimizer localOptimizer;
+    Optimizer& optimizer;
     uint64_t initialFingerprint=0,currentFingerprint=0,updates=0,samples=0;
     float loss=0,emaLoss=0;
-    explicit LiveValue(Game game,unsigned seed) {
+    explicit LiveValue(Game selected,unsigned seed):game(selected),optimizer(sharedArcade?sharedArcade->optimizer:localOptimizer) {
+        if(sharedArcade){model=sharedArcade->model;initialFingerprint=currentFingerprint=fingerprint();return;}
         model=std::make_unique<Model>();model->setName(std::string("live_")+gameTitle(game));
         model->modelConfig={{"type","arcade_live_value"},{"input_dim",inputs},{"output_dim",1},{"grad_clip_norm",2.f},{"pretrained",false},{"board_value_contract",gameSlug(game)}};
         const int widths[]={inputs,48,24,1};std::string previous="__input__";
@@ -38,6 +41,7 @@ struct LiveValue {
         return hash;
     }
     void cloneWeightsFrom(const LiveValue& source) {
+        if(isSharedModel(*model))return;
         auto& dst=model->getMutableLayers();const auto& src=source.model->getLayers();
         require(dst.size()==src.size(),"Architectures de valeur incompatibles");
         for(size_t i=0;i<dst.size();++i){
@@ -60,7 +64,7 @@ struct LiveValue {
         return x;
     }
     std::vector<float> predict(const std::vector<float>& x,bool training=false) {
-        auto y=model->forwardPass(x,training);require(y.size()==x.size()/inputs,"Dimensions de valeur live invalides");
+        auto y=arcadeForward(*model,game,SharedTask::Value,x,inputs,1,training);require(y.size()==x.size()/inputs,"Dimensions de valeur live invalides");
         for(float v:y)require(std::isfinite(v),"Valeur live non finie");
         return y;
     }
@@ -68,7 +72,7 @@ struct LiveValue {
         model->zeroGradients();auto y=predict(x,true);require(y.size()==targets.size(),"Cibles live incompatibles");
         std::vector<float> gradient(y.size());loss=0;
         for(size_t i=0;i<y.size();++i){float delta=y[i]-targets[i];loss+=.5f*delta*delta/y.size();gradient[i]=delta/y.size();}
-        model->backwardPass(gradient);model->optimizerStep(optimizer,.0006f);++updates;samples+=targets.size();
+        arcadeBackward(*model,SharedTask::Value,gradient);arcadeStep(*model,optimizer,game,SharedTask::Value,.0006f);++updates;samples+=targets.size();
         emaLoss=updates==1?loss:emaLoss*.95f+loss*.05f;currentFingerprint=fingerprint();
         require(std::isfinite(loss),"Perte live non finie");
     }
@@ -334,7 +338,7 @@ struct BoardSession {
         if(!human || paused || board.done || board.side!=1)return;
         if(x<0 || y<0 || x>=board.n || y>=board.n)return;
         int to=y*board.n+x;
-        if(board.game==Game::Go){for(const auto& c:candidates)if(!c.move.pass && c.move.to==to){move(c.move,false,true);return;}message="Intersection interdite : occupée, suicide ou répétition";return;}
+        if(board.game==Game::Go || board.game==Game::Reversi){for(const auto& c:candidates)if(!c.move.pass && c.move.to==to){move(c.move,false,true);return;}message="Case interdite : aucun coup légal ici";return;}
         const BoardCandidate* chosen=nullptr;
         for(const auto& c:candidates)if(c.move.from==selected && c.move.to==to && (!chosen || c.move.promotion==5))chosen=&c;
         if(chosen){move(chosen->move,false,true);return;}
@@ -348,7 +352,7 @@ struct BoardSession {
     }
     void restoreBoard(const json& state){
         require(state.at("game")==gameSlug(board.game),"Partie sauvegardée d'un autre jeu");
-        const int expected=board.game==Game::Chess?8:board.game==Game::Go?9:10;
+        const int expected=board.game==Game::Go?9:board.game==Game::Draughts?10:8;
         board.n=state.at("n");board.cells=state.at("cells").get<std::vector<int>>();board.side=state.at("side");
         board.ply=state.at("ply");board.quiet=state.at("quiet");board.castle=state.at("castle");board.ep=state.at("ep");
         board.passes=state.at("passes");board.winner=state.at("winner");board.done=state.at("done");board.reason=state.at("reason");
@@ -356,17 +360,17 @@ struct BoardSession {
         require(board.n==expected && board.cells.size()==size_t(expected*expected) && (board.side==1 || board.side==-1) &&
             board.ply>=0 && board.ply<=400 && board.quiet>=0 && board.castle>=0 && board.castle<=15 && board.ep>=-1 && board.ep<expected*expected &&
             board.passes>=0 && board.passes<=2 && board.winner>=-1 && board.winner<=1 && board.history.size()<=4096 && (board.done || !board.winner),"Etat de plateau invalide");
-        const int pieceLimit=board.game==Game::Chess?6:board.game==Game::Go?1:2;
+        const int pieceLimit=board.game==Game::Chess?6:board.game==Game::Draughts?2:1;
         for(int piece:board.cells)require(piece>=-pieceLimit && piece<=pieceLimit,"Pièce sauvegardée invalide");
     }
     std::string profileContract(int version)const {
-        return (board.game==Game::Draughts?std::string("draughts"):std::string(gameSlug(board.game)))+"_personal_v"+std::to_string(version);
+        return (sharedArcade?std::string("shared_v1_"):std::string{})+(board.game==Game::Draughts?std::string("draughts"):std::string(gameSlug(board.game)))+"_personal_v"+std::to_string(version);
     }
-    static json valueState(const LiveValue& value){return {{"initial_fingerprint",value.initialFingerprint},{"current_fingerprint",value.currentFingerprint},
+    static json valueState(const LiveValue& value){return {{"initial_fingerprint",value.initialFingerprint},{"current_fingerprint",value.fingerprint()},
         {"updates",value.updates},{"samples",value.samples},{"loss",value.loss},{"ema_loss",value.emaLoss}};}
     static void restoreValueState(LiveValue& value,const json& state){
         value.initialFingerprint=state.at("initial_fingerprint");value.currentFingerprint=value.fingerprint();
-        require(value.currentFingerprint==state.at("current_fingerprint").get<uint64_t>(),"Empreinte de valeur incorrecte");
+        require(isSharedModel(*value.model) || value.currentFingerprint==state.at("current_fingerprint").get<uint64_t>(),"Empreinte de valeur incorrecte");
         value.updates=state.at("updates");value.samples=state.at("samples");value.loss=state.at("loss");value.emaLoss=state.at("ema_loss");
         require(std::isfinite(value.loss) && std::isfinite(value.emaLoss),"Perte de valeur sauvegardée invalide");
     }
@@ -451,7 +455,7 @@ struct BoardSession {
     json report()const {
         json agents=json::array();for(int index=0;index<2;++index){const auto& value=agent(index);
             agents.push_back({{"id",index==0?"A":"B"},{"side",index==0?primarySide:-primarySide},{"updates",value.updates},{"samples",value.samples},
-                {"moves",agentMoves[index]},{"initial_fingerprint",value.initialFingerprint},{"current_fingerprint",value.currentFingerprint},
+                {"moves",agentMoves[index]},{"initial_fingerprint",value.initialFingerprint},{"current_fingerprint",value.fingerprint()},
                 {"loss",value.loss},{"ema_loss",value.emaLoss},{"parameters",value.model->totalParamCount()},{"optimizer_step",value.optimizer.step}});}
         return {{"game",gameTitle(board.game)},{"pretrained",false},{"checkpoint_loaded",restoredPlayer},{"two_ai_selfplay",!human && !ollamaOpponent},
             {"primary_side",primarySide},{"selfplay_started",selfplayStarted},{"active_agent",actorIndex()==0?"A":"B"},{"agents",agents},{"board",boardState()},
@@ -462,7 +466,7 @@ struct BoardSession {
             {"human_wins",humanWins},{"ai_wins",aiWins},{"human_draws",humanDraws},
             {"ollama_opponent",ollamaOpponent},{"ollama_side",ollamaSide},
             {"ollama_thinking",ollamaRequestActive},{"ollama_error",ollamaError},
-            {"initial_fingerprint",network.initialFingerprint},{"current_fingerprint",network.currentFingerprint},
+            {"initial_fingerprint",network.initialFingerprint},{"current_fingerprint",network.fingerprint()},
             {"style_observations",style?style->observations:0},{"style_updates",style?style->updates:0},
             {"reflection_nodes",reflectionNodes},{"reflection_depth",3},{"exploration_rate",explorationRate()},
             {"opponent_prediction_skill",style?style->predictionSkill:0},{"style_adaptation",lastStyleDelta},{"anticipated_reply",anticipatedReply},

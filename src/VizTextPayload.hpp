@@ -6,6 +6,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <charconv>
 #include <iomanip>
 #include <limits>
 #include <sstream>
@@ -115,10 +116,25 @@ inline std::string formatValues(const std::vector<float>& values, size_t token_c
             << " rms=" << rms
             << "\nvalues:";
 
+        // Preserve the complete payload while avoiding millions of locale-aware
+        // iostream insertions on the training thread for long Lumen contexts.
+        std::string result=oss.str();
+        if(values.size()<=(result.max_size()-result.size())/32)
+            result.reserve(result.size()+values.size()*32);
+        char buffer[128];
         for (size_t i = 0; i < values.size(); ++i) {
-            oss << "\n[" << i << "]=" << values[i];
+            result+="\n[";
+            const auto index=std::to_chars(buffer,buffer+sizeof(buffer),i);
+            result.append(buffer,static_cast<size_t>(index.ptr-buffer));
+            result+="]=";
+            const auto value=std::to_chars(buffer,buffer+sizeof(buffer),values[i],std::chars_format::fixed,8);
+            if(value.ec==std::errc{})result.append(buffer,static_cast<size_t>(value.ptr-buffer));
+            else {
+                std::ostringstream fallback;fallback<<std::fixed<<std::setprecision(8)<<values[i];
+                result+=fallback.str();
+            }
         }
-        return oss.str();
+        return result;
     } catch (...) {
         return "encode_error";
     }
@@ -151,11 +167,16 @@ inline Payload buildDatasetTextPayload(
     out.prompt = analysis.display_prompt.empty() ? prompt : analysis.display_prompt;
     out.tags = analysis.tags;
 
-    if (!tok || out.prompt.empty()) return out;
+    const bool lumen_context = model && model->hasTensor("lumen/text/context") && model->hasTensorInt("text_ids");
+    if (!tok || (out.prompt.empty() && (!ids_hint || ids_hint->empty()) && !lumen_context)) return out;
 
     std::vector<int> ids;
     if (ids_hint && !ids_hint->empty()) {
         ids = *ids_hint;
+    } else if (lumen_context) {
+        // The native pass may use annotation conditioning, an alternative
+        // caption, or CFG dropout. Display its actual tokens, even without a caption.
+        ids = model->getTensorInt("text_ids");
     } else {
         try {
             ids = tok->tokenize(out.prompt);
@@ -168,7 +189,6 @@ inline Payload buildDatasetTextPayload(
         while (!ids.empty() && ids.back() == pad_id) ids.pop_back();
     }
 
-    if (model && !ids_hint && model->hasTensor("lumen/text/context") && model->hasTensorInt("text_ids")) ids = model->getTensorInt("text_ids");
     out.tokens = formatTokens(tok, ids);
 
     const ConditioningEncoder* enc = nullptr;

@@ -7,10 +7,10 @@
 ## Types de ce fichier
 
 - [`RuntimeScratch::Pool`](#type-l15-pool) — ligne 15.
-- [`RuntimeScratch::FloatBuffer`](#type-l78-floatbuffer) — ligne 78.
-- [`RuntimeScratch::FloatSpan`](#type-l134-floatspan) — ligne 134.
-- [`RuntimeScratch::FloatArena`](#type-l151-floatarena) — ligne 151.
-- [`RuntimeScratch::ConstFloatView`](#type-l176-constfloatview) — ligne 176.
+- [`RuntimeScratch::FloatBuffer`](#type-l81-floatbuffer) — ligne 81.
+- [`RuntimeScratch::FloatSpan`](#type-l137-floatspan) — ligne 137.
+- [`RuntimeScratch::FloatArena`](#type-l154-floatarena) — ligne 154.
+- [`RuntimeScratch::ConstFloatView`](#type-l179-constfloatview) — ligne 179.
 
 <a id="type-l15-pool"></a>
 
@@ -45,11 +45,11 @@ public:
 
 Membres directs : 4 donnée(s), 8 méthode(s).
 
-<a id="type-l78-floatbuffer"></a>
+<a id="type-l81-floatbuffer"></a>
 
 ## `RuntimeScratch::FloatBuffer`
 
-Source : [src/runtimes/cpu/ReusableScratch.hpp, ligne 78](../../../src/runtimes/cpu/ReusableScratch.hpp#L78).
+Source : [src/runtimes/cpu/ReusableScratch.hpp, ligne 81](../../../src/runtimes/cpu/ReusableScratch.hpp#L81).
 
 Ce type regroupe notamment `buffer_`, `size_`, `data_`, `operator`. Ses opérations déclarées comprennent `byteCount`, `reserve`, `FloatBuffer`, `~FloatBuffer`, `size`, `empty`, `data`.
 
@@ -93,11 +93,11 @@ public:
 
 Membres directs : 5 donnée(s), 22 méthode(s).
 
-<a id="type-l134-floatspan"></a>
+<a id="type-l137-floatspan"></a>
 
 ## `RuntimeScratch::FloatSpan`
 
-Source : [src/runtimes/cpu/ReusableScratch.hpp, ligne 134](../../../src/runtimes/cpu/ReusableScratch.hpp#L134).
+Source : [src/runtimes/cpu/ReusableScratch.hpp, ligne 137](../../../src/runtimes/cpu/ReusableScratch.hpp#L137).
 
 Commentaire de la source : « Disjoint slices of one leased arena. Spans are internal to the kernel and must never be retained by a model, output tensor, worker, or asynchronous GPU. ». Ce type regroupe notamment `data_`, `size_`. Ses opérations déclarées comprennent `FloatSpan`, `data`, `size`, `begin`, `end`, `operator[]`, `fill`.
 
@@ -127,11 +127,11 @@ public:
 
 Membres directs : 2 donnée(s), 11 méthode(s).
 
-<a id="type-l151-floatarena"></a>
+<a id="type-l154-floatarena"></a>
 
 ## `RuntimeScratch::FloatArena`
 
-Source : [src/runtimes/cpu/ReusableScratch.hpp, ligne 151](../../../src/runtimes/cpu/ReusableScratch.hpp#L151).
+Source : [src/runtimes/cpu/ReusableScratch.hpp, ligne 154](../../../src/runtimes/cpu/ReusableScratch.hpp#L154).
 
 Ce type regroupe notamment `storage_`, `used_`. Ses opérations déclarées comprennent `FloatArena`, `take`.
 
@@ -152,11 +152,11 @@ public:
 
 Membres directs : 2 donnée(s), 2 méthode(s).
 
-<a id="type-l176-constfloatview"></a>
+<a id="type-l179-constfloatview"></a>
 
 ## `RuntimeScratch::ConstFloatView`
 
-Source : [src/runtimes/cpu/ReusableScratch.hpp, ligne 176](../../../src/runtimes/cpu/ReusableScratch.hpp#L176).
+Source : [src/runtimes/cpu/ReusableScratch.hpp, ligne 179](../../../src/runtimes/cpu/ReusableScratch.hpp#L179).
 
 Commentaire de la source : « Read-only borrowed weights. The model owns the underlying parameter block. ». Ce type regroupe notamment `data_`, `size_`. Ses opérations déclarées comprennent `ConstFloatView`, `assign`, `size`, `empty`, `data`, `operator[]`.
 
@@ -182,4 +182,3 @@ public:
 ```
 
 Membres directs : 2 donnée(s), 8 méthode(s).
-

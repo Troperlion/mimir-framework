@@ -2,6 +2,7 @@
 using namespace mimir::viz::desktop;
 #include "../renderers/QtScene.hpp"
 #include <QApplication>
+#include "QtDesktopIdentity.hpp"
 #include <QMainWindow>
 #include <QToolBar>
 #include <QStyleFactory>
@@ -86,6 +87,7 @@ public:
 };
 int main(int argc,char** argv) {
     QApplication app(argc,argv);app.setStyle(QStyleFactory::create("Fusion"));
+    configureQtDesktopIdentity(app);
     app.setStyleSheet("QWidget {background:#20242b;color:#dfe5ee;font-size:12px;} QToolBar {background:#282d36;border:0;border-bottom:1px solid #101318;spacing:5px;padding:0 5px;} QToolButton {background:#313843;border:1px solid #4d5562;border-radius:5px;padding:3px 8px;color:#dfe5ee;} QToolButton:hover {background:#3e4b5c;border-color:#7e97b2;} QToolButton:pressed {background:#26394d;border-color:#6e9bc5;} QToolButton:focus {border-color:#80b4e9;} QToolTip {background:#202b38;color:#e6edf7;border:1px solid #546b84;padding:6px;}");
     Workbench workbench(argc>1?argv[1]:"Mímir Viz");workbench.show();
     emitEvent(Event{sceneProtocolHandshake}); std::thread reader(readFrames);

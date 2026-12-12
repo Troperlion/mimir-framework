@@ -44,7 +44,7 @@ Les types imbriqués ont leur propre entrée dans cette page lorsqu’ils possè
 
 Source : [src/Models/Diffusion/DiffusionModel.hpp, ligne 13](../../../src/Models/Diffusion/DiffusionModel.hpp#L13).
 
-Ce type regroupe notamment `image_w`, `image_h`, `image_c`, `time_dim`, `hidden_dim`, `dropout`.
+Ce type regroupe notamment `image_w`, `image_h`, `image_c`, `time_dim`, `hidden_dim`, `dropout`, `sampler`.
 
 Nature : `struct`, définition nommée.
 
@@ -59,8 +59,9 @@ public:
     int time_dim = 128;
     int hidden_dim = 2048;
     float dropout = 0.0f;
+    std::string sampler = "ddim";
+    std::string scheduler = "normal";
 };
 ```
 
-Membres directs : 6 donnée(s).
-
+Membres directs : 8 donnée(s).

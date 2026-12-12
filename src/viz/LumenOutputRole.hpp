@@ -22,7 +22,8 @@ inline std::string_view lumenTipSection(std::string_view label) {
     const auto begin = label.find("lumen/");
     if (begin == std::string_view::npos) return {};
     const auto path = label.substr(begin);
-    if (path.rfind("lumen/text/", 0) == 0) return "Text / Cond";
+    if (path.rfind("lumen/text/", 0) == 0 || path.rfind("lumen/text_vae/", 0) == 0 ||
+        path.rfind("lumen/t5/", 0) == 0) return "Text / Cond";
     if (path.rfind("lumen/time/", 0) == 0 || path.rfind("lumen/dit/", 0) == 0) return "Diffusion";
     if (path.rfind("lumen/reconstruction/decoder/", 0) == 0) return "VAE / Decoder";
     if (path.rfind("lumen/reconstruction/clean_latent", 0) == 0) return "Latent";

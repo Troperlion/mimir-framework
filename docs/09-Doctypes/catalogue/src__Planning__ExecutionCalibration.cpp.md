@@ -7,7 +7,7 @@
 ## Types de ce fichier
 
 - [`Mimir::Planning::Calibration::Entry`](#type-l28-entry) — ligne 28.
-- [`Mimir::Planning::Calibration::<fonction rank@L170>::<fonction for@L241>::Trial`](#type-l243-trial) — ligne 243.
+- [`Mimir::Planning::Calibration::<fonction rank@L170>::<fonction for@L243>::Trial`](#type-l245-trial) — ligne 245.
 
 <a id="type-l28-entry"></a>
 
@@ -31,11 +31,11 @@ public:
 
 Membres directs : 2 donnée(s).
 
-<a id="type-l243-trial"></a>
+<a id="type-l245-trial"></a>
 
-## `Mimir::Planning::Calibration::<fonction rank@L170>::<fonction for@L241>::Trial`
+## `Mimir::Planning::Calibration::<fonction rank@L170>::<fonction for@L243>::Trial`
 
-Source : [src/Planning/ExecutionCalibration.cpp, ligne 243](../../../src/Planning/ExecutionCalibration.cpp#L243).
+Source : [src/Planning/ExecutionCalibration.cpp, ligne 245](../../../src/Planning/ExecutionCalibration.cpp#L245).
 
 Ce type regroupe notamment `workers`, `algorithm`, `isa`, `valid`, `samples`. Ce type est local à une fonction ou un bloc de cette unité de compilation.
 
@@ -55,4 +55,3 @@ public:
 ```
 
 Membres directs : 5 donnée(s).
-

@@ -5,7 +5,7 @@ namespace arcade {
 inline void boardSelfplayTests() {
     const auto root=fs::temp_directory_path()/("mimir-board-selfplay-"+std::to_string(std::chrono::steady_clock::now().time_since_epoch().count()));
     struct Cleanup {fs::path p;~Cleanup(){std::error_code e;fs::remove_all(p,e);}} cleanup{root};
-    for(Game game:{Game::Chess,Game::Go,Game::Draughts}) {
+    for(Game game:{Game::Chess,Game::Go,Game::Draughts,Game::Reversi}) {
         BoardSession duel(game,123);
         require(duel.network.model.get()!=duel.opponent.model.get() && duel.network.fingerprint()==duel.opponent.fingerprint(),"Les IA ne sont pas des copies indépendantes identiques");
         const auto& a=duel.network.model->getLayers();const auto& b=duel.opponent.model->getLayers();

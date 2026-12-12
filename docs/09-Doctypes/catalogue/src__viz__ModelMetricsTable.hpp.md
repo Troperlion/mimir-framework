@@ -6,13 +6,13 @@
 
 ## Types de ce fichier
 
-- [`MimirViz::MetricsTableRow`](#type-l34-metricstablerow) — ligne 34.
+- [`MimirViz::MetricsTableRow`](#type-l44-metricstablerow) — ligne 44.
 
-<a id="type-l34-metricstablerow"></a>
+<a id="type-l44-metricstablerow"></a>
 
 ## `MimirViz::MetricsTableRow`
 
-Source : [src/viz/ModelMetricsTable.hpp, ligne 34](../../../src/viz/ModelMetricsTable.hpp#L34).
+Source : [src/viz/ModelMetricsTable.hpp, ligne 44](../../../src/viz/ModelMetricsTable.hpp#L44).
 
 Ce type regroupe notamment `key_width`, `values`.
 
@@ -29,4 +29,3 @@ public:
 ```
 
 Membres directs : 2 donnée(s).
-

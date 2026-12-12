@@ -80,4 +80,3 @@ public:
 ```
 
 Membres directs : 6 donnée(s).
-

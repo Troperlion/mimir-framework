@@ -31,6 +31,13 @@ public:
                        const std::vector<const std::vector<float>*>&,
                        std::vector<std::vector<float>>&, Layer&, bool,
                        const RuntimeBackwardContext& = {}) override;
+    RuntimeCapabilityLevel queryPointwiseFusionCapability(const std::vector<const Layer*>&,bool,bool) const override;
+    bool pointwiseFusionForward(const std::vector<const Layer*>&,const std::vector<float>&,
+        std::vector<std::vector<float>>&,bool,bool) override;
+    bool producerFusionForward(const std::vector<const Layer*>&,
+        const std::vector<const std::vector<float>*>&,std::vector<std::vector<float>>&,bool,bool) override;
+    bool pointwiseFusionBackward(const std::vector<const Layer*>&,
+        const std::vector<const std::vector<float>*>&,const std::vector<float>&,std::vector<float>&) override;
     bool supportsForwardLayerType(LayerType) const override;
     bool supportsBackwardLayerType(LayerType) const override;
     RuntimeCapabilityLevel queryForwardOperationCapability(const Layer&,

@@ -6,15 +6,15 @@
 
 ## Types de ce fichier
 
-- [`EventWindow`](#type-l28-eventwindow) — ligne 28.
-- [`VisualizerEventTestAccess`](#type-l57-visualizereventtestaccess) — ligne 57.
-- [`<fonction main@L2273>::Cleanup`](#type-l2282-cleanup) — ligne 2282.
+- [`EventWindow`](#type-l32-eventwindow) — ligne 32.
+- [`VisualizerEventTestAccess`](#type-l61-visualizereventtestaccess) — ligne 61.
+- [`<fonction main@L2409>::Cleanup`](#type-l2418-cleanup) — ligne 2418.
 
-<a id="type-l28-eventwindow"></a>
+<a id="type-l32-eventwindow"></a>
 
 ## `EventWindow`
 
-Source : [Tests/test_viz_events.cpp, ligne 28](../../../Tests/test_viz_events.cpp#L28).
+Source : [Tests/test_viz_events.cpp, ligne 32](../../../Tests/test_viz_events.cpp#L32).
 
 Ce type regroupe notamment `canvas_`, `events`, `open`. Ses opérations déclarées comprennent `isOpen`, `close`, `setActive`, `setIcon`, `setFramerateLimit`, `setSize`, `getSize`. Ses bases déclarées sont `public VizWindow`.
 
@@ -52,13 +52,13 @@ protected:
 
 Membres directs : 3 donnée(s), 17 méthode(s).
 
-<a id="type-l57-visualizereventtestaccess"></a>
+<a id="type-l61-visualizereventtestaccess"></a>
 
 ## `VisualizerEventTestAccess`
 
-Source : [Tests/test_viz_events.cpp, ligne 57](../../../Tests/test_viz_events.cpp#L57).
+Source : [Tests/test_viz_events.cpp, ligne 61](../../../Tests/test_viz_events.cpp#L61).
 
-Ses opérations déclarées comprennent `runLayerSpatialTips`, `runArchitectureRegistry`, `runMetricsText`, `runGeneratedText`, `runPanelManager`, `checkLiveWeightMotion`, `runExport3D`.
+Ses opérations déclarées comprennent `runValidationFeedback`, `runLayerSpatialTips`, `runArchitectureRegistry`, `runComponentUsage`, `runMetricsText`, `runGeneratedText`, `runPanelManager`.
 
 Nature : `struct`, définition nommée.
 
@@ -67,8 +67,10 @@ Prototype de définition et membres directs ; corps des méthodes et initialisat
 ```cpp
 struct VisualizerEventTestAccess {
 public:
+    static void runValidationFeedback();
     static void runLayerSpatialTips();
     static void runArchitectureRegistry();
+    static void runComponentUsage();
     static void runMetricsText();
     static void runGeneratedText();
     static void runPanelManager();
@@ -82,13 +84,13 @@ public:
 };
 ```
 
-Membres directs : 12 méthode(s).
+Membres directs : 14 méthode(s).
 
-<a id="type-l2282-cleanup"></a>
+<a id="type-l2418-cleanup"></a>
 
-## `<fonction main@L2273>::Cleanup`
+## `<fonction main@L2409>::Cleanup`
 
-Source : [Tests/test_viz_events.cpp, ligne 2282](../../../Tests/test_viz_events.cpp#L2282).
+Source : [Tests/test_viz_events.cpp, ligne 2418](../../../Tests/test_viz_events.cpp#L2418).
 
 Ce type regroupe notamment `dir`. Ses opérations déclarées comprennent `~Cleanup`. Ce type est local à une fonction ou un bloc de cette unité de compilation.
 
@@ -105,4 +107,3 @@ public:
 ```
 
 Membres directs : 1 donnée(s), 1 méthode(s).
-

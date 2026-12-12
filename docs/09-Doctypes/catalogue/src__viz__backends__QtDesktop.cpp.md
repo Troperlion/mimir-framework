@@ -6,14 +6,14 @@
 
 ## Types de ce fichier
 
-- [`<namespace anonyme@L17>::Canvas`](#type-l27-canvas) — ligne 27.
-- [`Workbench`](#type-l73-workbench) — ligne 73.
+- [`<namespace anonyme@L18>::Canvas`](#type-l28-canvas) — ligne 28.
+- [`Workbench`](#type-l74-workbench) — ligne 74.
 
-<a id="type-l27-canvas"></a>
+<a id="type-l28-canvas"></a>
 
-## `<namespace anonyme@L17>::Canvas`
+## `<namespace anonyme@L18>::Canvas`
 
-Source : [src/viz/backends/QtDesktop.cpp, ligne 27](../../../src/viz/backends/QtDesktop.cpp#L27).
+Source : [src/viz/backends/QtDesktop.cpp, ligne 28](../../../src/viz/backends/QtDesktop.cpp#L28).
 
 Ce type regroupe notamment `frame_`, `scene_`, `timer_`, `images_`, `cursor_`. Ses opérations déclarées comprennent `mouse`, `Canvas`, `focusNextPrevChild`, `paintEvent`, `mouseMoveEvent`, `mousePressEvent`, `mouseReleaseEvent`. Ses bases déclarées sont `public QWidget`.
 
@@ -48,11 +48,11 @@ protected:
 
 Membres directs : 5 donnée(s), 12 méthode(s).
 
-<a id="type-l73-workbench"></a>
+<a id="type-l74-workbench"></a>
 
 ## `Workbench`
 
-Source : [src/viz/backends/QtDesktop.cpp, ligne 73](../../../src/viz/backends/QtDesktop.cpp#L73).
+Source : [src/viz/backends/QtDesktop.cpp, ligne 74](../../../src/viz/backends/QtDesktop.cpp#L74).
 
 Ses opérations déclarées comprennent `closeEvent`, `Workbench`. Ses bases déclarées sont `public QMainWindow`.
 
@@ -70,4 +70,3 @@ public:
 ```
 
 Membres directs : 2 méthode(s).
-

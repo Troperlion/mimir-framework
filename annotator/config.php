@@ -33,7 +33,7 @@ function request(): array
     $data = json_decode($body, true, 128, JSON_THROW_ON_ERROR);
     if (!is_array($data)) fail('Objet JSON requis.');
     if (
-        !in_array(basename($_SERVER['SCRIPT_NAME']), ['scan.php', 'create.php', 'directories.php'], true) &&
+        !in_array(basename($_SERVER['SCRIPT_NAME']), ['scan.php', 'create.php', 'directories.php', 'agents.php'], true) &&
         ($data['dataset_root'] ?? null) !== root()
     ) fail('Le dataset actif a changé dans un autre onglet. Rouvrez votre dossier.', 409);
     return $data;
@@ -266,9 +266,10 @@ function validate_annotation(array $a, string $image): void
     if (($a['image'] ?? null) !== basename($image)) fail('Nom de l’image incompatible.');
     if (!is_string($a['captions']['primary'] ?? null)) fail('La description principale doit être un texte, éventuellement vide.');
     if (array_key_exists('identity', $a) && (
-        !is_array($a['identity']) || !is_string($a['identity']['name'] ?? null) || trim($a['identity']['name']) === '' ||
-        (array_key_exists('work', $a['identity']) && !is_string($a['identity']['work']))
-    )) fail('Identification invalide : indiquez un nom reconnu et une œuvre ou un contexte textuel.');
+        !is_array($a['identity']) || !is_string($a['identity']['name'] ?? null) ||
+        (array_key_exists('work', $a['identity']) && !is_string($a['identity']['work'])) ||
+        (trim($a['identity']['name'] ?? '') === '' && trim($a['identity']['work'] ?? '') === '')
+    )) fail('Identification invalide : indiquez un personnage ou une œuvre, sous forme de texte.');
     if (array_key_exists('character', $a) && (
         !is_array($a['character']) ||
         (array_key_exists('species', $a['character']) && !is_string($a['character']['species'])) ||
@@ -392,6 +393,7 @@ function api(callable $fn): void
     }
 }
 
+require_once __DIR__ . '/agent_settings.php';
 require_once __DIR__ . '/media.php';
 require_once __DIR__ . '/composition.php';
 require_once __DIR__ . '/dataset_index.php';

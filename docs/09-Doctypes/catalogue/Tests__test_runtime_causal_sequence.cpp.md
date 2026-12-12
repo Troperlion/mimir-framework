@@ -28,4 +28,3 @@ public:
 ```
 
 Membres directs : 1 donnée(s).
-

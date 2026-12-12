@@ -6,10 +6,11 @@ local fields = {
   {key="steps", label="Étapes"}, {key="guidance", label="Guidance"},
   {key="output", label="Sortie PPM"},
 }
-local KEY = {A=0, H=7, Escape=36, Enter=58, Backspace=59, Tab=60, Left=71, Right=72}
+local KEY = {A=0, H=7, V=21, Escape=36, Enter=58, Backspace=59, Tab=60, Left=71, Right=72}
 local function copy(values)
   local result = {}
   for _, field in ipairs(fields) do result[field.key] = values[field.key] end
+  result.sampler=values.sampler;result.scheduler=values.scheduler
   return result
 end
 local function validate(key, text)
@@ -73,13 +74,16 @@ function M.run(initial, generate, options)
   local viz = Mimir and Mimir.Viz
   local available, reason = usable(viz)
   if not available then return false, reason end
+  local catalog
+  if Mimir.Sampling and type(Mimir.Sampling.catalog)=="function" then catalog=Mimir.Sampling.catalog() end
+  local choices={sampler=catalog and catalog.samplers or {},scheduler=catalog and catalog.schedulers or {}}
   local values, defaults = copy(initial), copy(initial)
   local width, height, running = 1200, 840, true
   local editing, buffer, cursor, selected = nil, "", 0, false
   local status = "Modifiez les réglages, puis cliquez sur Générer."
   local busy, last_caption = false, "Aucune inférence lancée"
-  local help_text="Cliquer un champ : saisir. Ctrl+A : tout sélectionner. Flèches : curseur. "..
-    "Entrée : valider. Tab : champ suivant. Échap : annuler le champ (ou fermer hors édition). Générer : lancer."
+  local help_text="Cliquer un champ : saisir. Ctrl+A : tout sélectionner. Ctrl+V : coller. Flèches : curseur. "..
+    "Sampler / Scheduler : cliquer pour parcourir le catalogue natif. Entrée : valider. Tab : champ suivant. Échap : annuler le champ (ou fermer hors édition). Générer : lancer."
   local function scene()
     local area = math.max(240,width-32)
     local columns = math.max(1,math.floor((area-24)/9))
@@ -103,7 +107,9 @@ function M.run(initial, generate, options)
     local count = math.max(1,math.min(3,math.floor(area/220)))
     local cell = (area-(count-1)*12)/count
     local output_y = 186+math.ceil(3/count)*64
-    local buttons_y = output_y+66
+    local has_choices=#choices.sampler>0 and #choices.scheduler>0
+    local choice_y=output_y+66
+    local buttons_y = choice_y+(has_choices and 58 or 0)
     local status_y = buttons_y+54
     local panel_y = status_y+58
     do
@@ -114,6 +120,11 @@ function M.run(initial, generate, options)
           16+(slot%count)*(cell+12),186+math.floor(slot/count)*64,cell,54)
       end
       control(busy and "busy_output" or "edit_output",label(5,columns,1),16,output_y,area,54)
+    end
+    if has_choices then
+      local w=(area-12)/2
+      control(busy and "busy_sampler" or "cycle_sampler","Sampler : "..tostring(values.sampler or choices.sampler[1].name),16,choice_y,w,46)
+      control(busy and "busy_scheduler" or "cycle_scheduler","Scheduler : "..tostring(values.scheduler or choices.scheduler[1].name),28+w,choice_y,w,46)
     end
     if not busy then
       local button_w = math.min(180,(area-24)/3)
@@ -151,6 +162,17 @@ function M.run(initial, generate, options)
   local function click(id)
     if id == "cancel" then running=false;return end
     for index,field in ipairs(fields) do if id=="edit_"..field.key then focus(index);return end end
+    for _,key in ipairs({"sampler","scheduler"}) do
+      if id=="cycle_"..key then
+        if not commit() then return end
+        local entries=choices[key]
+        if #entries==0 then return end
+        local current=0;for i,entry in ipairs(entries)do if entry.name==values[key] then current=i;break end end
+        values[key]=entries[current%#entries+1].name
+        status="Sélection : "..values[key]..". Cliquez à nouveau pour parcourir le catalogue natif."
+        publish();return
+      end
+    end
     if id=="reset" then
       values=copy(defaults);editing=nil;selected=false;status="Réglages de lancement restaurés.";publish()
     elseif id=="generate" and commit() then
@@ -168,7 +190,8 @@ function M.run(initial, generate, options)
       busy=false
       if ok then
         last_caption=string.format("seed=%d • étapes=%d • guidance=%g • %s",
-          snapshot.seed,snapshot.steps,snapshot.guidance,snapshot.prompt)
+          snapshot.seed,snapshot.steps,snapshot.guidance,snapshot.prompt)..
+          (snapshot.sampler and " • "..snapshot.sampler.." / "..tostring(snapshot.scheduler) or "")
         assert(viz.clear())
         assert(viz.add_image(pixels,w,h,c,last_caption))
         status="Image enregistrée : "..snapshot.output
@@ -180,7 +203,38 @@ function M.run(initial, generate, options)
       return true
     end
   end
+  local function paste()
+    if not editing then focus(1) end
+    if not editing then return end
+    -- Fixed commands only: clipboard contents are read as data, never shell code.
+    local commands = {}
+    if os.getenv("WAYLAND_DISPLAY") then commands[#commands+1]="wl-paste --no-newline 2>/dev/null" end
+    commands[#commands+1]="xclip -selection clipboard -o 2>/dev/null"
+    commands[#commands+1]="xsel --clipboard --output 2>/dev/null"
+    local clipboard
+    for _,command in ipairs(commands) do
+      local opened,pipe=pcall(io.popen,command,"r")
+      if opened and pipe then
+        local content=pipe:read("*a")
+        local ok=pipe:close()
+        if ok and content then clipboard=content;break end
+      end
+    end
+    if clipboard == nil then
+      status="Presse-papiers inaccessible : installer wl-clipboard (Wayland) ou xclip/xsel (X11)."
+    elseif not utf8.len(clipboard) or clipboard:find("%z") then
+      status="Le presse-papiers doit contenir du texte UTF-8 sans caractère nul."
+    elseif clipboard ~= "" then
+      clipboard=clipboard:gsub("\r\n","\n"):gsub("\r","\n")
+      if selected then buffer="";cursor=0;selected=false end
+      buffer=buffer:sub(1,cursor)..clipboard..buffer:sub(cursor+1)
+      cursor=cursor+#clipboard
+      status="Texte collé. Entrée pour valider."
+    end
+    publish()
+  end
   local function key(event)
+    if event.control and event.code==KEY.V then paste();return end
     if not editing then
       if event.code==KEY.H then status=help_text;publish()
       elseif event.code==KEY.Escape then running=false

@@ -186,6 +186,46 @@ class Budgets(unittest.TestCase):
 
 @unittest.skipIf(np is None,'numpy/pandas not installed')
 class Ranking(unittest.TestCase):
+    @staticmethod
+    def measured_fixture():
+        return dict(case='toy',status='measured',first_prediction=[0.]*20,first_parameter_probe=[0.,0.],first_loss=0.,
+            steps_completed=2,examples_trained=4,train_step_samples_ms=[1.,2.],train_losses=[0.,0.],
+            test=dict(accuracy=.9,mse=.1,samples_ms=[1.],examples=2),final_parameter_probe=[0.,0.],
+            train_wall_s=1.,inference_wall_s=1.,cold_step_ms=1.,cold_predict_ms=1.,worker_wall_s=2.)
+
+    def test_stateful_verification_checks_late_update_and_cached_results(self):
+        config=dict(case='toy',batch=2,steps=2,probe_indices=[0,1],test_examples=2,
+                    optimizer='radam',recon_loss='huber',verification_steps=8)
+        gold=dict(prediction=np.zeros(20),probe=np.zeros(2),loss=0.,
+                  verification_losses=np.zeros(8),verification_parameter_probes=np.zeros((8,2)))
+        result=dict(self.measured_fixture(),optimizer='radam',recon_loss='huber',
+                    verification_losses=[0.]*8,verification_parameter_probes=[[0.,0.] for _ in range(8)])
+        suite.validate_result(result,config,gold,.8)
+        self.assertTrue(result['numerical_verified'])
+        result['status']='ok'  # a resumable persisted measurement
+        suite.validate_result(result,config,gold,.8)
+        result['verification_parameter_probes'][-1][1]=.01
+        with self.assertRaisesRegex(RuntimeError,'Stateful training updates'):
+            suite.validate_result(result,config,gold,.8)
+        result['verification_parameter_probes'][-1][1]=0.
+        result['recon_loss']='mse'
+        with self.assertRaisesRegex(RuntimeError,'Wrong result configuration'):
+            suite.validate_result(result,config,gold,.8)
+
+    def test_quality_failure_is_distinct_and_never_ranked(self):
+        config=dict(case='toy',batch=2,hidden=4,steps=2,probe_indices=[0,1],test_examples=2)
+        gold=dict(prediction=np.zeros(20),probe=np.zeros(2),loss=0.)
+        result=self.measured_fixture();result['test']['accuracy']=.2
+        with self.assertRaises(suite.QualityGateError):suite.validate_result(result,config,gold,.8)
+        self.assertTrue(result['numerical_verified'])
+        self.assertFalse(result['quality_passed'])
+        result.update(status='quality_failed',framework='mimir',trial=0,mode='fixture',version='fixture',
+                      device='cpu',process_wall_s=2.,peak_tree_rss_mib=10.,time_to_goal_s=None)
+        detail,board=suite.summarize([result],[config],['mimir'],1)
+        self.assertEqual(detail.iloc[0]['status'],'quality_failed')
+        self.assertGreater(detail.iloc[0]['train_examples_per_s'],0)
+        self.assertTrue(np.isnan(board.iloc[0]['rank']))
+
     def test_incomplete_excluded_and_geometric_score(self):
         def record(framework,trial,train_s,infer_s):
             return dict(framework=framework,case='toy',trial=trial,status='ok',train_step_samples_ms=[1.,2.],
@@ -219,6 +259,20 @@ class Ranking(unittest.TestCase):
         result['training_plan']=dict(planned=True,mode='static',fusion=True)
         with self.assertRaisesRegex(RuntimeError,'planner mode differs from requested configuration'):
             suite.validate_result(result,config,{},.8)
+
+    def test_training_fusion_is_independent_from_inference_fusion(self):
+        gold=dict(prediction=np.zeros(20),probe=np.zeros(2),loss=0.)
+        for inference in (False,True):
+            for training in (False,True):
+                config=dict(case='toy',batch=2,steps=2,probe_indices=[0,1],test_examples=2,
+                            mimir=dict(planner_mode='cost',fusion=inference,fusion_train=training))
+                result=dict(self.measured_fixture(),framework='mimir',
+                            training_plan=dict(planned=True,mode='cost',fusion=inference and training),
+                            inference_plan=dict(planned=True,mode='cost',fusion=inference))
+                suite.validate_result(result,config,gold,.8)
+                result['training_plan']['fusion']=not (inference and training)
+                with self.assertRaisesRegex(RuntimeError,'fusion setting differs.*training_plan'):
+                    suite.validate_result(result,config,gold,.8)
 
     def test_quality_and_elapsed_times_cannot_bypass_gate(self):
         config=dict(case='toy',batch=2,steps=2,probe_indices=[0,1],test_examples=2)

@@ -45,10 +45,15 @@
       "description": "Configuration de la fenêtre de visualisation SFML (Visualizer / AsyncMonitor)."
     },
 
+    "lumen_diffusion": {"type": "object", "properties": {"sampler": {"type": "string"}, "scheduler": {"type": "string"}, "sampling": {"$ref": "#/definitions/diffusionSampling"}, "prediction_type": {"type": "string", "enum": ["epsilon", "sample"], "description": "sample prédit directement le latent VAE calibré propre ; epsilon conserve les anciens checkpoints."}, "text_causal_trainable": {"type": "boolean", "default": false, "description": "Adapte les poids du conditionneur causal et sa réflexion avec la loss Lumen ; préserve les poids préentraînés à l'initialisation."}, "residual_gate_init": {"type": "number", "exclusiveMinimum": 0, "maximum": 1, "default": 0.1, "description": "Valeur initiale des coefficients apprenables des branches résiduelles Lumen."}}, "additionalProperties": true},
+
     "model": {
       "type": "object",
       "description": "Configuration de l'architecture modèle, accessible via CONF.model dans les scripts Lua.",
       "properties": {
+        "sampler": {"type": "string", "description": "Sampler natif choisi à la création du modèle."},
+        "scheduler": {"type": "string", "description": "Scheduler de bruit natif choisi à la création du modèle."},
+        "sampling": {"$ref": "#/definitions/diffusionSampling"},
         "architecture": {
           "type": "string",
           "description": "Nom de l'architecture (ex: transformer, vae_conv, diffusion, vgg16)."
@@ -124,6 +129,22 @@
       "type": "object",
       "description": "Hyperparamètres d'entraînement, accessible via CONF.training dans les scripts Lua.",
       "properties": {
+        "item_type": {
+          "type": "string", "enum": ["all", "annoted", "no-annoted", "described"], "default": "all",
+          "description": "Lumen : sélection des items selon leurs annotations source. described exige une description primaire ou alternative non vide en entraînement et en validation. Les autres modes gardent une validation annotée."
+        },
+        "annotations": {
+          "type": ["object", "boolean"],
+          "description": "Lumen : activation des annotations pour le contexte, la supervision et la validation. La sélection des images est contrôlée séparément par item_type. Un booléen contrôle l'ensemble des supervisions.",
+          "additionalProperties": false,
+          "properties": {
+            "enabled": {"type": "boolean", "default": true},
+            "relations": {"type": "boolean", "default": true},
+            "masks": {"type": "boolean", "default": true, "description": "Masques raster et polygones ; les boîtes englobantes restent disponibles."},
+            "skeletons": {"type": "boolean", "default": true},
+            "tracks": {"type": "boolean", "default": true, "description": "Identifiants track des entités dans le conditionnement texte."}
+          }
+        },
         "gradient_accumulation_steps": {"type": "integer", "minimum": 1, "maximum": 64},
         "validation_sampling": {"type": "string", "enum": ["prefix", "stratified"]},
         "rl_accuracy_first": {"type": "boolean"},
@@ -395,6 +416,22 @@
   "additionalProperties": true,
 
   "definitions": {
+    "diffusionSampling": {
+      "type": "object",
+      "description": "Sélection native du moteur de diffusion. Noms découverts via Mimir.Sampling.catalog().",
+      "properties": {
+        "sampler": {"type": "string"}, "scheduler": {"type": "string"},
+        "steps": {"type": "integer", "minimum": 1, "maximum": 100000},
+        "order": {"type": "integer", "minimum": 1, "maximum": 4},
+        "seed": {"type": "integer", "minimum": 0},
+        "eta": {"type": "number", "minimum": 0},
+        "noise_scale": {"type": "number", "minimum": 0},
+        "rho": {"type": "number", "exclusiveMinimum": 0},
+        "beta_alpha": {"type": "number", "exclusiveMinimum": 0},
+        "beta_beta": {"type": "number", "exclusiveMinimum": 0}
+      },
+      "additionalProperties": false
+    },
     "reconstructionLossName": {
       "type": "string",
       "enum": ["ce", "cross_entropy", "cross-entropy", "xent", "mse", "l2", "mae", "l1", "huber", "smoothl1", "smooth_l1", "charbonnier", "gaussian_nll", "nll_gaussian", "gaussian-nll", "bce"],

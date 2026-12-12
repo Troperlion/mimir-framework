@@ -88,13 +88,16 @@ réutilisent leurs états et dérivées temporaires dans les chemins retenus. Le
 intermédiaires du backward natif commun aux backends passent aussi par ces
 buffers. Concat/Stack écrivent dans le stockage de sortie disponible après
 validation, avec une voie temporaire distincte si une entrée est cette sortie.
-L'attention causale/GQA et le forward LSTM gardent
-leurs temporaires précédents : les conversions mesurées ralentissaient les cas
-contrôlés. La baisse du nombre d'allocations seule ne suffit pas à sélectionner
-une implémentation plus rapide.
+Le forward LSTM garde ses temporaires précédents : les conversions mesurées
+ralentissaient les cas contrôlés. L'attention hybride GQA loue désormais son
+tableau de scores par tuile de huit requêtes dans ce pool ; projections,
+contexte et probabilités nécessaires au backward restent propriétaires. La
+baisse du nombre d'allocations seule ne suffit pas à sélectionner une
+implémentation plus rapide.
 
 Le pool conserve au plus **32 buffers inactifs** et au plus
-`min(64 MiB, limite MemoryGuard / 16)` **par thread**. Les locations actives
+`limite MemoryGuard / 16` **par thread**. Les blocs de plus de 64 MiB
+restent ainsi réutilisables pour les items à contexte long, dans ce budget. Les locations actives
 restent soumises à MemoryGuard, sans ce plafond de rétention. Un buffer plus
 grand n'est pas conservé après usage. Les anciens buffers trop petits sont
 libérés avant l'allocation d'un nouvel espace de travail. Les limites sont
@@ -279,6 +282,99 @@ La [préparation anticipée du dataset](Runtime-Dataset-Prefetch-20261112.md)
 utilise une file bornée et des buffers de conversion réutilisés pour recouvrir
 les lectures et conversions avec le calcul des batches. Le rapport conserve
 les mesures de débit, les budgets et les contrôles de précision.
+
+## 10) Stages backward, paramètres GPU et snapshots de branches
+
+Ces trois mécanismes réduisent des copies différentes. Leurs compteurs ne
+mesurent ni le RSS du processus ni toute la mémoire réservée par un pilote GPU.
+Ils complètent les scratchpads sans modifier la propriété des tenseurs publics.
+
+| Réserve | Stockage conservé | Borne et durée de vie |
+| --- | --- | --- |
+| [Stages backward](../../src/runtimes/BackwardStagePool.hpp) | Deux `Layer` réutilisables par thread ; un stage local supplémentaire pour chaque emprunt imbriqué au-delà des deux places. | Les capacités inactives, y compris les métadonnées, sont retenues jusqu'à `limite / 64`, selon la mémoire restante. Les stages supplémentaires sont détruits à la fin de l'appel. |
+| [Paramètres Linear GPU](../../src/runtimes/ExactParameterCache.hpp) | Paramètres F32 privés sur le device et copie exacte de leurs octets sur l'hôte. | Au plus 256 entrées et `min(64 Mio, limite / 32, mémoire disponible / 2)` de paramètres résidents ; autant de miroir hôte. |
+| [Anciennes branches résiduelles](../../src/Planning/LegacyBranchSnapshots.hpp) | Sources et résultats de merge réellement lus par `branch_sources`. | Durée du forward d'entraînement ; libération après le dernier consommateur, ou transfert de propriété lorsque la sortie peut être déplacée. |
+
+### Isolation des tentatives de backward
+
+Le routeur travaille dans un stage isolé avant de publier les gradients. Un
+backend qui renvoie `false` ou lève une exception ne doit donc pas laisser ses
+gradients ou métadonnées dans la couche d'origine. Le chemin du `CpuRuntime`
+natif exact peut emprunter son `weight_block` autoritaire au lieu de recopier
+les vecteurs legacy `weights` et `bias` redondants. Un plugin ne bénéficie pas
+de ce raccourci sur la seule base de son nom de runtime.
+
+Les gradients sont toujours isolés. Le commit prépare les allocations
+nécessaires pour les deux tableaux avant d'en publier un seul, puis réutilise
+ou échange leur stockage. Il évite aussi de céder la capacité d'un gros stage
+à une petite couche. Les compteurs `gradient_bytes_copied`,
+`parameter_bytes_copied`, `parameter_bytes_avoided` et
+`gradient_commit_bytes_copied` distinguent ces mouvements ;
+`numeric_allocations` compte les changements de stockage numérique observés.
+
+La réservation MemoryGuard du pool couvre les stages **inactifs**. Elle est
+rendue à l'emprunt puis recalculée au retour ; les allocations actives des
+conteneurs `Layer` ne deviennent pas toutes des allocations pré-réservées par
+ce pool. Un stage inactif ne garde jamais de pointeur `weight_block` emprunté.
+Une réduction du budget, un gel ou un blocage de MemoryGuard fait libérer les
+capacités qui ne peuvent plus être retenues lors du prochain emprunt/retour.
+
+### Cache exact des paramètres Linear
+
+Les chemins Linear F32 natifs CUDA, HIP, OpenCL et Vulkan consultent le cache
+pour les poids et le biais. Chaque hit compare tous les octets au miroir hôte,
+y compris les zéros signés et les NaN : l'adresse seule ne valide jamais les
+paramètres. Après une mutation en place, le calcul utilise immédiatement
+l'upload ordinaire et l'entrée attend 64 acquisitions avant une nouvelle
+admission. Un flux trop grand pour le budget ne chasse pas les paramètres
+stables pour lui faire de la place.
+
+MemoryGuard réserve le buffer de paramètres et son miroir avant leur
+allocation. Les appels en cours possèdent un bail partagé : une éviction ou
+un `clear()` retire l'entrée du cache, mais la ressource et sa réservation
+restent vivantes jusqu'au dernier bail. Les champs `resident_bytes` et
+`shadow_bytes` décrivent les entrées encore présentes dans le cache ; une
+ressource évincée mais utilisée peut donc rester réservée sans y figurer.
+Les [statistiques de transfert](../../src/runtimes/ParameterTransferStatistics.hpp)
+séparent uploads, octets envoyés, hits, octets évités, évictions et refus
+d'admission. Ni les activations ni les paramètres internes des kernels
+Conv/Attention ne sont couverts par ce cache.
+
+### Snapshots limités aux branches utiles
+
+Le cache legacy ne capture plus systématiquement toutes les sorties. Il
+calcule les sources de branches et leurs derniers lecteurs, préserve le
+comportement historique des références vers une couche future, et ne modifie
+ni les tenseurs nommés du graphe ni les snapshots nécessaires au backward.
+Le graphe publié expose `legacy_branch_snapshots` : `copied_bytes` compte
+captures et copies publiques indispensables ; `peak_live_bytes` compte les
+capacités retenues par ce cache, hors buffer temporaire du merge. Ces champs
+valent zéro pour le forward d'inférence, où ce cache est désactivé.
+
+### Vérifications disponibles
+
+Les tests [BackwardStaging](../../Tests/test_backward_staging.cpp) et sa
+[garde de métadonnées](../../Tests/test_backward_staging_metadata.py) couvrent
+réutilisation, échec, exception, réentrance et baisse de budget.
+[ExactParameterCache](../../Tests/test_exact_parameter_cache.cpp) vérifie le
+cache avec des ressources de test, notamment la durée des baux ;
+[GpuParameterCache](../../Tests/test_gpu_parameter_cache.cpp) exerce séparément
+le vrai forward Linear de chaque backend disponible.
+[MemoryTraffic](../../Tests/test_memory_traffic.cpp) compare les sorties et
+gradients à l'ancien algorithme de snapshots. Ces tests fournis ne constituent
+pas une nouvelle campagne de mesures matérielles.
+
+```bash
+ctest --test-dir build --output-on-failure \
+  -R '^RuntimeTest\.(BackwardStaging(Metadata)?|ExactParameterCache|MemoryTraffic)$'
+```
+
+Les tests `RuntimeTest.VULKANParameterCache`, `OPENCLParameterCache`,
+`CUDAParameterCache` et `ROCMParameterCache` doivent être exécutés sur le
+matériel concerné. Leur code `77` signifie indisponible et non validation du
+backend. Les benchmarks optionnels `RuntimeBench.MemoryTraffic` et
+`mimir_bench_whole_model` mesurent respectivement le cache legacy isolé et
+l'étape d'entraînement complète ; leurs frontières restent distinctes.
 
 ## Étapes suivantes
 

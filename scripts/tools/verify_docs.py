@@ -1,15 +1,17 @@
 #!/usr/bin/env python3
-"""Vérifie les liens relatifs de la documentation Markdown active."""
+"""Vérifie les liens relatifs de tous les documents Markdown actifs du projet."""
 
 from pathlib import Path
 import re
 import subprocess
 import sys
+from urllib.parse import unquote
 
 
 ROOT = Path(__file__).resolve().parents[2]
-DOCS = ROOT / "docs"
 LINK = re.compile(r"!?\[[^\]]*\]\(([^)]+)\)")
+REFERENCE = re.compile(r'^ {0,3}\[[^\]\n]+\]:\s*(<[^>\n]+>|\S+)', re.MULTILINE)
+HTML_LINK = re.compile(r'\b(?:href|src)\s*=\s*[\"\']([^\"\']+)[\"\']', re.IGNORECASE)
 
 
 def clean_target(raw: str) -> str:
@@ -40,33 +42,56 @@ def prose_only(text: str) -> str:
     return "".join(output)
 
 
-def main() -> int:
-    failures: list[str] = []
-    checked = 0
-    pages = [ROOT / "README.md"]
-    pages.extend(
-        path for path in DOCS.rglob("*.md")
-        if "docs_archive" not in path.parts
-    )
+def markdown_pages(root: Path) -> list[Path]:
+    # Enumerate repository files, never walk datasets, checkpoints or build trees.
+    names = subprocess.check_output(
+        ["git", "ls-files", "--cached", "--others", "--exclude-standard", "-z"], cwd=root,
+    ).decode("utf-8").split("\0")
+    excluded = {"dataset", "datasets", "checkpoint", "checkpoints", "exports",
+                "node_modules", "__pycache__", "docs_archive", ".mimir"}
+    return sorted({root / name for name in names if name and
+                   Path(name).suffix.lower() in {".md", ".markdown"} and
+                   not any(part in excluded or part.startswith("build") for part in Path(name).parts[:-1]) and
+                   (root / name).is_file() and not (root / name).is_symlink()})
 
-    for page in sorted(pages):
-        text = page.read_text(encoding="utf-8")
-        for match in LINK.finditer(prose_only(text)):
+
+def check_page(page: Path, root: Path) -> tuple[int, list[str]]:
+    text = page.read_text(encoding="utf-8")
+    prose = prose_only(text)
+    checked, failures, seen = 0, [], set()
+    for pattern in (LINK, REFERENCE, HTML_LINK):
+        for match in pattern.finditer(prose):
             target = clean_target(match.group(1))
-            if (not target or target.startswith(
-                    ("#", "http://", "https://", "mailto:", "const "))):
+            line = text.count("\n", 0, match.start()) + 1
+            if (line, target) in seen:
                 continue
-            path_text = target.split("#", 1)[0]
+            seen.add((line, target))
+            if not target or target.startswith(("#", "http://", "https://", "mailto:", "data:", "const ")):
+                continue
+            prefix = f"{page.relative_to(root)}:{line}: {target}"
+            if target.startswith(("/", "file:", "\\\\")) or re.match(r"^[A-Za-z]:[\\/]", target):
+                failures.append(prefix + " (lien local absolu ; utiliser un chemin relatif)")
+                continue
+            path_text = unquote(target.split("#", 1)[0].split("?", 1)[0])
             if not path_text:
                 continue
             checked += 1
-            resolved = (page.parent / path_text).resolve()
-            if not resolved.exists():
-                line = text.count("\n", 0, match.start()) + 1
-                failures.append(f"{page.relative_to(ROOT)}:{line}: {target}")
+            if not (page.parent / path_text).exists():
+                failures.append(prefix)
+    return checked, failures
+
+
+def main() -> int:
+    failures: list[str] = []
+    checked = 0
+    pages = markdown_pages(ROOT)
+    for page in pages:
+        count, errors = check_page(page, ROOT)
+        checked += count
+        failures.extend(errors)
 
     if failures:
-        print("Liens locaux manquants:", file=sys.stderr)
+        print("Liens locaux manquants ou absolus:", file=sys.stderr)
         for failure in failures:
             print(f"  {failure}", file=sys.stderr)
         return 1

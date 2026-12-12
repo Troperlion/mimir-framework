@@ -6,13 +6,13 @@
 
 ## Types de ce fichier
 
-- [`RuntimeSimd::<namespace anonyme@L346>::Environment`](#type-l347-environment) — ligne 347.
+- [`RuntimeSimd::<namespace anonyme@L454>::Environment`](#type-l455-environment) — ligne 455.
 
-<a id="type-l347-environment"></a>
+<a id="type-l455-environment"></a>
 
-## `RuntimeSimd::<namespace anonyme@L346>::Environment`
+## `RuntimeSimd::<namespace anonyme@L454>::Environment`
 
-Source : [src/runtimes/cpu/SimdDispatch.cpp, ligne 347](../../../src/runtimes/cpu/SimdDispatch.cpp#L347).
+Source : [src/runtimes/cpu/SimdDispatch.cpp, ligne 455](../../../src/runtimes/cpu/SimdDispatch.cpp#L455).
 
 Ce type regroupe notamment `isa`, `fixed`.
 
@@ -29,4 +29,3 @@ public:
 ```
 
 Membres directs : 2 donnée(s).
-

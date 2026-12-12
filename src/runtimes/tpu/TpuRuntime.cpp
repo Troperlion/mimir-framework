@@ -1,6 +1,7 @@
 #include "runtimes/optimizers/OptimizerDispatch.hpp"
 #include "runtimes/tpu/TpuRuntime.hpp"
 #include "Layers.hpp"
+#include "runtimes/GpuPointwiseFusion.hpp"
 #include "runtimes/ConvolutionND.hpp"
 #include "runtimes/GradientCommit.hpp"
 #include <algorithm>
@@ -450,4 +451,50 @@ bool TpuRuntime::reconstructionLoss(const RuntimeLossGrad::Request& r,RuntimeLos
     RuntimeLossGrad::LossWithGrad candidate;candidate.loss=result[0][0];candidate.relation_loss=result[2][0];candidate.grad=std::move(result[1]);
     if(!std::isfinite(candidate.loss) || !RuntimeGradientCommit::finite(candidate.grad))return false;
     out=std::move(candidate);return true;
+}
+
+RuntimeCapabilityLevel TpuRuntime::queryPointwiseFusionCapability(
+    const std::vector<const Layer*>& chain,bool backward,bool) const {
+    if(!initialized_ || config_.disabled || !Mimir::GpuFusion::supported(chain,backward))
+        return RuntimeCapabilityLevel::Unsupported;
+    for(const auto* layer:chain)if(RuntimePrimer::unaryCode(layer->type_enum)<0 && !supportsForwardLayerType(layer->type_enum))
+        return RuntimeCapabilityLevel::Unsupported;
+    return RuntimeCapabilityLevel::NativeOptimized;
+}
+bool TpuRuntime::pointwiseFusionForward(const std::vector<const Layer*>& chain,
+    const std::vector<float>& input,std::vector<std::vector<float>>& output,bool retain,bool training) {
+    return producerFusionForward(chain,{&input},output,retain,training);
+}
+bool TpuRuntime::producerFusionForward(const std::vector<const Layer*>& chain,
+    const std::vector<const std::vector<float>*>& inputs,std::vector<std::vector<float>>& output,bool retain,bool training) {
+
+    std::lock_guard<std::mutex> lock(mutex_);
+    if(!runtimeCapabilityIsNative(queryPointwiseFusionCapability(chain,false,training)))return false;
+    json layers=json::array();std::vector<ArrayView> arrays;
+    if(inputs.size()!=(chain.front()->type_enum==LayerType::CrossAttention?2:1))return false;
+    for(auto* input:inputs){if(!input)return false;arrays.push_back({input->data(),input->size()});}
+    for(const auto* layer:chain) {
+        layers.push_back(Mimir::tpuLayerDescriptor(*layer));
+        arrays.push_back({layer->getWeights(),layer->getWeightsSize()});
+    }
+    json response;std::vector<std::vector<float>> result;
+    if(!exchangeViews({{"command","fusion_forward"},{"layers",layers},{"retain",retain},
+        {"training",training},{"producer_inputs",inputs.size()}},arrays,response,result))return false;
+    if(result.size()!=(retain?chain.size():1) || !RuntimeGradientCommit::finite(result))return false;
+    output=std::move(result);return true;
+}
+bool TpuRuntime::pointwiseFusionBackward(const std::vector<const Layer*>& chain,
+    const std::vector<const std::vector<float>*>& inputs,const std::vector<float>& gradient,std::vector<float>& output) {
+    std::lock_guard<std::mutex> lock(mutex_);
+    if(inputs.size()!=chain.size() || !runtimeCapabilityIsNative(queryPointwiseFusionCapability(chain,true,true)))return false;
+    json layers=json::array();std::vector<ArrayView> arrays{{gradient.data(),gradient.size()}};
+    for(size_t i=0;i<chain.size();++i) {
+        layers.push_back(Mimir::tpuLayerDescriptor(*chain[i]));
+        if(!inputs[i] || inputs[i]->size()!=gradient.size())return false;
+        arrays.push_back({inputs[i]->data(),inputs[i]->size()});
+    }
+    json response;std::vector<std::vector<float>> result;
+    if(!exchangeViews({{"command","fusion_backward"},{"layers",layers}},arrays,response,result) ||
+       result.size()!=1 || result[0].size()!=gradient.size() || !RuntimeGradientCommit::finite(result))return false;
+    output=std::move(result[0]);return true;
 }

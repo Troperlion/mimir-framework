@@ -1,4 +1,5 @@
 #include "SD35Model.hpp"
+#include "Sampling/Registry.hpp"
 
 #include <algorithm>
 
@@ -14,7 +15,10 @@ void SD35Model::buildFromConfig(const Config& cfg) {
 }
 
 void SD35Model::buildInto(Model& model, const Config& cfg) {
+    const auto selected_sampling=Mimir::Sampling::Registry::resolve({{"sampler",cfg.sampler},{"scheduler",cfg.scheduler}});
     model.getMutableLayers().clear();
+    model.modelConfig["sampler"]=Mimir::Sampling::name(selected_sampling.sampler);
+    model.modelConfig["scheduler"]=Mimir::Sampling::name(selected_sampling.scheduler);
     model.setModelName("SD35Model");
     model.modelConfig["task"] = "sd3_5";
 

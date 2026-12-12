@@ -54,7 +54,7 @@ int main() {
     TASSERT_TRUE(mask_weights.bbox_count==1 && mask_weights.values[0]>mask_weights.values[15]);
     TASSERT_NEAR(std::accumulate(mask_weights.values.begin(),mask_weights.values.end(),0.f),16.f,1e-4f);
     const auto mask_prompt=groundedPrompt("caption",&mask_annotation);
-    TASSERT_TRUE(mask_prompt.find("entity floor floor role background bbox 0.000,0.000,1.000,1.000 mask polygon vertices 3.")!=std::string::npos);
+    TASSERT_TRUE(mask_prompt.find("entity floor floor role background bbox 0.000,0.000,1.000,1.000 mask polygon vertices 3 points [[")!=std::string::npos);
     json rich_prompt={{"entities",json::array({{{"id","asha"},{"phrase","Asha"},{"role","primary_subject"},
         {"mask",{{"type","polygon"},{"points",json::array({{0.1,0.1},{0.5,0.1},{0.3,0.8}})}}},
         {"track",{{"id","chapter-asha"},{"name","Asha"}}},

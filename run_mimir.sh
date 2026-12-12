@@ -23,8 +23,8 @@ Example:
 The training script must also enable DDP (for example, with --ddp or
 training.ddp=true in its configuration).
 
-CPU placement uses the allowed cpuset and places physical cores before SMT
-siblings. OMP_PROC_BIND, OMP_PLACES and GOMP_CPU_AFFINITY overrides are preserved.
+CPU placement uses the allowed cpuset without binding the main thread.
+OpenMP places list physical cores before SMT siblings. OMP_PROC_BIND, OMP_PLACES and GOMP_CPU_AFFINITY overrides are preserved.
 MIMIR_CPU_AFFINITY=none leaves placement to OpenMP/the OS instead of setting it.
 OMP_WAIT_POLICY defaults to passive; CPU-only benchmarks may request active.
 EOF
@@ -123,7 +123,7 @@ export MIMIR_ALLOCATOR_LOG_VERBOSE=0
 
 # Global execution planner (override possible via environment).
 export MIMIR_ENABLE_PLANNER="${MIMIR_ENABLE_PLANNER:-1}"
-export MIMIR_PLANNER_MODE="${MIMIR_PLANNER_MODE:-static}" # legacy | static | cost
+export MIMIR_PLANNER_MODE="${MIMIR_PLANNER_MODE:-cost}" # legacy | static | cost
 export MIMIR_PLANNER_BUFFER_REUSE="${MIMIR_PLANNER_BUFFER_REUSE:-1}"
 export MIMIR_PLANNER_FUSION="${MIMIR_PLANNER_FUSION:-1}"
 export MIMIR_ENABLE_FUSION_TRAIN="${MIMIR_ENABLE_FUSION_TRAIN:-1}"
@@ -175,7 +175,9 @@ export OMP_NUM_THREADS
 case "${MIMIR_CPU_AFFINITY:-auto}" in
     auto)
         if [ "$MPI_WORLD_SIZE" -eq 1 ] && [ -z "${OMP_PROC_BIND+x}${OMP_PLACES+x}${GOMP_CPU_AFFINITY+x}" ]; then
-            export OMP_PROC_BIND=close
+            # Binding the initial thread also pins subsequently created std::threads
+            # (dataset workers, training, Viz) to its single CPU on Linux.
+            export OMP_PROC_BIND=false
             export OMP_PLACES="${MIMIR_CPU_PLACES:-cores}"
         fi
         ;;

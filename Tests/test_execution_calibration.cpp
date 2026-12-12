@@ -152,9 +152,9 @@ int main(){try{
     std::vector<float> cold_a(13,1.f),cold_b(17,1.f);
     {
         Calibration::PassBudgetScope first(true);
-        check(router.dispatchForwardLayer({&cold_a},out,layer,true,&selected) && selected==&budget_cpu,
-              "first training pass did not use safe reference");
-        check(budget_gpu.forward_calls==0 && budget_cpu.forward_calls==1,
+        check(router.dispatchForwardLayer({&cold_a},out,layer,true,&selected) && selected==&budget_gpu,
+              "deferred first pass lost configured GPU priority");
+        check(budget_gpu.forward_calls==1 && budget_cpu.forward_calls==0,
               "first training pass performed timing replays");
         check(!Calibration::forward_profiles.count(&layer),"deferred route published measured profile");
     }
@@ -167,14 +167,28 @@ int main(){try{
         check(measured_calls>=6,"warm pass never measured device");
         {
             Calibration::PassBudgetScope nested(false);
-            check(router.dispatchForwardLayer({&cold_b},out,layer,true,&selected) && selected==&budget_cpu,
-                  "nested deferred reference failed");
-            check(budget_gpu.forward_calls==measured_calls,"nested model reset parent calibration budget");
+            check(router.dispatchForwardLayer({&cold_b},out,layer,true,&selected) && selected==&budget_gpu,
+                  "nested deferred shape lost configured GPU priority");
+            check(budget_gpu.forward_calls==measured_calls+1,"nested model reset parent calibration budget");
         }
         check(router.dispatchForwardLayer({&cold_a},out,layer,true,&selected) &&
-              budget_gpu.forward_calls==measured_calls && Calibration::forward_profiles.count(&layer),
+              budget_gpu.forward_calls==measured_calls+1 && Calibration::forward_profiles.count(&layer),
               "exhausted pass failed to reuse measured route");
     }
+    {
+        Calibration::PassBudgetScope deferred(true);
+        check(router.dispatchBackwardLayer({&cold_b},{&cold_b},out,layer,true,&selected) && selected==&budget_gpu,
+              "deferred backward lost configured GPU priority");
+        check(budget_gpu.backward_calls==1 && budget_cpu.backward_calls==0,
+              "deferred backward performed timing replays");
+        budget_gpu.fail=true;
+        check(router.dispatchForwardLayer({&cold_b},out,layer,true,&selected) && selected==&budget_cpu,
+              "failed deferred GPU did not fall back to CPU");
+        budget_gpu.fail=false;
+    }
+    // The failed execution evicted the GPU from the layer route. Restore it
+    // before independently checking unrestricted direct-call calibration.
+    router.setRuntimes(nullptr,nullptr,&budget_gpu,nullptr,&budget_cpu);
     const int before_direct=budget_gpu.forward_calls;
     check(router.dispatchForwardLayer({&cold_b},out,layer,true,&selected) && budget_gpu.forward_calls>=before_direct+6,
           "direct runtime benchmark inherited exhausted model budget");

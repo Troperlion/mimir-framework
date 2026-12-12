@@ -395,7 +395,9 @@ function M.apply_validation_config(cfg, opts, defaults)
   return cfg
 end
 
-local opts = M.parse(arg)
+-- loadfile(... )({defer_monitor=true}) permet de définir les options du run
+-- avant tout démarrage implicite du moniteur ; dofile garde son comportement.
+local opts = M.parse(arg, ...)
 
 
 function M.opt_num(k, d)

@@ -220,6 +220,7 @@ const char* forced(const char* name,bool supported){if(!supported)throw std::inv
 bool compiledBackend(const char* name){
  if(!name)return false;
  if(std::strcmp(name,"scalar")==0)return true;
+ if(std::strcmp(name,"fp32")==0)return true;
  if(std::strcmp(name,"avx2")==0)return MIMIR_LP_X86;
  if(std::strcmp(name,"vnni")==0)return MIMIR_LP_VNNI;
  if(std::strcmp(name,"avx512bf16")==0)return MIMIR_LP_BF16;
@@ -235,7 +236,8 @@ const char* selectedBackend(Kind kind,std::size_t m,std::size_t n,std::size_t k)
   // Packed FP32 GEMM is substantially faster than per-output expansion on
   // measured Zen2 batched shapes. Keep direct expansion as an explicit option
   // until a shape-specific speed advantage has been established.
-  if(avx2Available(kind) && (kind==Kind::Int8 || (m==1 && n>=1024 && k>=64)))return "avx2";
+  if(avx2Available(kind) && (kind==Kind::Int8 || (m==1 && k>=64)))return "avx2";
+  if(kind!=Kind::Int8 && RuntimeSimd::selectedIsa()!=RuntimeSimd::Isa::Scalar)return "fp32";
   return "scalar";
  }
  if(std::strcmp(value,"scalar")==0)return "scalar";
@@ -269,6 +271,23 @@ const char* matmulInt8(const std::int8_t* a,std::size_t ac,const std::int8_t* b,
 }
 template<bool Half> const char* floatMatmul(const std::uint16_t* a,std::size_t ac,const std::uint16_t* b,std::size_t bc,float* c,std::size_t cc,std::size_t m,std::size_t n,std::size_t k,int workers){
  validate(a,ac,b,bc,c,cc,m,n,k);const auto backend=selectedBackend(Half?Kind::F16:Kind::BF16,m,n,k);std::vector<float> result(product(m,n),0.f);
+ if(std::strcmp(backend,"fp32")==0){
+  // The direct API must use the same vectorized fallback as autocast, rather
+  // than decoding both operands again for every scalar output dot product.
+  std::vector<float> af(product(m,k)),bf(product(n,k));
+  if constexpr(Half){
+   RuntimeSimd::fp16ToFp32(af.data(),a,af.size());
+   RuntimeSimd::fp16ToFp32(bf.data(),b,bf.size());
+  }else{
+   const auto expand=[](float* dst,const std::uint16_t* src,std::size_t count){
+    for(std::size_t i=0;i<count;++i){const std::uint32_t bits=std::uint32_t(src[i])<<16;std::memcpy(dst+i,&bits,sizeof(bits));}
+   };
+   expand(af.data(),a,af.size());expand(bf.data(),b,bf.size());
+  }
+  RuntimeSimd::matmulTranspose(result.data(),af.data(),bf.data(),m,n,k,true,workers);
+  if(!result.empty())std::memcpy(c,result.data(),result.size()*sizeof(*c));
+  return backend;
+ }
 #if MIMIR_LP_AMX
  if(std::strcmp(backend,"amx")==0)amxFloat<Half>(a,b,result.data(),m,n,k,workers);else
 #endif

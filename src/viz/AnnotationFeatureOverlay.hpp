@@ -43,7 +43,7 @@ inline void skeletonMarker(std::vector<uint8_t>& pixels,int w,int h,const json& 
     const double sx=std::max(1,w-1),sy=std::max(1,h-1),x=position[0].get<double>(),y=position[1].get<double>();
     const auto kind=SkeletonAnnotation::markerKind(point);
     double angle=0;
-    if(kind!="point" && point.contains("direction")){
+    if(kind!="point" && SkeletonAnnotation::hasDirection(point)){
         const auto& d=point["direction"];
         const double ax=d["from"][0].get<double>(),ay=d["from"][1].get<double>();
         const double bx=d["to"][0].get<double>(),by=d["to"][1].get<double>();
@@ -80,23 +80,23 @@ inline void geometry(std::vector<uint8_t>& pixels,int w,int h,const json& annota
     for(const auto& e:annotation["entities"]){
         const auto tint=color(i++);
         if(e.contains("bbox")){const auto& b=e["bbox"];const double x=b[0].get<double>(),y=b[1].get<double>(),xx=b[2].get<double>(),yy=b[3].get<double>();
-            line(pixels,w,h,x,y,xx,y,tint);line(pixels,w,h,xx,y,xx,yy,tint);line(pixels,w,h,xx,yy,x,yy,tint);line(pixels,w,h,x,yy,x,y,tint);centers[e["id"].get<std::string>()]={(x+xx)*.5,(y+yy)*.5};}
+            line(pixels,w,h,x,y,xx,y,tint);line(pixels,w,h,xx,y,xx,yy,tint);line(pixels,w,h,xx,yy,x,yy,tint);line(pixels,w,h,x,yy,x,y,tint);if(e.contains("id"))centers[e["id"].get<std::string>()]={(x+xx)*.5,(y+yy)*.5};}
     }
     if(annotation.contains("relations"))for(const auto& r:annotation["relations"]){
         const auto a=centers.find(r.value("subject",std::string())),b=centers.find(r.value("object",std::string()));
         if(a!=centers.end() && b!=centers.end())line(pixels,w,h,a->second[0],a->second[1],b->second[0],b->second[1],{255,245,90});
     }
     i=0;
-    for(const auto& e:annotation["entities"]){const auto tint=color(i++);if(!e.contains("skeleton"))continue;
+    for(const auto& e:annotation["entities"]){const auto tint=color(i++);if(!e.contains("skeleton") || !e["skeleton"].contains("points"))continue;
         const auto& s=e["skeleton"];std::unordered_map<std::string,std::array<double,2>> points;
-        for(const auto& p:s["points"])if(p.contains("position") && !p["position"].is_null())points[p["name"].get<std::string>()]={p["position"][0].get<double>(),p["position"][1].get<double>()};
+        for(const auto& p:s["points"])if(p.contains("name") && p.contains("position") && !p["position"].is_null())points[p["name"].get<std::string>()]={p["position"][0].get<double>(),p["position"][1].get<double>()};
         auto connect=[&](const std::string& a,const std::string& b){if(points.count(a) && points.count(b))line(pixels,w,h,points.at(a)[0],points.at(a)[1],points.at(b)[0],points.at(b)[1],tint);};
-        for(const auto& p:s["points"]){const auto name=p["name"].get<std::string>();if(!points.count(name))continue;const auto v=points.at(name);
+        for(const auto& p:s["points"]){if(!p.contains("name"))continue;const auto name=p["name"].get<std::string>();if(!points.count(name))continue;const auto v=points.at(name);
             skeletonMarker(pixels,w,h,p,tint);
             if(p.contains("parent") && p["parent"].is_string())connect(name,p["parent"].get<std::string>());
             if(p.contains("entities"))for(const auto& id:p["entities"])if(centers.count(id.get<std::string>())){const auto c=centers.at(id.get<std::string>());line(pixels,w,h,v[0],v[1],c[0],c[1],{255,120,170});}
         }
-        if(s.contains("edges"))for(const auto& edge:s["edges"])connect(edge["from"].get<std::string>(),edge["to"].get<std::string>());
+        if(s.contains("edges"))for(const auto& edge:s["edges"])if(SkeletonAnnotation::hasEdgeEndpoints(edge))connect(edge["from"].get<std::string>(),edge["to"].get<std::string>());
         // Same five landmark triangles as Annotor: a wireframe, not a face mask.
         std::unordered_map<std::string,std::unordered_map<std::string,const json*>> faces;
         for(const auto& p:s["points"]){
@@ -107,7 +107,7 @@ inline void geometry(std::vector<uint8_t>& pixels,int w,int h,const json& annota
         }
         static const std::array<std::array<const char*,3>,5> topology={{{"ear_left","eye_left","nose"},{"eye_left","eye_right","nose"},{"eye_right","ear_right","nose"},{"ear_left","nose","mouth"},{"nose","ear_right","mouth"}}};
         for(const auto& group:faces){
-            if(std::none_of(s["points"].begin(),s["points"].end(),[&](const json& p){return p["name"]==group.first;}))continue;
+            if(std::none_of(s["points"].begin(),s["points"].end(),[&](const json& p){return p.value("name",std::string())==group.first;}))continue;
             for(const auto& triangle:topology){
                 std::array<std::array<double,2>,3> vertices{};bool placed=true;
                 for(size_t index=0;index<3;++index){
@@ -126,7 +126,7 @@ inline void geometry(std::vector<uint8_t>& pixels,int w,int h,const json& annota
 inline std::string legend(const json& annotation){
     std::ostringstream out;out<<std::fixed<<std::setprecision(3)<<"annotations: ";size_t i=0;
     for(const auto& e:annotation["entities"]){const auto tint=color(i++);out<<e.value("id",std::string())<<" RGB("<<int(tint[0])<<","<<int(tint[1])<<","<<int(tint[2])<<") ";
-        if(e.contains("skeleton")) {
+        if(e.contains("skeleton") && e["skeleton"].contains("points")) {
             out<<"skeleton="<<e["skeleton"].value("name",std::string())<<" ";
             for(const auto& p:e["skeleton"]["points"]){
                 const auto marker=SkeletonAnnotation::markerKind(p),feature=SkeletonAnnotation::facialFeature(p);
@@ -135,7 +135,7 @@ inline std::string legend(const json& annotation){
                 if(!feature.empty())out<<" facial_feature="<<feature;
                 if(p.contains("parent") && p["parent"].is_string())out<<"->"<<p["parent"].get<std::string>();
                 if(p.contains("entities"))for(const auto& id:p["entities"])out<<"=>"<<id.get<std::string>();
-                if(marker!="point" && p.contains("direction")){
+                if(marker!="point" && SkeletonAnnotation::hasDirection(p)){
                     const auto& d=p["direction"];
                     out<<" direction2d from("<<d["from"][0].get<double>()<<","<<d["from"][1].get<double>()<<") to("<<d["to"][0].get<double>()<<","<<d["to"][1].get<double>()<<")";
                     if(marker=="hand")out<<" wrist->fingers";else if(marker=="foot")out<<" heel->toes";
@@ -184,12 +184,12 @@ void decorate(std::vector<Frame>& frames,const json& annotation,const json& conf
                 prototypes.push_back(std::move(prototype));entity_colors.push_back(index);
             }
             std::unordered_map<std::string,size_t> prototype_by_id;
-            for(size_t i=0;i<entity_colors.size();++i)prototype_by_id[annotation["entities"][entity_colors[i]]["id"].template get<std::string>()]=i;
+            for(size_t i=0;i<entity_colors.size();++i)if(annotation["entities"][entity_colors[i]].contains("id"))prototype_by_id[annotation["entities"][entity_colors[i]]["id"].template get<std::string>()]=i;
             std::ostringstream scores;scores<<std::fixed<<std::setprecision(3);
             if(annotation.contains("relations"))for(const auto& r:annotation["relations"]){const auto a=r.value("subject",std::string()),b=r.value("object",std::string());if(!prototype_by_id.count(a) || !prototype_by_id.count(b))continue;double score=0;for(int c=0;c<channels;++c)score+=prototypes[prototype_by_id.at(a)][c]*prototypes[prototype_by_id.at(b)][c];scores<<" region_cos("<<a<<","<<b<<")="<<score;}
-            for(const auto& e:annotation["entities"])if(e.contains("skeleton"))for(const auto& p:e["skeleton"]["points"]){
-                if(!p.contains("position") || p["position"].is_null())continue;
-                std::vector<std::string> targets={e["id"].template get<std::string>()};if(p.contains("entities"))for(const auto& id:p["entities"])targets.push_back(id.template get<std::string>());
+            for(const auto& e:annotation["entities"])if(e.contains("skeleton") && e["skeleton"].contains("points"))for(const auto& p:e["skeleton"]["points"]){
+                if(!p.contains("name") || !p.contains("position") || p["position"].is_null())continue;
+                std::vector<std::string> targets; if(e.contains("id"))targets.push_back(e["id"].template get<std::string>());if(p.contains("entities"))for(const auto& id:p["entities"])targets.push_back(id.template get<std::string>());
                 const int x=std::min(source->w-1,int(p["position"][0].template get<double>()*source->w)),y=std::min(source->h-1,int(p["position"][1].template get<double>()*source->h));
                 double norm=0;for(int c=0;c<channels;++c){const double v=source->tensor_values[(size_t(y)*source->w+x)*channels+c];norm+=v*v;}if(norm<=1e-20 || !std::isfinite(norm))continue;norm=std::sqrt(norm);
                 for(const auto& id:targets)if(prototype_by_id.count(id)){double score=0;for(int c=0;c<channels;++c)score+=prototypes[prototype_by_id.at(id)][c]*source->tensor_values[(size_t(y)*source->w+x)*channels+c]/norm;scores<<" point_cos("<<p["name"].template get<std::string>()<<"->"<<id<<")="<<score;}

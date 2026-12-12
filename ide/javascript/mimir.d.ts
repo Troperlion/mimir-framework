@@ -326,6 +326,9 @@ interface DiffusionConfig {
   [key: string]: any;
 }
 interface LumenDiffusionConfig {
+  text_causal_checkpoint?: string;
+  reflection?: boolean;
+  dynamic_text_seq_len?: boolean;
   image_w?: number | bigint;
   image_h?: number | bigint;
   image_c?: number | bigint;
@@ -573,6 +576,8 @@ interface LumenVaeCalibrationStats {
   [key: string]: any;
 }
 interface LumenStepStats {
+  context_tokens: number | bigint;
+  mask_pixels: number | bigint;
   skeleton_region_count: number | bigint;
   mse_unweighted: number;
   bbox_count: number | bigint;
@@ -585,6 +590,10 @@ interface LumenStepStats {
   kl_beta_effective: number;
   grad_norm: number;
   grad_max_abs: number;
+  text_only_conditioning: boolean;
+  has_text_description: boolean;
+  text_reconstruction_mae: number;
+  text_reconstruction_mse: number;
   reconstruction_mae: number;
   reconstruction_mse: number;
   wasserstein: number;
@@ -598,6 +607,9 @@ interface LumenStepStats {
   [key: string]: any;
 }
 interface LumenStepMonitorOptions {
+  text_only?: boolean;
+  drop_conditioning?: boolean;
+  mask?: MimirNumericArray;
   annotation?: DatasetAnnotation;
   bbox_loss_weight?: number;
   epoch?: number | bigint;
@@ -618,6 +630,21 @@ interface GanStyleConfig {
   discriminator_channels?: number | bigint;
   content_weight?: number;
   discriminator_lr?: number;
+  real_label?: number;
+  grad_clip_norm?: number;
+  [key: string]: any;
+}
+interface DiffusionSamplingOptions {
+  sampler?: string;
+  scheduler?: string;
+  steps?: number | bigint;
+  seed?: number | bigint;
+  order?: number | bigint;
+  eta?: number;
+  noise_scale?: number;
+  rho?: number;
+  beta_alpha?: number;
+  beta_beta?: number;
   [key: string]: any;
 }
 interface LowRankAdapterOptions {
@@ -642,6 +669,15 @@ interface VisionStepOptions {
   optimizer?: string;
   loss_weights?: MimirNumericArray;
   text_ids?: MimirNumericArray;
+  real_label?: number;
+  grad_clip_norm?: number;
+  [key: string]: any;
+}
+interface LumenValidationOptions {
+  sampler?: string;
+  scheduler?: string;
+  sample_steps?: number | bigint;
+  guidance?: number;
   [key: string]: any;
 }
 interface RuntimeOperationInfo {
@@ -742,6 +778,8 @@ interface DatasetAnnotationEntity {
   [key: string]: any;
 }
 interface DatasetAnnotation {
+  identity?: any;
+  character?: any;
   image: string;
   captions: any;
   entities?: ReadonlyArray<DatasetAnnotationEntity>;
@@ -1915,15 +1953,15 @@ declare namespace Mimir {
     /** Native Mimir.Model.lumen_finish_vae_calibration(). Throws on native errors. */
     function lumen_finish_vae_calibration(): MimirValue;
     namespace lumen_finish_vae_calibration { function results(): MimirValue[]; }
-    /** Native Mimir.Model.lumen_text2img(prompt, seed, steps, guidance). Throws on native errors. */
-    function lumen_text2img(prompt: string, seed?: number | bigint, steps?: number | bigint, guidance?: number): MimirValue;
-    namespace lumen_text2img { function results(prompt: string, seed?: number | bigint, steps?: number | bigint, guidance?: number): MimirValue[]; }
+    /** Native Mimir.Model.lumen_text2img(prompt, seed, steps, guidance, sampling). Throws on native errors. */
+    function lumen_text2img(prompt: string, seed?: number | bigint, steps?: number | bigint, guidance?: number, sampling?: MimirTable): MimirValue;
+    namespace lumen_text2img { function results(prompt: string, seed?: number | bigint, steps?: number | bigint, guidance?: number, sampling?: MimirTable): MimirValue[]; }
     /** Native Mimir.Model.lumen_train_step(image, prompt, seed, learning_rate, optimizer, monitor). Throws on native errors. */
     function lumen_train_step(image: MimirNumericArray, prompt: string, seed: number | bigint, learning_rate: number, optimizer?: string, monitor?: LumenStepMonitorOptions): MimirValue;
     namespace lumen_train_step { function results(image: MimirNumericArray, prompt: string, seed: number | bigint, learning_rate: number, optimizer?: string, monitor?: LumenStepMonitorOptions): MimirValue[]; }
     /** Native Mimir.Model.lumen_validate_step(image, prompt, seed, options). Throws on native errors. */
-    function lumen_validate_step(image: MimirNumericArray, prompt: string, seed: number | bigint, options?: LumenStepMonitorOptions): MimirValue;
-    namespace lumen_validate_step { function results(image: MimirNumericArray, prompt: string, seed: number | bigint, options?: LumenStepMonitorOptions): MimirValue[]; }
+    function lumen_validate_step(image: MimirNumericArray, prompt: string, seed: number | bigint, options?: LumenValidationOptions): MimirValue;
+    namespace lumen_validate_step { function results(image: MimirNumericArray, prompt: string, seed: number | bigint, options?: LumenValidationOptions): MimirValue[]; }
     /** Native Mimir.Model.merge_adapter(). Throws on native errors. */
     function merge_adapter(): MimirValue;
     namespace merge_adapter { function results(): MimirValue[]; }
@@ -1966,6 +2004,20 @@ declare namespace Mimir {
     /** Native Mimir.Model.zero_grads(). Throws on native errors. */
     function zero_grads(): MimirValue;
     namespace zero_grads { function results(): MimirValue[]; }
+  }
+  namespace Sampling {
+    /** Native Mimir.Sampling.catalog(). Throws on native errors. */
+    function catalog(): MimirValue;
+    namespace catalog { function results(): MimirValue[]; }
+    /** Native Mimir.Sampling.configure(overrides). Throws on native errors. */
+    function configure(overrides: DiffusionSamplingOptions): MimirValue;
+    namespace configure { function results(overrides: DiffusionSamplingOptions): MimirValue[]; }
+    /** Native Mimir.Sampling.schedule(options, vp). Throws on native errors. */
+    function schedule(options?: DiffusionSamplingOptions, vp?: MimirTable): MimirValue;
+    namespace schedule { function results(options?: DiffusionSamplingOptions, vp?: MimirTable): MimirValue[]; }
+    /** Native Mimir.Sampling.select(model_config, overrides). Throws on native errors. */
+    function select(model_config?: MimirTable, overrides?: DiffusionSamplingOptions): MimirValue;
+    namespace select { function results(model_config?: MimirTable, overrides?: DiffusionSamplingOptions): MimirValue[]; }
   }
   namespace Serialization {
     /** Native Mimir.Serialization.detect_format(path). Throws on native errors. */
@@ -2293,6 +2345,7 @@ declare const Layers: typeof Mimir.Layers;
 declare const Memory: typeof Mimir.Memory;
 declare const MemoryGuard: typeof Mimir.MemoryGuard;
 declare const Model: typeof Mimir.Model;
+declare const Sampling: typeof Mimir.Sampling;
 declare const Serialization: typeof Mimir.Serialization;
 declare const Tokenizer: typeof Mimir.Tokenizer;
 declare const Viz: typeof Mimir.Viz;

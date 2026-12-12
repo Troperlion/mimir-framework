@@ -1,4 +1,5 @@
 #pragma once
+#include <string>
 
 #include "../Model.hpp"
 
@@ -28,6 +29,8 @@ public:
         int num_layers = 2;
         int mlp_hidden = 256;
         bool causal = false;
+        std::string sampler = "ddim";
+        std::string scheduler = "normal";
     };
 
     SD35Model();

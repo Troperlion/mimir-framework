@@ -6,23 +6,23 @@
 
 ## Types de ce fichier
 
-- [`Optimizer`](#type-l55-optimizer) — ligne 55.
-- [`Optimizer::MomentBlock`](#type-l61-momentblock) — ligne 61.
-- [`Optimizer::StateBlock`](#type-l72-stateblock) — ligne 72.
-- [`Model`](#type-l174-model) — ligne 174.
-- [`Model::VizFrame`](#type-l258-vizframe) — ligne 258.
-- [`Model::TrainStepRequest`](#type-l332-trainsteprequest) — ligne 332.
-- [`Model::TrainStepResult`](#type-l346-trainstepresult) — ligne 346.
-- [`Model::DecoderOutput`](#type-l384-decoderoutput) — ligne 384.
-- [`Model::ForwardState`](#type-l518-forwardstate) — ligne 518.
-- [`Model::StaticPlanCache`](#type-l662-staticplancache) — ligne 662.
-- [`Model::KVCacheEntry`](#type-l681-kvcacheentry) — ligne 681.
+- [`Optimizer`](#type-l57-optimizer) — ligne 57.
+- [`Optimizer::MomentBlock`](#type-l63-momentblock) — ligne 63.
+- [`Optimizer::StateBlock`](#type-l74-stateblock) — ligne 74.
+- [`Model`](#type-l176-model) — ligne 176.
+- [`Model::VizFrame`](#type-l278-vizframe) — ligne 278.
+- [`Model::TrainStepRequest`](#type-l358-trainsteprequest) — ligne 358.
+- [`Model::TrainStepResult`](#type-l372-trainstepresult) — ligne 372.
+- [`Model::DecoderOutput`](#type-l411-decoderoutput) — ligne 411.
+- [`Model::ForwardState`](#type-l546-forwardstate) — ligne 546.
+- [`Model::StaticPlanCache`](#type-l690-staticplancache) — ligne 690.
+- [`Model::KVCacheEntry`](#type-l709-kvcacheentry) — ligne 709.
 
-<a id="type-l55-optimizer"></a>
+<a id="type-l57-optimizer"></a>
 
 ## `Optimizer`
 
-Source : [src/Model.hpp, ligne 55](../../../src/Model.hpp#L55).
+Source : [src/Model.hpp, ligne 57](../../../src/Model.hpp#L57).
 
 Commentaire de la source : « Optimizer (Adam-like) state with LR decay ». Ce type regroupe notamment `type`, `mv_by_param_ptr`, `m`, `v`, `parameter_layout`, `beta1`, `beta2`. Ses opérations déclarées comprennent `usesFirstMoment`, `usesSecondMoment`, `ensure`, `ensureMomentsFor`, `getCurrentLR`.
 
@@ -71,11 +71,11 @@ Membres directs : 24 donnée(s), 5 méthode(s), 2 type imbriqué(s).
 
 Les types imbriqués ont leur propre entrée dans cette page lorsqu’ils possèdent une définition.
 
-<a id="type-l61-momentblock"></a>
+<a id="type-l63-momentblock"></a>
 
 ## `Optimizer::MomentBlock`
 
-Source : [src/Model.hpp, ligne 61](../../../src/Model.hpp#L61).
+Source : [src/Model.hpp, ligne 63](../../../src/Model.hpp#L63).
 
 Commentaire de la source : « Adam moments are stored per parameter block (stable within a run) using the base pointer of the parameter buffer as key. ». Ce type regroupe notamment `m`, `v`.
 
@@ -93,11 +93,11 @@ public:
 
 Membres directs : 2 donnée(s).
 
-<a id="type-l72-stateblock"></a>
+<a id="type-l74-stateblock"></a>
 
 ## `Optimizer::StateBlock`
 
-Source : [src/Model.hpp, ligne 72](../../../src/Model.hpp#L72).
+Source : [src/Model.hpp, ligne 74](../../../src/Model.hpp#L74).
 
 Commentaire de la source : « Stable checkpoint mapping; runtime pointers are never persisted. ». Ce type regroupe notamment `name`, `offset`, `size`.
 
@@ -116,13 +116,13 @@ public:
 
 Membres directs : 3 donnée(s).
 
-<a id="type-l174-model"></a>
+<a id="type-l176-model"></a>
 
 ## `Model`
 
-Source : [src/Model.hpp, ligne 174](../../../src/Model.hpp#L174).
+Source : [src/Model.hpp, ligne 176](../../../src/Model.hpp#L176).
 
-Commentaire de la source : « -------------------- Model class -------------------- ». Ce type regroupe notamment `serialized_optimizer_`, `modelConfig`, `default_dtype_`, `autocast_dtype_`, `distributed_parameters_synced_`, `last_input_gradient_`, `has_last_input_gradient_`. Ses opérations déclarées comprennent `skipConnectionControl`, `runtimeConfiguration`, `publishRuntimeConfiguration`, `applyRuntimeConfiguration`, `applyRuntimeOptimizerConfiguration`, `Model`, `~Model`.
+Commentaire de la source : « -------------------- Model class -------------------- ». Ce type regroupe notamment `component_backward_ms_`, `component_usage_accumulate_`, `serialized_optimizer_`, `last_applied_learning_rate_`, `modelConfig`, `default_dtype_`, `autocast_dtype_`. Ses opérations déclarées comprennent `skipConnectionControl`, `runtimeConfiguration`, `publishRuntimeConfiguration`, `applyRuntimeConfiguration`, `applyRuntimeOptimizerConfiguration`, `Model`, `~Model`.
 
 Nature : `class`, définition nommée.
 
@@ -138,8 +138,23 @@ public:
     void applyRuntimeOptimizerConfiguration(Optimizer& optimizer);
     Model();
     virtual ~Model();
+    virtual MimirViz::ComponentUsages componentUsage() const;
+    virtual MimirViz::ComponentUsages componentUsageDetails() const;
+protected:
+    MimirViz::ComponentUsages collectComponentUsage(bool detailed) const;
+public:
+    std::vector<double> component_forward_ms_, component_backward_ms_;
+    bool component_usage_accumulate_=false;
     void freezeParameters(bool freeze = true);
     bool parametersFrozen() const;
+    void createAdapters(const json& options = json::object());
+    bool hasAdapters() const;
+    const std::vector<Mimir::Adapters::LowRankAdapter>& getAdapters() const;
+    void installAdapters(std::vector<Mimir::Adapters::LowRankAdapter> states);
+    void clearAdapters(bool merge = false);
+    json adapterInfo() const;
+    bool saveAdapter(const std::string& path, bool save_optimizer = false, std::string* error = nullptr);
+    bool loadAdapter(const std::string& path, bool load_optimizer = false, std::string* error = nullptr);
     void setDensity(double d);
     double getDensity() const;
     void setDefaultDType(const std::string& dtype);
@@ -189,6 +204,7 @@ public:
     std::vector<std::shared_ptr<const mimir::viz::LatentSpaceProjection>> reportProjectionSnapshots() const;
     virtual bool InitVizTips();
     virtual bool UpdateVizTips(const Layer& layer, VizFrame& frame);
+    virtual bool UpdateVizTips(const Layer& layer, VizFrame& frame, const std::vector<float>& output);
     enum class TrainStepMode { /* définition ou initialisation détaillée dans la source */ } ;
     struct TrainStepRequest { /* définition ou initialisation détaillée dans la source */ } ;
     struct TrainStepResult { /* définition ou initialisation détaillée dans la source */ } ;
@@ -205,6 +221,7 @@ public:
     void computeLossGradientInto(const std::vector<float> &prediction, const std::vector<float> &target, std::vector<float> &gradient, const std::string &loss_type = "mse");
     void push(const std::string &name, const std::string &type, size_t params_count);
     void optimizerStep(Optimizer &opt, float learning_rate, const Gradients* gradients = nullptr);
+    float getLastAppliedLearningRate() const;
     void updateWeightsWithNoise(float learning_rate, float noise_std = 0.01f);
     void forward(std::vector<uint8_t> &) const;
     void setOutputTarget(const std::vector<uint8_t> &target);
@@ -219,6 +236,7 @@ public:
     DecoderOutput eval(const std::vector<uint8_t> &target) const;
     void setLastEncoding(const std::vector<float> &e);
     std::optional<Optimizer> serialized_optimizer_;
+    float last_applied_learning_rate_ = 0.f;
     int width() const;
     int height() const;
     const Tokenizer &getTokenizer() const;
@@ -344,18 +362,24 @@ protected:
     struct KVCacheEntry { /* définition ou initialisation détaillée dans la source */ } ;
     bool kv_cache_enabled_ = false;
     std::unordered_map<size_t, KVCacheEntry> kv_cache_by_layer_;
+private:
+    std::vector<Mimir::Adapters::LowRankAdapter> low_rank_adapters_;
+    void validateAdapterTopology() const;
+    void adapterOptimizerStep(Optimizer& opt, float learning_rate);
+    Optimizer adapterOptimizerSnapshot(const Optimizer& source) const;
+    void restoreAdapterOptimizerState(Optimizer& opt) const;
 };
 ```
 
-Membres directs : 56 donnée(s), 148 méthode(s), 8 type imbriqué(s).
+Membres directs : 60 donnée(s), 165 méthode(s), 8 type imbriqué(s).
 
 Les types imbriqués ont leur propre entrée dans cette page lorsqu’ils possèdent une définition.
 
-<a id="type-l258-vizframe"></a>
+<a id="type-l278-vizframe"></a>
 
 ## `Model::VizFrame`
 
-Source : [src/Model.hpp, ligne 258](../../../src/Model.hpp#L258).
+Source : [src/Model.hpp, ligne 278](../../../src/Model.hpp#L278).
 
 Commentaire de la source : « ======================================================================== Viz taps: capture d&#x27;images intermédiaires par bloc/layer (best-effort) ======================================================================== ». Ce type regroupe notamment `pixels`, `pixels_real`, `w`, `h`, `channels`, `label`, `heatmap_kind`.
 
@@ -383,11 +407,11 @@ public:
 
 Membres directs : 12 donnée(s).
 
-<a id="type-l332-trainsteprequest"></a>
+<a id="type-l358-trainsteprequest"></a>
 
 ## `Model::TrainStepRequest`
 
-Source : [src/Model.hpp, ligne 332](../../../src/Model.hpp#L332).
+Source : [src/Model.hpp, ligne 358](../../../src/Model.hpp#L358).
 
 Ce type regroupe notamment `float_inputs`, `int_inputs`, `target`, `loss_weights`, `relations`, `annotation`, `optimizer`.
 
@@ -414,11 +438,11 @@ public:
 
 Membres directs : 11 donnée(s).
 
-<a id="type-l346-trainstepresult"></a>
+<a id="type-l372-trainstepresult"></a>
 
 ## `Model::TrainStepResult`
 
-Source : [src/Model.hpp, ligne 346](../../../src/Model.hpp#L346).
+Source : [src/Model.hpp, ligne 372](../../../src/Model.hpp#L372).
 
 Ce type regroupe notamment `loss`, `grad_norm`, `grad_max_abs`, `metrics`, `prediction`.
 
@@ -439,11 +463,11 @@ public:
 
 Membres directs : 5 donnée(s).
 
-<a id="type-l384-decoderoutput"></a>
+<a id="type-l411-decoderoutput"></a>
 
 ## `Model::DecoderOutput`
 
-Source : [src/Model.hpp, ligne 384](../../../src/Model.hpp#L384).
+Source : [src/Model.hpp, ligne 411](../../../src/Model.hpp#L411).
 
 Ce type regroupe notamment `tokens`, `mse`, `logits`.
 
@@ -462,11 +486,11 @@ public:
 
 Membres directs : 3 donnée(s).
 
-<a id="type-l518-forwardstate"></a>
+<a id="type-l546-forwardstate"></a>
 
 ## `Model::ForwardState`
 
-Source : [src/Model.hpp, ligne 518](../../../src/Model.hpp#L518).
+Source : [src/Model.hpp, ligne 546](../../../src/Model.hpp#L546).
 
 Commentaire de la source : « Activations du forward pass (pour le backward) ». Ce type regroupe notamment `layer_inputs`, `layer_inputs_multi`, `layer_input_sizes_multi`, `layer_input_names`, `layer_outputs`, `layer_output_masks`, `activations`. Ses opérations déclarées comprennent `clear`.
 
@@ -493,11 +517,11 @@ public:
 
 Membres directs : 10 donnée(s), 1 méthode(s).
 
-<a id="type-l662-staticplancache"></a>
+<a id="type-l690-staticplancache"></a>
 
 ## `Model::StaticPlanCache`
 
-Source : [src/Model.hpp, ligne 662](../../../src/Model.hpp#L662).
+Source : [src/Model.hpp, ligne 690](../../../src/Model.hpp#L690).
 
 Commentaire de la source : « ============================= Planner / Fusion (framework) ============================= ». Ce type regroupe notamment `built`, `built_for_training`, `built_with_fusion`, `built_with_buffer_reuse`, `mode`, `dumped`, `runtime_scan_dumped`.
 
@@ -522,11 +546,11 @@ public:
 
 Membres directs : 9 donnée(s).
 
-<a id="type-l681-kvcacheentry"></a>
+<a id="type-l709-kvcacheentry"></a>
 
 ## `Model::KVCacheEntry`
 
-Source : [src/Model.hpp, ligne 681](../../../src/Model.hpp#L681).
+Source : [src/Model.hpp, ligne 709](../../../src/Model.hpp#L709).
 
 Ce type regroupe notamment `embed_dim`, `num_heads`, `head_dim`, `seq_len`, `key`, `value`. Ses opérations déclarées comprennent `clear`.
 
@@ -548,4 +572,3 @@ public:
 ```
 
 Membres directs : 6 donnée(s), 1 méthode(s).
-

@@ -39,7 +39,7 @@ inline void drawBiped(sf::RenderTarget& t,const sf::Font& font,const LocomotionS
     boardText(t,font,"Butées : ±"+boardNumber(j.half*57.2958f,1)+"° · couple max "+boardNumber(j.torque,2),50,656,12);
     boardText(t,font,"Erreur os : "+boardNumber(w.boneError()*1000,2)+" mm",50,687,12,violet);
     boardText(t,font,"Le modèle décide des couples de chaque",50,716,11,{145,166,197});boardText(t,font,"articulation ; les contacts font le déplacement.",50,735,11,{145,166,197});
-    boardBox(t,442,520,390,236,{15,23,42});boardText(t,font,"POLITIQUE MÍMIR / DOUBLE DQN",460,535,16,cyan);
+    boardBox(t,442,520,390,236,{15,23,42});boardText(t,font,"POLITIQUE MÍMIR / MODÈLE COMMUN",460,535,16,cyan);
     boardText(t,font,std::to_string(w.validActions())+" actions articulaires · essais et erreurs",460,568,12,{145,166,197});
     std::vector<int> order(w.validActions());for(int i=0;i<w.validActions();++i)order[i]=i;
     std::stable_sort(order.begin(),order.end(),[&](int a,int b){return s.scores[a]>s.scores[b];});
@@ -51,9 +51,9 @@ inline void drawBiped(sf::RenderTarget& t,const sf::Font& font,const LocomotionS
     boardText(t,font,"Exploration "+boardNumber(s.epsilon()*100,1)+" % · vitesse ×"+boardNumber(s.rate/10,1),870,597,12,{145,166,197});
     boardBox(t,870,627,355,34,{26,45,64},cyan);boardText(t,font,s.paused?"ESPACE : REPRENDRE L’APPRENTISSAGE":"ESPACE : SUSPENDRE L’APPRENTISSAGE",884,637,11,cyan);
     boardBox(t,870,671,355,34,{28,40,58});boardText(t,font,"S : UNE DÉCISION DU MODÈLE",884,681,11);
-    boardText(t,font,s.loaded?"Squelette et apprentissage repris en pause":"Apprentissage autonome · modèle articulaire neuf",870,727,10,{145,166,197});
+    boardText(t,font,s.loaded?"Squelette et apprentissage repris en pause":"Apprentissage autonome · modèle commun",870,727,10,{145,166,197});
     if(w.done){boardBox(t,388,165,504,78,{12,20,38,235},w.won?cyan:red);boardText(t,font,w.won?"ARRIVÉE RÉUSSIE":"FIN DE L’ESSAI",408,177,22,w.won?cyan:red);boardText(t,font,w.reason,408,214,12);}
     else if(s.paused)boardText(t,font,"APPRENTISSAGE EN PAUSE",570,194,14,violet);
-    boardText(t,font,"F1–F9 : jeux    ESPACE : suspendre/reprendre    S : une décision IA    R : réessayer    N : modèle neuf    M : morphologie    + / − : vitesse",34,782,11,{145,166,197});
+    boardText(t,font,"F1–F10 : jeux    ESPACE : suspendre/reprendre    S : une décision IA    R : réessayer    N : modèle commun neuf    M : morphologie    + / − : vitesse",34,782,11,{145,166,197});
 }
 } // namespace arcade

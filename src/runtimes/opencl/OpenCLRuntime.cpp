@@ -366,20 +366,27 @@ bool OpenCLRuntime::reconstructionLoss(const RuntimeLossGrad::Request& r,Runtime
 }
 
 RuntimeCapabilityLevel OpenCLRuntime::queryPointwiseFusionCapability(
-    const std::vector<const Layer*>& chain,bool,bool) const {
+    const std::vector<const Layer*>& chain,bool backward,bool) const {
 #if defined(ENABLE_OPENCL)
-    if(isInitialized() && !config_.disabled && config_.linear_enabled && Mimir::GpuFusion::supported(chain))
+    if(isInitialized() && !config_.disabled && config_.linear_enabled && Mimir::GpuFusion::supported(chain,backward))
         return RuntimeCapabilityLevel::NativeOptimized;
 #endif
-    (void)chain;return RuntimeCapabilityLevel::Unsupported;
+    (void)chain;(void)backward;return RuntimeCapabilityLevel::Unsupported;
 }
 
 bool OpenCLRuntime::pointwiseFusionForward(const std::vector<const Layer*>& chain,const std::vector<float>& input,
     std::vector<std::vector<float>>& output,bool retain,bool training) {
+    return producerFusionForward(chain,{&input},output,retain,training);
+}
+bool OpenCLRuntime::producerFusionForward(const std::vector<const Layer*>& chain,
+    const std::vector<const std::vector<float>*>& inputs,std::vector<std::vector<float>>& output,bool retain,bool training) {
+    if(inputs.empty() || !inputs[0] || inputs.size()>2 || (inputs.size()==2 && !inputs[1]))return false;
+    const auto& input=*inputs[0];const auto* kv=inputs.size()==2?inputs[1]:nullptr;
+
     if(!runtimeCapabilityIsNative(queryPointwiseFusionCapability(chain,false,training)) ||
        !Mimir::Planning::ExecutionPolicy::runtimeWorkAllowed(input.size(),config_.linear_min_ops))return false;
     Mimir::GpuFusion::Program program;
-    if(!program.prepare(chain,input,retain) || !impl_->fusion.run(program,name(),config_.device_index))return false;
+    if(!program.prepare(chain,input,retain,nullptr,kv,training) || !impl_->fusion.run(program,name(),config_.device_index))return false;
     program.forwardResult(output);return true;
 }
 bool OpenCLRuntime::pointwiseFusionBackward(const std::vector<const Layer*>& chain,
@@ -389,4 +396,11 @@ bool OpenCLRuntime::pointwiseFusionBackward(const std::vector<const Layer*>& cha
     Mimir::GpuFusion::Program program;
     if(!program.prepare(chain,grad,false,&inputs) || !impl_->fusion.run(program,name(),config_.device_index))return false;
     program.backwardResult(output);return true;
+}
+
+Mimir::GpuMemory::ParameterTransferStatistics OpenCLRuntime::parameterTransferStatistics() const {
+#ifdef ENABLE_OPENCL
+    if(impl_)return impl_->engine.parameterTransferStatistics();
+#endif
+    return {};
 }

@@ -1,4 +1,5 @@
 #include "VizWindow.hpp"
+#include "../LinuxDesktopIdentity.hpp"
 
 #include <memory>
 
@@ -10,11 +11,20 @@ public:
               vizgfx::VideoMode(size), title,
               vizgfx::Style::Default)) {
         window_->setFramerateLimit(fps_limit);
+#ifdef MIMIR_VIZ_X11_IDENTITY
+        mimir::viz::desktop::setLinuxDesktopIdentity(window_->getNativeHandle());
+#endif
     }
     bool isOpen() const override { return window_->isOpen(); }
     void close() override { window_->close(); }
     bool setActive(bool active) override { return window_->setActive(active); }
-    void setIcon(const vizgfx::Image& icon) override { window_->setIcon(icon); }
+    void setIcon(const vizgfx::Image& icon) override {
+        window_->setIcon(icon);
+#ifdef MIMIR_VIZ_X11_IDENTITY
+        mimir::viz::desktop::setLinuxDesktopIcon(window_->getNativeHandle(),
+            icon.getSize().x, icon.getSize().y, icon.getPixelsPtr());
+#endif
+    }
     void setFramerateLimit(unsigned limit) override { window_->setFramerateLimit(limit); }
     void setSize(vizgfx::Vector2u size) override { window_->setSize(size); }
     vizgfx::Vector2u getSize() const override { return window_->getSize(); }

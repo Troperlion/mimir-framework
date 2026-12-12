@@ -365,7 +365,7 @@ Les anciens arguments restent acceptés. Un ancien dossier contenant un index ut
 | `train_vgg16_tags_multilabel.lua` (VGG16/VGG19) | `--dataset-root` | `annotated_images_v1` |
 | `train_face_recognition_mimir.lua` | `--dataset-root` | `annotated_images_v1`, avec identités exploitables |
 | `train_medical_detector.lua` | `--dataset-root` | `annotated_images_v1`, avec annotations de détection |
-| `train_lumen_diffusion.lua` | `--dataset` ; `--dataset-root` est aussi accepté | `annotated_images_v1`, avec textes/annotations de conditionnement |
+| `train_lumen_diffusion.lua` | `--dataset` ; `--dataset-root` est aussi accepté | `annotated_images_v1`, images avec ou sans textes/annotations de conditionnement |
 | `train_gan_style.lua` | `--source-root` et `--style-root` | Deux sélections indépendantes `annotated_images_v1` |
 | `train_vae_texte.lua` | `--corpus`, `--context-dir`, `--dataset-root` | `plain_utf8`, `causal_dialogue_v1` |
 | `train_causal_lm.lua` | `--corpus`, `--text-path` ; `--dataset-root` et `--context-dir` sont aussi acceptés | `plain_utf8`, `causal_dialogue_v1` |
@@ -373,6 +373,18 @@ Les anciens arguments restent acceptés. Un ancien dossier contenant un index ut
 | `prepare_tokenizer_dataset.lua` | `--dataset-root`, avec ses alias historiques | `plain_utf8`, `annotated_images_v1` |
 
 Pour le GAN, `--dataset-index` et `--dataset-profile` désignent le domaine source. Les options explicites sont `--source-index`, `--source-profile`, `--style-index` et `--style-profile`. `--style-split train` sélectionne sa partition de style. L’inférence historique `--input` / `--input-root` reste disponible.
+
+L'entraînement natif `Gan_Style` moyenne les gradients réels et synthétiques avant
+une seule mise à jour du discriminateur. Les nouveaux runs utilisent
+`--real-label 0.9` (cibles réelles adoucies), `--grad-clip-norm 5` (borne L2
+indépendante sur les mises à jour G/D) et `--flip-probability 0.5` (retournements
+horizontaux indépendants des domaines). Mettre ces deux dernières options à zéro
+les désactive ; `--real-label 1` rétablit les cibles réelles dures.
+Les domaines sont remélangés à chaque passage quand leurs tailles diffèrent.
+Le fichier `gan_state.txt` v2 conserve ces réglages. Les états v1 restent lisibles
+avec leurs réglages historiques ; les options explicites ci-dessus peuvent les
+remplacer à la reprise. La reprise reste reproductible à une frontière d'époque.
+
 
 Pour les scripts utilisant une configuration JSON, la sélection peut être placée dans `dataset.index`, `dataset.profile` et `dataset.split`. Les anciens champs `dataset.root` et `dataset.text_path` restent disponibles. Les options CLI surchargent la configuration ; les overrides structurés `--dataset.index=...` / `--dataset.profile=...` conservent leur priorité.
 
@@ -382,4 +394,275 @@ Le préparateur de tokenizer évite l’ancien cache de scan de dossier quand un
 
 T5 conserve son objectif et son chemin historique pour un fichier texte unique. Avec un index, il compose uniquement les textes du `train` sélectionné, après validation native des références. Les profils de médias génériques `annotated_media_v1` ne deviennent pas automatiquement des données d’entraînement : choisir un profil compatible avec le modèle.
 
+### Lumen : partitions et descriptions
+
+Lumen utilise par défaut tous les items du split train (`--item-type all`).
+Les images non annotées sont entraînées avec un conditionnement texte vide.
+Le choix est également configurable via `training.item_type` :
+
+| Option | Items d'entraînement |
+| --- | --- |
+| `--item-type all` | Tous les items, annotés ou non (défaut). |
+| `--item-type annoted` | Uniquement les items annotés. |
+| `--item-type no-annoted` | Uniquement les items sans annotation. |
+| `--item-type described` | Uniquement les items avec une description primaire ou alternative non vide. |
+
+Pour entraîner Lumen seulement sur les images décrites, ajouter
+`--item-type described` à la commande. Le filtre utilise la caption primaire
+(`captions.primary`, exposée par le chargeur dans `item.text`, ou le texte
+d'un sidecar historique) et les `captions.alternatives`. Les descriptions vides
+ou composées d'espaces sont exclues ; un masque, une boîte, une identité ou des
+tags seuls ne suffisent pas. Avec ce mode, la validation exige aussi une
+description non vide. Les alternatives distinctes sont sélectionnées de façon
+reproductible selon la graine du pas. `--text-only-probability 1` règle
+séparément la fréquence du conditionnement texte seul et peut être combiné
+avec ce filtre ; son défaut est `0.5`.
+
+Le filtre utilise les annotations sources avant les options de supervision,
+et s'applique aussi au tokenizer et à la calibration VAE. Les splits
+validation/test restent réservés ; `max_items` et le holdout explicites restent
+applicables. Dans les autres modes, la validation reste limitée aux items
+annotés, même avec `--item-type no-annoted`. Le holdout préserve au moins un item d'entraînement
+éligible. Un filtre sans résultat produit une erreur. La sélection est
+sauvegardée dans le checkpoint et restaurée à la reprise ; une surcharge CLI
+contradictoire est refusée.
+
+Le filtre et la supervision sont deux choix distincts : `--no-annotations`
+conserve la sélection des sources, mais retire leurs annotations du contexte.
+Un item décrit uniquement par ses alternatives reste alors sélectionné avec
+une caption primaire vide.
+
+La taille des images de Lumen suit celle du **décodeur VAE utilisé**, canaux
+compris. Le script lit les dimensions image et latentes du checkpoint VAE avant
+de charger/redimensionner le dataset. Les valeurs `--image-w`, `--image-h` et
+`--image-c` ne redimensionnent pas ce décodeur : ses dimensions sont prioritaires.
+La génération native et les fichiers exportés utilisent cette même géométrie,
+y compris pour un VAE produisant des images rectangulaires.
+
+### Lumen : annotations et validation
+
+La configuration `training.annotations` contrôle séparément les annotations
+utilisées par Lumen, avec tous les champs activés par défaut :
+
+```json
+"training": {
+  "annotations": {
+    "enabled": true,
+    "relations": true,
+    "masks": true,
+    "skeletons": true,
+    "tracks": true
+  }
+}
+```
+
+`masks` contrôle les masques raster et les polygones ; les boîtes englobantes
+restent disponibles. `skeletons` contrôle les points et liens des squelettes.
+`tracks` contrôle les identifiants `track` utilisés dans le conditionnement texte
+des entités. `relations` contrôle les relations du contexte et de l'objectif.
+`enabled: false` désactive l'ensemble des annotations et masques, en conservant
+les images et leur caption primaire. Aucun champ manquant n'est inventé et les
+fichiers du dataset restent intacts.
+
+Les mêmes choix s'appliquent à l'hydratation du tokenizer, à l'entraînement,
+à la validation et aux annotations affichées dans Viz. Surcharges CLI :
+`--annotations`, `--annotation-relations`, `--annotation-masks`,
+`--annotation-skeletons`, `--annotation-tracks`, avec un booléen, ou leur variante
+`--no-...`. Par exemple : `--no-annotation-masks --no-annotation-tracks`.
+
+`prepare_lumen.lua` et l'entraînement sauvegardent ces choix dans
+`model_config.annotation_training`. À la reprise, la politique du checkpoint est
+restaurée ; une surcharge CLI contradictoire est refusée pour conserver le même
+objectif. Les checkpoints historiques correspondent à tous les champs activés.
+Les audits enregistrent les annotations disponibles et la supervision effective
+séparément ; l'inclusion des items non annotés dépend de `item_type`.
+
+La validation Lumen sélectionne des items annotés : caption non vide,
+masque raster ou contenu d'annotation (entités, relations, squelette, suivi,
+identité, OCR, etc.). Un JSON vide ou limité aux métadonnées d'image ne suffit
+pas. Avec `--item-type described`, seule une caption primaire ou alternative
+non blanche rend un item éligible. Les choix sont faits sur les données sources, avant les options
+`training.annotations`. Un split de validation explicite reste isolé ; sans
+split dédié, seuls les items éligibles retenus pour le holdout sont retirés du
+train. Les autres images restent entraînables selon le filtre `item_type`. En
+l'absence d'items éligibles disponibles, la validation est désactivée pour ce run.
+Les indices retenus sont sauvegardés et vérifiés à la reprise.
+
+L'évaluation distingue le diagnostic de débruitage d'une vraie génération.
+Les métriques de bruit comparent une prédiction au bruit cible à un timestep
+déterminé. La reconstruction évaluée part au contraire d'un bruit gaussien
+indépendant et parcourt le sampler complet ; l'image cible sert à la mesure,
+sans fournir de features du décodeur à la génération. Si une description est
+disponible, Lumen évalue aussi la caption seule, avec la même graine et sans
+les champs structurés. Quand son contexte est identique au contexte annoté,
+une seule génération suffit aux deux mesures.
+
+Par défaut, le score de validation utilise la MAE de génération. Lorsque des
+descriptions existent, il donne le même poids à la MAE moyenne texte seul et
+à la MAE moyenne avec annotations. L'EMA de ce score pilote les récompenses
+et pénalités sur les pas suivants : première mesure de référence, récompense
+après amélioration suffisante, pénalité après plateau ou régression répétés.
+Deux validations au même pas ne cumulent pas les adaptations. Ce feedback
+ne modifie pas les poids durant l'évaluation.
+
+| CLI | Défaut du script / effet |
+| --- | --- |
+| `--validation-items` | `4`, maximum d'items éligibles ; `0` désactive la validation. |
+| `--validation-every-steps`, `--validation-every-epochs` | `100` et `1` ; `0` désactive l'intervalle concerné. |
+| `--validation-holdout` | `true` sans split dédié ; réserve les items et garde au moins un item train éligible. |
+| `--validation-sample-steps`, `--validation-guidance` | `30` et `1` pour la génération de validation. |
+| `--validation-sampler`, `--validation-scheduler` | Héritent de la sélection du modèle, avec surcharge par champ. |
+| `--validation-feedback`, `--validation-feedback-min-steps` | `true` et `0`. |
+| `--validation-ema-alpha`, `--validation-improve-threshold` | `0.25` et `0.001` d'amélioration relative minimale. |
+| `--validation-reward-factor`, `--validation-penalty-factor` | `1.05` et `0.70`. |
+| `--validation-lr-scale-min`, `--validation-lr-scale-max` | Bornes `0.10` et `1.50` du facteur de LR. |
+| `--validation-penalty-patience`, `--validation-max-penalties` | `2` validations sans amélioration ; `0` désactive l'arrêt après un nombre de pénalités. |
+| `--validation-save-best` | `true`, publie `validation_best` lors d'une nouvelle référence si le feedback est actif. |
+| `--validation-epsilon-weight`, `--validation-reconstruction-weight` | `0` et `1` ; pondèrent la loss native et la MAE de génération. |
+
+Les valeurs de la configuration JSON remplacent ces défauts. Le nom historique
+`validation-epsilon-weight` et la métrique `last_validation_epsilon_mse`
+désignent la loss native de l'objectif courant : epsilon en mode `epsilon`,
+latent propre en mode `sample`, avec les pondérations spatiales actives.
+`last_validation_epsilon_mse_unweighted` reste le diagnostic epsilon sans
+pondération, y compris en mode `sample`. Un changement de protocole de sampling
+en reprise réinitialise la référence du feedback, sans réinitialiser le modèle.
+
+### Lumen : objectif et conditionneur causal
+
+Le graphe Lumen version 7 normalise chaque token du contexte texte projeté avant
+les attentions croisées. Chaque vecteur de timestep par bloc est également
+normalisé, puis multiplié par un coefficient apprenable par canal avant son
+addition aux patches. Les branches self-attention, cross-attention et MLP de
+chaque bloc possèdent un coefficient apprenable par canal, partagé entre les
+patches. `lumen_diffusion.residual_gate_init` règle leur valeur initiale
+(défaut `0.1`, valeur finie dans `]0, 1]`). Cette initialisation s'applique aussi
+avec `init_weights("xavier")`, `"he"` ou `"normal"`. Les positions des patches
+sont apprenables. Le mode historique `prediction_type=epsilon` conserve la MSE
+de prédiction du bruit.
+
+Les configurations `lumen_diffusion.json` et `lumen_causal.json` sélectionnent
+désormais `prediction_type=sample` (graphe v8) : la tête apprend directement le
+latent propre normalisé du VAE gelé. Le bruit gaussien et le timestep restent
+les entrées du diffuseur, avec le prompt. La tête démarre à zéro ; le sampler
+reçoit directement son estimation du latent propre à chaque étape. Le décodeur
+reçoit ce latent après inversion de la calibration (`latent / vae_scale +
+vae_shift`). Ce chemin évite de reconstruire le latent propre en divisant une
+erreur de prédiction epsilon par un signal très faible. Les diagnostics epsilon
+restent disponibles via la conversion `(latent_bruité - signal * prédiction) /
+bruit`, mais la `loss` optimise la MSE du latent propre.
+
+`--prediction-type sample|epsilon` choisit cet objectif pour un **nouveau run**.
+Une reprise conserve obligatoirement le type enregistré ; un ancien checkpoint
+sans ce champ reste en epsilon. Les poids d'une tête epsilon ne sont pas
+interprétés comme des latents propres. Pour utiliser le nouveau mode, démarrer
+dans un nouveau dossier avec `--resume 0 --prediction-type sample`. Le VAE et
+le conditionneur préentraînés restent réutilisables.
+
+Les scripts d'entraînement et d'inférence migrent les checkpoints de graphe
+antérieur à la version 7 vers le graphe corrigé : les poids existants sont conservés,
+les nouvelles normalisations démarrent avec gamma=1 et beta=0, et les nouveaux
+coefficients démarrent à `residual_gate_init`. La migration change la fonction
+du débruiteur ; elle nécessite de poursuivre l'apprentissage et ne garantit pas
+une meilleure image immédiatement. Les sauvegardes suivantes utilisent la
+version 7 pour epsilon, ou 8 pour sample. Les checkpoints déjà en version 7
+ou 8 se rechargent en mode strict. Les
+moments existants de l'optimiseur restent associés à leurs paramètres par nom.
+
+`--text-causal-trainable true` adapte aussi le conditionneur causal préentraîné
+et les blocs de réflexion activés avec la loss Lumen ; ils sont gelés par
+défaut. L'initialisation conserve leurs poids, et la reprise restaure les
+poids adaptés depuis le checkpoint Lumen. Le VAE reste gelé. La tête de
+vocabulaire du causal n'est pas importée : cet entraînement n'ajoute pas
+d'objectif de génération de texte. Voir les
+[paramètres et commandes du conditionneur](../03-API-Reference/11-Architectures.md#lumen_diffusion-avec-causallm-préentraîné).
+
+### Lumen : taux d'apprentissage et vérification
+
+Le moteur applique seul le warmup et la décroissance du taux d'apprentissage.
+Le script lui transmet le LR de base multiplié par le feedback de validation ;
+le CSV, Viz et `stats.learning_rate` rapportent le LR réellement appliqué.
+`stats.requested_learning_rate` conserve la valeur fournie avant scheduling.
+Le scheduler LR historique implicite (cosine sur 1000 updates) est remplacé à
+la reprise, sans réinitialiser les poids, les moments ni le compteur de steps.
+
+Options LR (champs équivalents dans `training`) :
+
+| CLI | Champ JSON | Valeur par défaut / comportement |
+|---|---|---|
+| `--lr` | `learning_rate` | `1e-4` avant feedback et scheduling |
+| `--lr-decay` | `lr_decay_strategy` | `none` ; choix `none`, `cosine`, `linear`, `step`, `exponential` |
+| `--warmup-steps` | `warmup_steps` | `100`, montée linéaire appliquée une seule fois ; alias `--lr-warmup-steps` |
+| `--lr-total-steps` | `lr_total_steps` | horizon global pour cosine/linear ; calculé selon les updates restantes et la progression reprise si absent ; horizon sauvegardé conservé |
+| `--lr-min` | `lr_min` | 10 % du LR de base ; le feedback redimensionne aussi ce plancher |
+| `--lr-decay-rate` | `lr_decay_rate` | `0.95`, facteur pour step/exponential |
+| `--lr-decay-steps` | `lr_decay_steps` | `100`, intervalle pour step/exponential |
+
+Les diagnostics `epsilon_zero_mse`, `epsilon_rms` et `epsilon_cosine` indiquent
+respectivement l'erreur d'une prédiction de bruit nulle, l'amplitude du bruit
+prédit et son alignement avec le bruit cible. Ils complètent la MSE epsilon :
+une MSE proche de la référence nulle ne prouve pas un débruitage appris. La tuile
+de validation C indique une génération depuis du bruit et son nombre de pas ;
+le timestep des diagnostics A/B ne décrit pas cette génération complète.
+
+`ModelTest.LumenDenoiserLearning` vérifie un apprentissage natif borné sur deux
+images synthétiques avec plusieurs bruits et timesteps, sous Adam et Lion.
+Ce test contrôle les gradients, l'usage du conditionnement, des bruits inédits
+et la sauvegarde/relecture. `LuaTest.LumenLearningRate` contrôle le vrai chemin
+Lua de warmup et de scheduling au-delà de 1000 updates.
+`ModelTest.LumenGenerationLearning` et `ModelTest.LumenGenerationLion` exigent
+en plus une génération depuis des bruits inédits, pour deux prompts distincts,
+avec DDIM, Euler, Heun, DPM++ 2M et DPM++ 2M SDE. Le contrat du décodeur VAE,
+la calibration et la sauvegarde/relecture du mode sample sont vérifiés dans
+`ModelTest.LumenDiffusionStructure`. Ces tests ne mesurent
+pas la qualité de génération sur un dataset réel.
+
+Le test autonome
+[`test_lumen_description_selection.py`](../../scripts/tests/test_lumen_description_selection.py)
+génère ses images, annotations, mini-VAE, CausalLM et tokenizers sous `/tmp`,
+avec les backends GPU désactivés. Il vérifie les descriptions primaires et
+alternatives, les exclusions, la validation externe, le holdout, la priorité
+CLI/configuration, la reprise et l'absence de fuite des splits réservés dans
+le vocabulaire Transformer. Les tests
+[Annotator](../../scripts/tests/test_lumen_annotator.py),
+[fine-tuning causal](../../scripts/tests/test_lumen_causal_training.py) et
+[reprise Lumen](../../scripts/tests/test_lumen_checkpoint_resume.py)
+complètent ces vérifications sur des fixtures synthétiques.
+
 Validation : `python3 scripts/tests/test_training_dataset_selection.py` couvre chaque point d’entrée, les anciens dossiers, les domaines GAN, le lanceur shell et des entraînements natifs miniatures. Les tests de reprise VAEText/causal/GAN et T5→Lumen complètent cette couverture.
+
+### Inférence Lumen et checkpoints déplacés
+
+```bash
+./run_mimir.sh --lua scripts/inferences/lumen_text2img_generate.lua -- \
+  --checkpoint checkpoint/lumen-causal/final --prompt "une forêt au bord d'une rivière" \
+  --sampler dpmpp_2m_sde --scheduler karras --steps 30 --guidance 5 \
+  --seed 1337 --out lumen-output.ppm --headless
+```
+
+Le script résout un checkpoint publié directement ou depuis un dossier de run
+contenant `final`, `step_*` ou `epoch_*`. Les options `--vae-checkpoint`,
+`--text-causal-checkpoint`, `--text-vae-checkpoint` et `--text-t5-checkpoint`
+remplacent les chemins de ses composants lorsqu'ils ont été déplacés.
+Les composants doivent conserver une architecture compatible avec les poids
+Lumen ; `--tokenizer` doit correspondre à son vocabulaire entraîné. La géométrie
+et le type de prédiction restent ceux du checkpoint.
+
+Sans `--headless`/`--no-viz`, un panneau Viz disponible permet d'éditer prompt,
+graine, nombre de pas, guidance et fichier PPM, et de sélectionner sampler et
+scheduler depuis le catalogue natif. La génération démarre au clic
+**Générer** ; **Fermer** annule le panneau sans produire d'image. Le prompt
+accepte le collage UTF-8 multiligne avec Ctrl+V, via `wl-paste` sous Wayland
+ou `xclip`/`xsel` sous X11. Sans affichage utilisable, le script conserve la
+génération unique en ligne de commande. Les options numériques de sampling,
+leurs valeurs par défaut et les limites des algorithmes figurent dans la
+[référence sampling](../03-API-Reference/25-Diffusion-Sampling.md).
+
+### Replis CPU de Lumen sans calibration
+
+Avec `MIMIR_RUNTIME_AUTOTUNE=0`, Lumen réutilise la politique CPU bornée du
+framework pour les grandes projections et les mixers de tokens. Le budget
+OpenMP du lanceur reste la limite ; les petits calculs et les régions déjà
+parallèles restent sériels. `lumen_cpu_parallel_matmul=false` dans la configuration
+du modèle permet de comparer au chemin sériel. Quand la calibration est active,
+les choix mesurés du routeur restent prioritaires. Ce réglage est indépendant de Viz.

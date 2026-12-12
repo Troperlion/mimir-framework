@@ -6,15 +6,15 @@
 
 ## Types de ce fichier
 
-- [`Mimir::GpuFusion::Program`](#type-l22-program) — ligne 22.
+- [`Mimir::GpuFusion::Program`](#type-l28-program) — ligne 28.
 
-<a id="type-l22-program"></a>
+<a id="type-l28-program"></a>
 
 ## `Mimir::GpuFusion::Program`
 
-Source : [src/runtimes/GpuPointwiseFusion.hpp, ligne 22](../../../src/runtimes/GpuPointwiseFusion.hpp#L22).
+Source : [src/runtimes/GpuPointwiseFusion.hpp, ligne 28](../../../src/runtimes/GpuPointwiseFusion.hpp#L28).
 
-Commentaire de la source : « One arena gives each device invocation exclusive ownership of its element through the entire chain. No intermediate device/host transfer is needed. ». Ce type regroupe notamment `memory`, `n`, `output_count`, `retain`. Ses opérations déclarées comprennent `prepare`, `forwardResult`, `backwardResult`.
+Commentaire de la source : « One arena gives each device invocation exclusive ownership of its element through the entire chain. No intermediate device/host transfer is needed. ». Ce type regroupe notamment `memory`, `n`, `output_count`, `producer_kind`, `preparations`, `retain`. Ses opérations déclarées comprennent `prepare`, `forwardResult`, `backwardResult`.
 
 Nature : `struct`, définition nommée.
 
@@ -26,12 +26,13 @@ public:
     std::vector<float> memory;
     int n=0,stages=0,input=1,snapshots=0,operations=0,output=0;
     size_t output_count=0;
-    bool retain=false,backward=false;
-    bool prepare(const std::vector<const Layer*>& chain,const std::vector<float>& x, bool keep,const std::vector<const std::vector<float>*>* saved=nullptr);
+    int producer_kind=0;
+    std::vector<std::pair<int,int>> preparations;
+    bool retain=false,backward=false,requested_retain=false;
+    bool prepare(const std::vector<const Layer*>& chain,const std::vector<float>& x, bool keep,const std::vector<const std::vector<float>*>* saved=nullptr,const std::vector<float>* kv=nullptr,bool training=false);
     void forwardResult(std::vector<std::vector<float>>& destination) const;
     void backwardResult(std::vector<float>& destination) const;
 };
 ```
 
-Membres directs : 4 donnée(s), 3 méthode(s).
-
+Membres directs : 6 donnée(s), 3 méthode(s).

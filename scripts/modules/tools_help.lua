@@ -146,6 +146,8 @@ local specs = {
       "-d, --dtypes Liste les dtypes pris en charge par le framework",
       "--optimizers Liste les algorithmes d'optimisation disponibles",
       "--recon-losses Liste les fonctions de reconstruction disponibles",
+      "--samplers / --schedulers Catalogue natif des algorithmes et calendriers de diffusion",
+      "--sampling --json Catalogue de diffusion seul, sans créer de modèles",
       "--all Tous les rapports ; toutes architectures sans --list ; aucun export implicite",
       "--json Export JSON complet du registre",
       "--compact  Alias de --ops-compact",

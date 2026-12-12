@@ -80,7 +80,6 @@ private:
     static int lua_modelDType(lua_State* L);
     static int lua_modelAutocast(lua_State* L);
     static int lua_modelGetConfig(lua_State* L);
-
     static int lua_createAdapter(lua_State* L);
     static int lua_adapterInfo(lua_State* L);
     static int lua_saveAdapter(lua_State* L);
@@ -141,6 +140,10 @@ private:
     static int lua_conditioningPrompt(lua_State* L);
     
     // === ModelArchitectures API ===
+    static int lua_samplingCatalog(lua_State* L);
+    static int lua_samplingConfigure(lua_State* L);
+    static int lua_samplingSelect(lua_State* L);
+    static int lua_samplingSchedule(lua_State* L);
     static int lua_archAvailable(lua_State* L);
     static int lua_archDefaultConfig(lua_State* L);
     static int lua_archInfo(lua_State* L);

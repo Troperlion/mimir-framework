@@ -43,4 +43,3 @@ protected:
 ```
 
 Membres directs : 3 alias(s), 7 donnée(s), 4 méthode(s).
-

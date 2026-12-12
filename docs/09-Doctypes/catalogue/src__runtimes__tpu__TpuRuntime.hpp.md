@@ -7,7 +7,7 @@
 ## Types de ce fichier
 
 - [`TpuRuntime`](#type-l8-tpuruntime) — ligne 8.
-- [`TpuRuntime::ArrayView`](#type-l46-arrayview) — ligne 46.
+- [`TpuRuntime::ArrayView`](#type-l53-arrayview) — ligne 53.
 
 <a id="type-l8-tpuruntime"></a>
 
@@ -39,6 +39,10 @@ public:
     bool forwardLayerWithContext(const std::vector<const std::vector<float>*>&, std::vector<std::vector<float>>&, const Layer&, bool, const RuntimeForwardContext& = {}) override;
     bool backwardLayer(const std::vector<const std::vector<float>*>&, const std::vector<const std::vector<float>*>&, std::vector<std::vector<float>>&, Layer&, bool) override;
     bool backwardLayerWithContext(const std::vector<const std::vector<float>*>&, const std::vector<const std::vector<float>*>&, std::vector<std::vector<float>>&, Layer&, bool, const RuntimeBackwardContext& = {}) override;
+    RuntimeCapabilityLevel queryPointwiseFusionCapability(const std::vector<const Layer*>&,bool,bool) const override;
+    bool pointwiseFusionForward(const std::vector<const Layer*>&,const std::vector<float>&, std::vector<std::vector<float>>&,bool,bool) override;
+    bool producerFusionForward(const std::vector<const Layer*>&, const std::vector<const std::vector<float>*>&,std::vector<std::vector<float>>&,bool,bool) override;
+    bool pointwiseFusionBackward(const std::vector<const Layer*>&, const std::vector<const std::vector<float>*>&,const std::vector<float>&,std::vector<float>&) override;
     bool supportsForwardLayerType(LayerType) const override;
     bool supportsBackwardLayerType(LayerType) const override;
     RuntimeCapabilityLevel queryForwardOperationCapability(const Layer&, const std::vector<const std::vector<float>*>&,bool) const override;
@@ -60,15 +64,15 @@ private:
 };
 ```
 
-Membres directs : 5 donnée(s), 26 méthode(s), 1 type imbriqué(s).
+Membres directs : 5 donnée(s), 30 méthode(s), 1 type imbriqué(s).
 
 Les types imbriqués ont leur propre entrée dans cette page lorsqu’ils possèdent une définition.
 
-<a id="type-l46-arrayview"></a>
+<a id="type-l53-arrayview"></a>
 
 ## `TpuRuntime::ArrayView`
 
-Source : [src/runtimes/tpu/TpuRuntime.hpp, ligne 46](../../../src/runtimes/tpu/TpuRuntime.hpp#L46).
+Source : [src/runtimes/tpu/TpuRuntime.hpp, ligne 53](../../../src/runtimes/tpu/TpuRuntime.hpp#L53).
 
 Ce type regroupe notamment `data`, `size`.
 
@@ -85,4 +89,3 @@ public:
 ```
 
 Membres directs : 2 donnée(s).
-

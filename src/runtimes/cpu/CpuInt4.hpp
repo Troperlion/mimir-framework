@@ -16,6 +16,8 @@ const char* selectedBackend();
 // Validates element/byte counts, finite A/scales and finite output. Results
 // are staged before committing; caller buffers and aliases survive failures.
 // SIMD reduction grouping can change final FP32 rounding, as in mixed precision.
+// Auto batched GEMM decodes bounded panels once and returns "fp32" for this
+// vectorized path. GEMV and forced backends retain direct packed dot products.
 const char* matmul(const float* a,std::size_t a_count,const std::uint8_t* b,std::size_t packed_bytes,
                    const float* scales,std::size_t scale_count,float* c,std::size_t c_count,
                    std::size_t m,std::size_t n,std::size_t k,int workers=1);

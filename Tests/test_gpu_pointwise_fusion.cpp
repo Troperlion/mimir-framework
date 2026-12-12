@@ -1,5 +1,8 @@
 #include "test_utils.hpp"
 #include "runtimes/GpuPointwiseFusion.hpp"
+#include "runtimes/tpu/TpuRuntime.hpp"
+#include <fstream>
+#include <limits>
 #include "runtimes/portable/PortableWorkBudget.hpp"
 #include "runtimes/portable/PointwiseFusionIds.hpp"
 #include "runtimes/portable/PortableTensorStreaming.hpp"
@@ -33,7 +36,7 @@ static std::vector<Layer> layers(const std::vector<std::string>& types) {
     for(const auto& type:types) {result.emplace_back(type,type,0);result.back().inputs={"x"};result.back().leaky_relu_alpha=.13f;}
     return result;
 }
-static void parity(AbstractRuntime& gpu,CpuRuntime& cpu,const std::vector<std::string>& types,size_t n) {
+static void parity(AbstractRuntime& gpu,CpuRuntime& cpu,const std::vector<std::string>& types,size_t n,bool positive=false) {
     auto nodes=layers(types);std::vector<const Layer*> chain;
     for(const auto& node:nodes)chain.push_back(&node);
     check(runtimeCapabilityIsNative(gpu.queryPointwiseFusionCapability(chain,false,true)),"missing native forward fusion");
@@ -41,6 +44,7 @@ static void parity(AbstractRuntime& gpu,CpuRuntime& cpu,const std::vector<std::s
     std::vector<float> x(n),dy(n);
     const float special[]={-30,-3,-1,-0.f,0,.1f,1,3,30};
     for(size_t i=0;i<n;++i){x[i]=i<9?special[i]:float(int(i%101)-50)*.137f;dy[i]=float(int(i%17)-8)*.125f;}
+    if(positive)for(size_t i=0;i<n;++i)x[i]=.15f+float(i%31)*.025f;
     std::vector<std::vector<float>> reference,temp;
     for(auto& node:nodes) {
         const auto& source=reference.empty()?x:reference.back();
@@ -69,6 +73,28 @@ static void parity(AbstractRuntime& gpu,CpuRuntime& cpu,const std::vector<std::s
     snapshots[0]=nullptr;dx={42};
     if(nodes[0].type_enum!=LayerType::Identity)
         check(!gpu.pointwiseFusionBackward(chain,snapshots,dy,dx) && dx==std::vector<float>{42},"invalid snapshot mutated output");
+}
+static void linearParity(AbstractRuntime& gpu,CpuRuntime& cpu) {
+    for(bool bias:{false,true})for(const std::string type:{"ReLU","GELU","SiLU","Square","Tanh"}) {
+        auto nodes=layers({"Linear",type,"Tanh"});auto& linear=nodes[0];
+        linear.in_features=7;linear.out_features=37;linear.seq_len=11;linear.use_bias=bias;
+        linear.weights.resize(7*37+(bias?37:0));
+        for(size_t i=0;i<linear.weights.size();++i)linear.weights[i]=float(int(i%19)-9)*.031f;
+        std::vector<float> x(11*7);for(size_t i=0;i<x.size();++i)x[i]=float(int(i%23)-11)*.047f;
+        std::vector<const Layer*> chain;for(auto& node:nodes)chain.push_back(&node);
+        check(runtimeCapabilityIsNative(gpu.queryPointwiseFusionCapability(chain,false,true)),"Linear epilogue capability");
+        check(!runtimeCapabilityIsNative(gpu.queryPointwiseFusionCapability(chain,true,true)),"Linear backward falsely advertised");
+        std::vector<std::vector<float>> reference,temp;
+        for(auto& node:nodes){const auto& source=reference.empty()?x:reference.back();
+            check(cpu.forwardLayer({&source},temp,node,true),"Linear CPU reference");reference.push_back(std::move(temp[0]));}
+        for(bool retain:{false,true}) {
+            std::vector<std::vector<float>> result;
+            check(gpu.pointwiseFusionForward(chain,x,result,retain,true),"Linear fused kernel failed");
+            check(result.size()==(retain?chain.size():1),"Linear output count");
+            for(size_t i=0;i<result.size();++i)compare(result[i],reference[retain?i:reference.size()-1]);
+        }
+    }
+    std::cout<<"GPU_LINEAR_EPILOGUES_OK bias/no-bias ragged shapes retained/final-only\n";
 }
 static void routing(AbstractRuntime& gpu,CpuRuntime& cpu) {
     auto nodes=layers({"ReLU","HardSigmoid","HardSwish"});
@@ -146,7 +172,36 @@ static void packing() {
     check(!PortableStaging::parallelDispatchFits(32,backward_args),"unbounded kernel work accepted");
     std::cout<<"GPU_FUSION_PACKING_OK outputs, snapshots, opcodes, bounds\n";
 }
+static void tpuFixtures(const char* path) {
+    CpuRuntime cpu;RuntimeConfig config;check(cpu.initialize(config),"CPU fixture init");
+    nlohmann::json cases=nlohmann::json::array();
+    for(const auto& type:LayerRegistry::get_all_supported_types()) {
+        Layer candidate("stage",type,0);
+        if(!Mimir::FusionOperations::supports(candidate.type_enum) && type!="Linear")continue;
+        auto nodes=layers({type,"SiLU","Tanh"});
+        if(type=="Linear") {
+            auto& l=nodes[0];l.in_features=7;l.out_features=37;l.seq_len=11;l.use_bias=true;
+            l.weights.resize(7*37+37);for(size_t i=0;i<l.weights.size();++i)l.weights[i]=float(int(i%17)-8)*.031f;
+        }
+        std::vector<float> x(type=="Linear"?77:37);
+        for(size_t i=0;i<x.size();++i)x[i]=.15f+float(i%31)*.025f;
+        nlohmann::json descriptors=nlohmann::json::array(),weights=nlohmann::json::array();
+        std::vector<std::vector<float>> outputs,temp;
+        for(auto& node:nodes){descriptors.push_back(Mimir::tpuLayerDescriptor(node));weights.push_back(node.weights);
+            const auto& input=outputs.empty()?x:outputs.back();
+            check(cpu.forwardLayer({&input},temp,node,true),"fixture forward");outputs.push_back(std::move(temp[0]));}
+        std::vector<float> dy(outputs.back().size(),.37f),gradient=dy;
+        if(type!="Linear")for(size_t i=nodes.size();i-->0;) {
+            const auto& input=i?outputs[i-1]:x;
+            check(cpu.backwardLayer({&input},{&gradient},temp,nodes[i],true),"fixture backward");gradient=std::move(temp[0]);
+        }
+        cases.push_back({{"layers",descriptors},{"weights",weights},{"input",x},
+            {"outputs",outputs},{"gradient",dy},{"dx",type=="Linear"?std::vector<float>{}:gradient}});
+    }
+    std::ofstream(path)<<cases.dump();
+}
 int main(int argc,char** argv) {try {
+    if(argc==3 && std::string(argv[1])=="--tpu-fixture"){tpuFixtures(argv[2]);return 0;}
     if(argc>1 && std::string(argv[1])=="--packing"){packing();return 0;}
     const std::string backend=argc>1?argv[1]:"VULKAN";
     std::unique_ptr<AbstractRuntime> gpu;
@@ -166,7 +221,7 @@ int main(int argc,char** argv) {try {
     RuntimeConfig config;config.linear_enabled=true;config.linear_min_ops=0;
     if(!gpu->initialize(config)){std::cout<<"SKIP "<<backend<<" unavailable\n";return 77;}
     CpuRuntime cpu;check(cpu.initialize(config),"CPU initialize");
-    const std::vector<std::string> types={"Identity","ReLU","LeakyReLU","GELU","SiLU","Tanh","Sigmoid","Softplus","Mish","HardSigmoid","HardSwish"};
+    const std::vector<std::string> types={"Identity","Flatten","Reshape","View","ReLU","LeakyReLU","GELU","SiLU","Tanh","Sigmoid","Softplus","Mish","HardSigmoid","HardSwish"};
     for(const auto& a:types)for(const auto& b:types)parity(*gpu,cpu,{a,b},257);
     for(size_t size:{size_t(0),size_t(1),size_t(4099),size_t(65539)}) {
         parity(*gpu,cpu,{"LeakyReLU","HardSwish","Sigmoid"},size);
@@ -174,8 +229,21 @@ int main(int argc,char** argv) {try {
     }
     Layer reduction("softmax","Softmax",0),relu("relu","ReLU",0);
     check(!runtimeCapabilityIsNative(gpu->queryPointwiseFusionCapability({&relu,&reduction},false,false)),"reduction fused as pointwise");
+    for(const std::string type:{"SquaredReLU","Square","SqrtAbs","Exp","LogAbs","Abs","ReciprocalNoNan","Sign","Sin","Cos"})
+        parity(*gpu,cpu,{type,"SiLU","Tanh"},4099,true);
+    {
+        auto nodes=layers({"Exp","Tanh"});std::vector<const Layer*> chain{&nodes[0],&nodes[1]};
+        std::vector<std::vector<float>> result{{42}};bool rejected=false;
+        try{gpu->pointwiseFusionForward(chain,{1000.f},result,false,false);}catch(const std::invalid_argument&){rejected=true;}
+        check(rejected && result==std::vector<std::vector<float>>{{42}},"GPU hidden overflow/transaction");
+        nodes=layers({"Sign","Exp"});chain={&nodes[0],&nodes[1]};
+        std::vector<float> x{.5f},sign{1.f},dy{std::numeric_limits<float>::max()},dx{42};rejected=false;
+        try{gpu->pointwiseFusionBackward(chain,{&x,&sign},dy,dx);}catch(const std::invalid_argument&){rejected=true;}
+        check(rejected && dx==std::vector<float>{42},"GPU hidden intermediate gradient overflow");
+    }
+    linearParity(*gpu,cpu);
     routing(*gpu,cpu);
-    std::cout<<"GPU_POINTWISE_FUSION_OK "<<backend<<" pairs=121 forward/backward retained/final-only max_error="
+    std::cout<<"GPU_POINTWISE_FUSION_OK "<<backend<<" pairs="<<types.size()*types.size()<<" forward/backward retained/final-only max_error="
         <<maximum_error<<" exact_cpu_buffers="<<exact_buffers<<'/'<<total_buffers<<'\n';
     return 0;
 } catch(const std::exception& error){std::cerr<<error.what()<<'\n';return 1;}}

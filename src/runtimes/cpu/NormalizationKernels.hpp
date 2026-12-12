@@ -7,6 +7,7 @@
 #include <vector>
 
 #include "Parallel.hpp"
+#include "OutputEpilogue.hpp"
 
 namespace CpuNormalization {
 namespace detail {
@@ -33,6 +34,7 @@ inline void layerNormForward(const float* input, float* output, size_t count,
     const size_t groups = detail::normalizedGroups(count, normalized_size, eps);
     if (count != 0 && (!input || !output))
         throw std::invalid_argument("CPU LayerNorm: null tensor storage");
+    auto* epilogue=CpuOutputEpilogue::prepare(count);
     const size_t width = static_cast<size_t>(normalized_size);
     RuntimeParallel::forEach(groups, groups > 1 ? RuntimeParallel::workers(count) : 1,
         [&](size_t group) {
@@ -59,6 +61,7 @@ inline void layerNormForward(const float* input, float* output, size_t count,
                 if (beta) value += beta[index];
                 output[base + index] = value;
             }
+            CpuOutputEpilogue::finishSpan(epilogue,base,output+base,width);
         });
 }
 
@@ -95,6 +98,7 @@ inline void batchNormInPlace(std::vector<float>& data,
         running_mean.size() < channel_count || running_var.size() < channel_count)
         throw std::invalid_argument("CPU BatchNorm: channel parameter size mismatch");
 
+    auto* epilogue=CpuOutputEpilogue::prepare(data.size());
     const size_t channel_elements = batch * spatial;
     RuntimeParallel::forEach(channel_count, RuntimeParallel::workers(data.size()),
         [&](size_t channel) {
@@ -128,6 +132,7 @@ inline void batchNormInPlace(std::vector<float>& data,
                 #pragma omp simd
                 for (size_t index = 0; index < spatial; ++index)
                     data[base + index] = (data[base + index] - mean) * inverse_stddev * scale + bias;
+                CpuOutputEpilogue::finishSpan(epilogue,base,data.data()+base,spatial);
             }
         });
 }
@@ -135,6 +140,7 @@ inline void batchNormInPlace(std::vector<float>& data,
 inline void rmsNormInPlace(std::vector<float>& data,
                            const std::vector<float>& gamma,
                            int normalized_size, float eps = 1e-6f) {
+    auto* epilogue=CpuOutputEpilogue::prepare(data.size());
     const size_t groups = detail::normalizedGroups(data.size(), normalized_size, eps);
     const size_t width = static_cast<size_t>(normalized_size);
     if (gamma.size() < width)
@@ -150,6 +156,7 @@ inline void rmsNormInPlace(std::vector<float>& data,
             const float rms = std::sqrt(squared_sum / static_cast<float>(width) + eps);
             for (size_t index = 0; index < width; ++index)
                 data[base + index] = data[base + index] / rms * gamma[index];
+            CpuOutputEpilogue::finishSpan(epilogue,base,data.data()+base,width);
         });
 }
 

@@ -109,7 +109,8 @@ public:
     bool dispatchPointwiseForward(const std::vector<const Layer*>& chain,
         const std::vector<float>& input, std::vector<std::vector<float>>& outputs,
         bool retain_intermediates, AbstractRuntime** selected_runtime=nullptr,
-        bool training=false,Mimir::DType dtype=Mimir::DType::F32) const;
+        bool training=false,Mimir::DType dtype=Mimir::DType::F32,
+        const std::vector<const std::vector<float>*>* producer_inputs=nullptr) const;
     bool dispatchPointwiseBackward(const std::vector<const Layer*>& chain,
         const std::vector<const std::vector<float>*>& inputs,const std::vector<float>& grad,
         std::vector<float>& result, AbstractRuntime** selected_runtime=nullptr,

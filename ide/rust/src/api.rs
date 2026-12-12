@@ -908,7 +908,7 @@
     /// Native Mimir.Model.lumen_finish_vae_calibration().
     pub fn r#lumen_finish_vae_calibration(args: &[crate::Value]) -> crate::Result<crate::Value> { crate::call("Model.lumen_finish_vae_calibration", args) }
     pub mod r#lumen_finish_vae_calibration { pub fn results(args: &[crate::Value]) -> crate::Result<Vec<crate::Value>> { crate::results("Model.lumen_finish_vae_calibration", args) } }
-    /// Native Mimir.Model.lumen_text2img(prompt, seed, steps, guidance).
+    /// Native Mimir.Model.lumen_text2img(prompt, seed, steps, guidance, sampling).
     pub fn r#lumen_text2img(args: &[crate::Value]) -> crate::Result<crate::Value> { crate::call("Model.lumen_text2img", args) }
     pub mod r#lumen_text2img { pub fn results(args: &[crate::Value]) -> crate::Result<Vec<crate::Value>> { crate::results("Model.lumen_text2img", args) } }
     /// Native Mimir.Model.lumen_train_step(image, prompt, seed, learning_rate, optimizer, monitor).
@@ -959,6 +959,20 @@
     /// Native Mimir.Model.zero_grads().
     pub fn r#zero_grads(args: &[crate::Value]) -> crate::Result<crate::Value> { crate::call("Model.zero_grads", args) }
     pub mod r#zero_grads { pub fn results(args: &[crate::Value]) -> crate::Result<Vec<crate::Value>> { crate::results("Model.zero_grads", args) } }
+}
+#[allow(non_snake_case)] pub mod Sampling {
+    /// Native Mimir.Sampling.catalog().
+    pub fn r#catalog(args: &[crate::Value]) -> crate::Result<crate::Value> { crate::call("Sampling.catalog", args) }
+    pub mod r#catalog { pub fn results(args: &[crate::Value]) -> crate::Result<Vec<crate::Value>> { crate::results("Sampling.catalog", args) } }
+    /// Native Mimir.Sampling.configure(overrides).
+    pub fn r#configure(args: &[crate::Value]) -> crate::Result<crate::Value> { crate::call("Sampling.configure", args) }
+    pub mod r#configure { pub fn results(args: &[crate::Value]) -> crate::Result<Vec<crate::Value>> { crate::results("Sampling.configure", args) } }
+    /// Native Mimir.Sampling.schedule(options, vp).
+    pub fn r#schedule(args: &[crate::Value]) -> crate::Result<crate::Value> { crate::call("Sampling.schedule", args) }
+    pub mod r#schedule { pub fn results(args: &[crate::Value]) -> crate::Result<Vec<crate::Value>> { crate::results("Sampling.schedule", args) } }
+    /// Native Mimir.Sampling.select(model_config, overrides).
+    pub fn r#select(args: &[crate::Value]) -> crate::Result<crate::Value> { crate::call("Sampling.select", args) }
+    pub mod r#select { pub fn results(args: &[crate::Value]) -> crate::Result<Vec<crate::Value>> { crate::results("Sampling.select", args) } }
 }
 #[allow(non_snake_case)] pub mod Serialization {
     /// Native Mimir.Serialization.detect_format(path).

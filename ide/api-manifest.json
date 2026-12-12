@@ -959,6 +959,20 @@
       "native_function": true
     }
   },
+  "Sampling": {
+    "catalog": {
+      "native_function": true
+    },
+    "configure": {
+      "native_function": true
+    },
+    "schedule": {
+      "native_function": true
+    },
+    "select": {
+      "native_function": true
+    }
+  },
   "Serialization": {
     "detect_format": {
       "native_function": true

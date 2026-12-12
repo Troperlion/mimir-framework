@@ -95,6 +95,10 @@ if(name=="hy_delta_backward")return 81;
 if(name=="hy_delta_reduce_qk")return 82;
 if(name=="hy_delta_reduce_ab")return 83;
 if(name=="hy_delta_reduce_params")return 84;
+if(name=="fusion_norm_statistics")return 85;
+if(name=="fusion_attention_project")return 86;
+if(name=="fusion_attention_probabilities")return 87;
+if(name=="fusion_attention_context")return 88;
 return -1;}
 inline std::vector<int> kernelWriteArguments(int id){switch(id){
 case 0:return {5,6,7};
@@ -182,4 +186,8 @@ case 81:return {12,13,14,15,16,17,18};
 case 82:return {5,6};
 case 83:return {5,6};
 case 84:return {5,6};
+case 85:return {4};
+case 86:return {4};
+case 87:return {4};
+case 88:return {4};
 default:return {};}}

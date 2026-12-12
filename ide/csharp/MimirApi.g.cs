@@ -19,6 +19,7 @@ public sealed class MimirApi {
     public MimirModule_Memory @Memory { get; }
     public MimirModule_MemoryGuard @MemoryGuard { get; }
     public MimirModule_Model @Model { get; }
+    public MimirModule_Sampling @Sampling { get; }
     public MimirModule_Serialization @Serialization { get; }
     public MimirModule_Tokenizer @Tokenizer { get; }
     public MimirModule_Viz @Viz { get; }
@@ -42,6 +43,7 @@ public sealed class MimirApi {
         @Memory = new MimirModule_Memory(client);
         @MemoryGuard = new MimirModule_MemoryGuard(client);
         @Model = new MimirModule_Model(client);
+        @Sampling = new MimirModule_Sampling(client);
         @Serialization = new MimirModule_Serialization(client);
         @Tokenizer = new MimirModule_Tokenizer(client);
         @Viz = new MimirModule_Viz(client);
@@ -2502,7 +2504,7 @@ public sealed class MimirModule_Model {
     /// <remarks>Calls the native Lua reference implementation. A nil/false, error tuple throws; use Results for the original tuple.</remarks>
     /// <param name="args">Lua positional arguments in the documented order. Omit trailing defaults; use null to skip an optional position.</param>
     public dynamic @lumen_finish_vae_calibration(params object[] args) => client.Invoke("Model.lumen_finish_vae_calibration", args);
-    /// <summary>Mimir.Model.lumen_text2img(prompt: string, seed?: integer, steps?: integer, guidance?: number)</summary>
+    /// <summary>Mimir.Model.lumen_text2img(prompt: string, seed?: integer, steps?: integer, guidance?: number, sampling?: table)</summary>
     /// <remarks>Calls the native Lua reference implementation. A nil/false, error tuple throws; use Results for the original tuple.</remarks>
     /// <param name="args">Lua positional arguments in the documented order. Omit trailing defaults; use null to skip an optional position.</param>
     public dynamic @lumen_text2img(params object[] args) => client.Invoke("Model.lumen_text2img", args);
@@ -2510,7 +2512,7 @@ public sealed class MimirModule_Model {
     /// <remarks>Calls the native Lua reference implementation. A nil/false, error tuple throws; use Results for the original tuple.</remarks>
     /// <param name="args">Lua positional arguments in the documented order. Omit trailing defaults; use null to skip an optional position.</param>
     public dynamic @lumen_train_step(params object[] args) => client.Invoke("Model.lumen_train_step", args);
-    /// <summary>Mimir.Model.lumen_validate_step(image: integer[], prompt: string, seed: integer, options?: LumenStepMonitorOptions)</summary>
+    /// <summary>Mimir.Model.lumen_validate_step(image: integer[], prompt: string, seed: integer, options?: LumenValidationOptions)</summary>
     /// <remarks>Calls the native Lua reference implementation. A nil/false, error tuple throws; use Results for the original tuple.</remarks>
     /// <param name="args">Lua positional arguments in the documented order. Omit trailing defaults; use null to skip an optional position.</param>
     public dynamic @lumen_validate_step(params object[] args) => client.Invoke("Model.lumen_validate_step", args);
@@ -2699,7 +2701,7 @@ public sealed class MimirResults_Model {
     /// <remarks>Returns every Lua result, including false and positional nil values. Native Lua exceptions still throw.</remarks>
     /// <param name="args">Lua positional arguments in the documented order. Omit trailing defaults; use null to skip an optional position.</param>
     public object[] @lumen_finish_vae_calibration(params object[] args) => client.InvokeResults("Model.lumen_finish_vae_calibration", args);
-    /// <summary>Mimir.Model.lumen_text2img(prompt: string, seed?: integer, steps?: integer, guidance?: number)</summary>
+    /// <summary>Mimir.Model.lumen_text2img(prompt: string, seed?: integer, steps?: integer, guidance?: number, sampling?: table)</summary>
     /// <remarks>Returns every Lua result, including false and positional nil values. Native Lua exceptions still throw.</remarks>
     /// <param name="args">Lua positional arguments in the documented order. Omit trailing defaults; use null to skip an optional position.</param>
     public object[] @lumen_text2img(params object[] args) => client.InvokeResults("Model.lumen_text2img", args);
@@ -2707,7 +2709,7 @@ public sealed class MimirResults_Model {
     /// <remarks>Returns every Lua result, including false and positional nil values. Native Lua exceptions still throw.</remarks>
     /// <param name="args">Lua positional arguments in the documented order. Omit trailing defaults; use null to skip an optional position.</param>
     public object[] @lumen_train_step(params object[] args) => client.InvokeResults("Model.lumen_train_step", args);
-    /// <summary>Mimir.Model.lumen_validate_step(image: integer[], prompt: string, seed: integer, options?: LumenStepMonitorOptions)</summary>
+    /// <summary>Mimir.Model.lumen_validate_step(image: integer[], prompt: string, seed: integer, options?: LumenValidationOptions)</summary>
     /// <remarks>Returns every Lua result, including false and positional nil values. Native Lua exceptions still throw.</remarks>
     /// <param name="args">Lua positional arguments in the documented order. Omit trailing defaults; use null to skip an optional position.</param>
     public object[] @lumen_validate_step(params object[] args) => client.InvokeResults("Model.lumen_validate_step", args);
@@ -2767,6 +2769,52 @@ public sealed class MimirResults_Model {
     /// <remarks>Returns every Lua result, including false and positional nil values. Native Lua exceptions still throw.</remarks>
     /// <param name="args">Lua positional arguments in the documented order. Omit trailing defaults; use null to skip an optional position.</param>
     public object[] @zero_grads(params object[] args) => client.InvokeResults("Model.zero_grads", args);
+}
+
+public sealed class MimirModule_Sampling {
+    private readonly MimirClient client;
+    public MimirResults_Sampling Results { get; }
+    internal MimirModule_Sampling(MimirClient client) {
+        this.client = client;
+        Results = new MimirResults_Sampling(client);
+    }
+    /// <summary>Mimir.Sampling.catalog()</summary>
+    /// <remarks>Calls the native Lua reference implementation. A nil/false, error tuple throws; use Results for the original tuple.</remarks>
+    /// <param name="args">Lua positional arguments in the documented order. Omit trailing defaults; use null to skip an optional position.</param>
+    public dynamic @catalog(params object[] args) => client.Invoke("Sampling.catalog", args);
+    /// <summary>Mimir.Sampling.configure(overrides: DiffusionSamplingOptions)</summary>
+    /// <remarks>Calls the native Lua reference implementation. A nil/false, error tuple throws; use Results for the original tuple.</remarks>
+    /// <param name="args">Lua positional arguments in the documented order. Omit trailing defaults; use null to skip an optional position.</param>
+    public dynamic @configure(params object[] args) => client.Invoke("Sampling.configure", args);
+    /// <summary>Mimir.Sampling.schedule(options?: DiffusionSamplingOptions, vp?: table)</summary>
+    /// <remarks>Calls the native Lua reference implementation. A nil/false, error tuple throws; use Results for the original tuple.</remarks>
+    /// <param name="args">Lua positional arguments in the documented order. Omit trailing defaults; use null to skip an optional position.</param>
+    public dynamic @schedule(params object[] args) => client.Invoke("Sampling.schedule", args);
+    /// <summary>Mimir.Sampling.select(model_config?: table, overrides?: DiffusionSamplingOptions)</summary>
+    /// <remarks>Calls the native Lua reference implementation. A nil/false, error tuple throws; use Results for the original tuple.</remarks>
+    /// <param name="args">Lua positional arguments in the documented order. Omit trailing defaults; use null to skip an optional position.</param>
+    public dynamic @select(params object[] args) => client.Invoke("Sampling.select", args);
+}
+
+public sealed class MimirResults_Sampling {
+    private readonly MimirClient client;
+    internal MimirResults_Sampling(MimirClient client) { this.client = client; }
+    /// <summary>Mimir.Sampling.catalog()</summary>
+    /// <remarks>Returns every Lua result, including false and positional nil values. Native Lua exceptions still throw.</remarks>
+    /// <param name="args">Lua positional arguments in the documented order. Omit trailing defaults; use null to skip an optional position.</param>
+    public object[] @catalog(params object[] args) => client.InvokeResults("Sampling.catalog", args);
+    /// <summary>Mimir.Sampling.configure(overrides: DiffusionSamplingOptions)</summary>
+    /// <remarks>Returns every Lua result, including false and positional nil values. Native Lua exceptions still throw.</remarks>
+    /// <param name="args">Lua positional arguments in the documented order. Omit trailing defaults; use null to skip an optional position.</param>
+    public object[] @configure(params object[] args) => client.InvokeResults("Sampling.configure", args);
+    /// <summary>Mimir.Sampling.schedule(options?: DiffusionSamplingOptions, vp?: table)</summary>
+    /// <remarks>Returns every Lua result, including false and positional nil values. Native Lua exceptions still throw.</remarks>
+    /// <param name="args">Lua positional arguments in the documented order. Omit trailing defaults; use null to skip an optional position.</param>
+    public object[] @schedule(params object[] args) => client.InvokeResults("Sampling.schedule", args);
+    /// <summary>Mimir.Sampling.select(model_config?: table, overrides?: DiffusionSamplingOptions)</summary>
+    /// <remarks>Returns every Lua result, including false and positional nil values. Native Lua exceptions still throw.</remarks>
+    /// <param name="args">Lua positional arguments in the documented order. Omit trailing defaults; use null to skip an optional position.</param>
+    public object[] @select(params object[] args) => client.InvokeResults("Sampling.select", args);
 }
 
 public sealed class MimirModule_Serialization {

@@ -1274,6 +1274,16 @@ float fusion_value(float x,int op,float alpha,__global float* memory,int threadI
             float hs = min(1.0f, max(0.0f, (x + 3.0f) / 6.0f));
             return x * hs;
         }
+        case 11: return x>0.0f?x*x:0.0f;
+        case 12: return x*x;
+        case 13: return sqrt(fabs(x));
+        case 14: return exp(x);
+        case 15: return log(fabs(x));
+        case 16: return fabs(x);
+        case 17: return x==0.0f?0.0f:1.0f/x;
+        case 18: return x>0.0f?1.0f:(x<0.0f?-1.0f:0.0f);
+        case 19: return sin(x);
+        case 20: return cos(x);
         default:
             return x;
     }
@@ -1341,11 +1351,62 @@ float fusion_derivative(float x,int op,float alpha,__global float* memory,int th
 
     return d;
 }
+float fusion_producer_value(int x,int s,int index,__global float* memory,int threadIdx_x,int blockIdx_x,int blockDim_x,int gridDim_x,__local float* normScratch){
+    int kind=(int)(memory[s+(0)]),weight=(int)(memory[s+(1)]);
+    if(kind==22) {
+        int mode=(int)(memory[s+(2)]),width=(int)(memory[s+(3)]),channels=(int)(memory[s+(4)]),spatial=(int)(memory[s+(5)]);
+        int group=mode==4?(index/spatial)%channels:index/width;
+        int affine=mode<=1?index%width:(index/spatial)%channels;
+        int stats=(int)(memory[s+(15)])+2*group;
+        float value=mode==1?memory[x+(index)]/memory[s+(stats+1)]:(memory[x+(index)]-memory[s+(stats)])*memory[s+(stats+1)];
+        if(mode==3)value=(memory[x+(index)]-memory[s+(stats)])/memory[s+(stats+1)];
+        if(memory[s+(7)]!=0.0f)value*=memory[s+(weight+affine)];
+        if(memory[s+(8)]>=0.0f)value+=memory[s+(weight+(int)(memory[s+(8)])+affine)];
+        return value;
+    }
+    if(kind==23) {
+        int mode=(int)(memory[s+(2)]),ic=(int)(memory[s+(3)]),h=(int)(memory[s+(5)]),w=(int)(memory[s+(6)]),kh=(int)(memory[s+(7)]),kw=(int)(memory[s+(8)]);
+        int stride=(int)(memory[s+(9)]),pad=(int)(memory[s+(10)]),dilation=(int)(memory[s+(11)]),oh=(int)(memory[s+(12)]),ow=(int)(memory[s+(13)]);
+        int channel=index/(oh*ow),row=(index/ow)%oh,column=index%ow;
+        float value=mode==3 && memory[s+(14)]>=0.0f?memory[s+(weight+(int)(memory[s+(14)])+channel)]:0.0f;
+        int begin=mode==2?channel:0,end=mode==2?channel+1:ic;
+        for(int c=begin;c<end;++c)for(int a=0;a<kh;++a)for(int b=0;b<kw;++b) {
+            int iy=row*stride-pad+a*dilation,ix=column*stride-pad+b*dilation;
+            if(mode==1)ix=0;
+            if(mode==3){iy=row+pad-a;ix=column+pad-b;if(iy<0 || ix<0 || iy%stride!=0 || ix%stride!=0)continue;iy/=stride;ix/=stride;}
+            if(iy>=0 && iy<h && ix>=0 && ix<w) {
+                int wi=mode==2?(channel*kh+a)*kw+b:((channel*ic+c)*kh+a)*kw+b;
+                if(mode==0)value=fma(memory[x+((c*h+iy)*w+ix)],memory[s+(weight+wi)],value);
+                else value+=memory[x+((c*h+iy)*w+ix)]*memory[s+(weight+wi)];
+            }
+        }
+        if(mode!=3 && memory[s+(14)]>=0.0f)value+=memory[s+(weight+(int)(memory[s+(14)])+channel)];
+        return value;
+    }
+    int ed=(int)(memory[s+(2)]),row=index/ed,column=index%ed,base=weight+(int)(memory[s+(11)])-ed*ed,context=(int)(memory[s+(17)]);
+    float value=memory[s+(10)]>=0.0f?memory[s+(weight+(int)(memory[s+(10)])+column)]:0.0f;
+    for(int f=0;f<ed;++f)value+=memory[s+(context+row*ed+f)]*memory[s+(base+f*ed+column)];
+    return value;
+}
 void pointwise_fusion_forward(int input_value,int program,int output_value,int n,int stages,bool retain,__global float* memory,int threadIdx_x,int blockIdx_x,int blockDim_x,int gridDim_x,__local float* normScratch){
     int i=blockIdx_x*blockDim_x+threadIdx_x;
     if(i>=n)return;
-    float value=memory[input_value+(i)];
-    for(int j=0;j<stages;++j) {
+    float value=0.0f;
+    int first=0;
+    if((int)(memory[program+(0)])==21) {
+        int width=(int)(memory[program+(2*stages)]),columns=(int)(memory[program+(2*stages+1)]);
+        bool bias=memory[program+(2*stages+2)]!=0.0f;
+        int row=i/columns,column=i%columns;
+        for(int k=0;k<width;++k)
+            value=fma(memory[input_value+(row*width+k)],memory[program+(2*stages+3+column*width+k)],value);
+        if(truth(bias))value+=memory[program+(2*stages+3+width*columns+column)];
+        if(truth(retain))memory[output_value+(i)]=value;
+        first=1;
+    } else if((int)(memory[program+(0)])>=22) {
+        value=fusion_producer_value(input_value,program+2*stages,i,memory,threadIdx_x,blockIdx_x,blockDim_x,gridDim_x,normScratch);
+        if(truth(retain))memory[output_value+(i)]=value;first=1;
+    } else value=memory[input_value+(i)];
+    for(int j=first;j<stages;++j) {
         value=fusion_value(value,(int)(memory[program+(2*j)]),memory[program+(2*j+1)],memory,threadIdx_x,blockIdx_x,blockDim_x,gridDim_x,normScratch);
         if(truth(retain))memory[output_value+(j*n+i)]=value;
     }
@@ -1357,7 +1418,20 @@ void pointwise_fusion_backward(int gradient,int snapshots,int program,int output
     float value=memory[gradient+(i)];
     for(int j=stages-1;j>=0;--j) {
         float d=fusion_derivative(memory[snapshots+(j*n+i)],(int)(memory[program+(2*j)]),memory[program+(2*j+1)],memory,threadIdx_x,blockIdx_x,blockDim_x,gridDim_x,normScratch);
-        value=value*d;
+        int op=(int)(memory[program+(2*j)]);
+        float x=memory[snapshots+(j*n+i)];
+        if(op==11)value=x>0.0f?value*(2.0f*x):0.0f;
+        else if(op==12)value=value*(2.0f*x);
+        else if(op==13)value=((0.5f*value)*(x>0.0f?1.0f:(x<0.0f?-1.0f:0.0f)))/sqrt(fabs(x));
+        else if(op==14)value=value*exp(x);
+        else if(op==15)value=value/x;
+        else if(op==16)value=value*(x>0.0f?1.0f:(x<0.0f?-1.0f:0.0f));
+        else if(op==17)value=x==0.0f?0.0f:-(value/x)/x;
+        else if(op==18)value=0.0f;
+        else if(op==19)value=value*cos(x);
+        else if(op==20)value=(-value)*sin(x);
+        else value=value*d;
+        if(!finite_value(value,memory,threadIdx_x,blockIdx_x,blockDim_x,gridDim_x,normScratch)){memory[output_value+(i)]=value;return;}
     }
     memory[output_value+(i)]=value;
 }
@@ -1759,6 +1833,52 @@ void hy_delta_reduce_params(int ap,int alp,int ddt,int dal,int steps,int heads,i
  int h=blockIdx_x*blockDim_x+threadIdx_x;if(h>=heads)return;float a=0.f,b=0.f;
  for(int t=0;t<steps;++t)for(int j=0;j<vd;++j){int i=(t*heads+h)*vd+j;a+=memory[ap+(i)];b+=memory[alp+(i)];}memory[ddt+(h)]=a;memory[dal+(h)]=b;
 }
+void fusion_norm_statistics(int x,int program,int stages,int count,int work,__global float* memory,int threadIdx_x,int blockIdx_x,int blockDim_x,int gridDim_x,__local float* normScratch){
+    int group=blockIdx_x*blockDim_x+threadIdx_x;if(group>=count)return;
+    int s=program+2*stages;int mode=(int)(memory[s+(2)]),width=(int)(memory[s+(3)]),channels=(int)(memory[s+(4)]),spatial=(int)(memory[s+(5)]);
+    float mean=0.0f,variance=0.0f;
+    if(memory[s+(10)]!=0.0f){mean=memory[s+((int)(memory[s+(11)])+group)];variance=memory[s+((int)(memory[s+(12)])+group)];}
+    else {
+        if(mode!=1){for(int i=0;i<width;++i){int at=mode==4?((i/spatial)*channels+group)*spatial+i%spatial:group*width+i;mean+=memory[x+(at)];}mean/=(float)(width);}
+        for(int i=0;i<width;++i){int at=mode==4?((i/spatial)*channels+group)*spatial+i%spatial:group*width+i;float delta=memory[x+(at)]-mean;variance+=delta*delta;}
+        variance/=(float)(width);
+    }
+    int offset=(int)(memory[s+(15)])+2*group;float deviation=sqrt(variance+memory[s+(9)]);
+    memory[s+(offset)]=mean;memory[s+(offset+1)]=(mode==1 || mode==3)?deviation:1.0f/deviation;
+}
+void fusion_attention_project(int x,int program,int stages,int count,int work,__global float* memory,int threadIdx_x,int blockIdx_x,int blockDim_x,int gridDim_x,__local float* normScratch){
+    int index=blockIdx_x*blockDim_x+threadIdx_x;if(index>=count)return;
+    int s=program+2*stages;int ed=(int)(memory[s+(2)]),ked=(int)(memory[s+(3)]),q=(int)(memory[s+(5)]),k=(int)(memory[s+(6)]),weight=(int)(memory[s+(1)]);bool cross=memory[s+(7)]!=0.0f;
+    int part=index<q*ed?0:index<(q+k)*ed?1:2;
+    int local_value=index-(part==0?0:part==1?q*ed:(q+k)*ed),row=local_value/ed,column=local_value%ed;
+    int width=truth(cross) && part!=0?ked:ed;
+    float value=!truth(cross) && memory[s+(9)]>=0.0f?memory[s+(weight+(int)(memory[s+(9)])+part*ed+column)]:0.0f;
+    for(int f=0;f<width;++f) {
+        float input_value=truth(cross) && part!=0?memory[s+((int)(memory[s+(12)])+row*width+f)]:memory[x+(row*width+f)];
+        int wi=!truth(cross)?(part*ed+column)*ed+f:part!=0?ed*ed+f*2*ed+(part-1)*ed+column:f*ed+column;
+        value+=input_value*memory[s+(weight+wi)];
+    }
+    memory[s+((int)(memory[s+(13+part)])+local_value)]=value;
+}
+void fusion_attention_probabilities(int x,int program,int stages,int count,int work,__global float* memory,int threadIdx_x,int blockIdx_x,int blockDim_x,int gridDim_x,__local float* normScratch){
+    int index=blockIdx_x*blockDim_x+threadIdx_x;if(index>=count)return;
+    int s=program+2*stages;int ed=(int)(memory[s+(2)]),heads=(int)(memory[s+(4)]),q=(int)(memory[s+(5)]),k=(int)(memory[s+(6)]),width=ed/heads;
+    int head=index/q,row=index%q,base=(int)(memory[s+(16)])+index*k;float maximum=-as_float(0x7f800000u);
+    for(int j=0;j<k;++j) {
+        float score=-as_float(0x7f800000u);
+        if(memory[s+(8)]==0.0f || j<=row){score=0.0f;for(int f=0;f<width;++f)score+=memory[s+((int)(memory[s+(13)])+row*ed+head*width+f)]*memory[s+((int)(memory[s+(14)])+j*ed+head*width+f)];score*=1.0f/sqrt((float)(width));}
+        memory[s+(base+j)]=score;maximum=max(maximum,score);
+    }
+    float total=0.0f;for(int j=0;j<k;++j){float value=exp(memory[s+(base+j)]-maximum);memory[s+(base+j)]=value;total+=value;}
+    float inverse=1.0f/(total+1e-9f);for(int j=0;j<k;++j)memory[s+(base+j)]*=inverse;
+}
+void fusion_attention_context(int x,int program,int stages,int count,int work,__global float* memory,int threadIdx_x,int blockIdx_x,int blockDim_x,int gridDim_x,__local float* normScratch){
+    int index=blockIdx_x*blockDim_x+threadIdx_x;if(index>=count)return;
+    int s=program+2*stages;int ed=(int)(memory[s+(2)]),heads=(int)(memory[s+(4)]),q=(int)(memory[s+(5)]),k=(int)(memory[s+(6)]);
+    int row=index/ed,column=index%ed,head=column/(ed/heads);float value=0.0f;
+    for(int j=0;j<k;++j)value+=memory[s+((int)(memory[s+(16)])+(head*q+row)*k+j)]*memory[s+((int)(memory[s+(15)])+j*ed+column)];
+    memory[s+((int)(memory[s+(17)])+index)]=value;
+}
 void tiled_gemm(int a,int b,int c,int m,int n,int k,int lda,int ldb,int ldc,bool ta,bool tb,float alpha,float beta,__global float* memory,int threadIdx_x,int blockIdx_x,int blockDim_x,int gridDim_x,__local float* normScratch){
  int local_value=(int)(get_local_id(0)),group=(int)(get_group_id(0));
  if(m<16 || n<16){
@@ -1784,7 +1904,7 @@ int invocation_id(__global float* memory,int threadIdx_x,int blockIdx_x,int bloc
 __kernel void reference(__global float* memory,__global const int* arguments){__local float normScratch[512];int threadIdx_x=0,blockIdx_x=0,blockDim_x=1,gridDim_x=1;
  blockDim_x=arguments[1];gridDim_x=arguments[2];
  int selected=specializedOperation>=0?specializedOperation:arguments[0];if(selected==0){blockDim_x=256;blockIdx_x=group_id(memory,threadIdx_x,blockIdx_x,blockDim_x,gridDim_x,normScratch);threadIdx_x=(int)(get_local_id(0));norm_forward(arguments[3],arguments[4],arguments[5],arguments[6],arguments[7],arguments[8],arguments[9],arguments[10],as_float(arguments[11]),arguments[12]!=0,memory,threadIdx_x,blockIdx_x,blockDim_x,gridDim_x,normScratch);return;}if(selected==1){blockDim_x=256;blockIdx_x=group_id(memory,threadIdx_x,blockIdx_x,blockDim_x,gridDim_x,normScratch);threadIdx_x=(int)(get_local_id(0));norm_backward(arguments[3],arguments[4],arguments[5],arguments[6],arguments[7],arguments[8],arguments[9],arguments[10],memory,threadIdx_x,blockIdx_x,blockDim_x,gridDim_x,normScratch);return;}if(selected==2){blockDim_x=256;blockIdx_x=group_id(memory,threadIdx_x,blockIdx_x,blockDim_x,gridDim_x,normScratch);threadIdx_x=(int)(get_local_id(0));channel_gradient(arguments[3],arguments[4],arguments[5],arguments[6],arguments[7],memory,threadIdx_x,blockIdx_x,blockDim_x,gridDim_x,normScratch);return;}if(selected==7){blockDim_x=256;blockIdx_x=group_id(memory,threadIdx_x,blockIdx_x,blockDim_x,gridDim_x,normScratch);threadIdx_x=(int)(get_local_id(0));softmax_kernel(arguments[3],arguments[4],arguments[5],arguments[6],arguments[7],arguments[8]!=0,memory,threadIdx_x,blockIdx_x,blockDim_x,gridDim_x,normScratch);return;}if(selected==10){blockDim_x=256;blockIdx_x=group_id(memory,threadIdx_x,blockIdx_x,blockDim_x,gridDim_x,normScratch);threadIdx_x=(int)(get_local_id(0));row_norm_kernel(arguments[3],arguments[4],arguments[5],arguments[6],arguments[7],arguments[8],as_float(arguments[9]),arguments[10]!=0,arguments[11]!=0,memory,threadIdx_x,blockIdx_x,blockDim_x,gridDim_x,normScratch);return;}if(selected==15){blockDim_x=256;blockIdx_x=group_id(memory,threadIdx_x,blockIdx_x,blockDim_x,gridDim_x,normScratch);threadIdx_x=(int)(get_local_id(0));GPool g=(GPool){arguments[7],arguments[8],arguments[9],arguments[10],arguments[11],arguments[12],arguments[13],arguments[14],arguments[15],arguments[16],arguments[17],arguments[18]!=0,arguments[19]!=0};pool_kernel(arguments[3],arguments[4],arguments[5],arguments[6],g,arguments[20],memory,threadIdx_x,blockIdx_x,blockDim_x,gridDim_x,normScratch);return;}if(selected==21){blockDim_x=256;blockIdx_x=group_id(memory,threadIdx_x,blockIdx_x,blockDim_x,gridDim_x,normScratch);threadIdx_x=(int)(get_local_id(0));GBatchNorm g=(GBatchNorm){arguments[9],arguments[10],arguments[11],arguments[12]!=0,arguments[13]!=0,arguments[14]!=0};batch_norm_kernel(arguments[3],arguments[4],arguments[5],arguments[6],arguments[7],arguments[8],g,as_float(arguments[15]),arguments[16]!=0,memory,threadIdx_x,blockIdx_x,blockDim_x,gridDim_x,normScratch);return;}if(selected==24){blockDim_x=256;blockIdx_x=group_id(memory,threadIdx_x,blockIdx_x,blockDim_x,gridDim_x,normScratch);threadIdx_x=(int)(get_local_id(0));GAttention g=(GAttention){arguments[6],arguments[7],arguments[8],arguments[9],arguments[10],arguments[11]!=0,arguments[12]!=0,arguments[13],arguments[14],arguments[15],arguments[16]};attention_probabilities(arguments[3],arguments[4],arguments[5],g,memory,threadIdx_x,blockIdx_x,blockDim_x,gridDim_x,normScratch);return;}if(selected==27){blockDim_x=256;blockIdx_x=group_id(memory,threadIdx_x,blockIdx_x,blockDim_x,gridDim_x,normScratch);threadIdx_x=(int)(get_local_id(0));GAttention g=(GAttention){arguments[7],arguments[8],arguments[9],arguments[10],arguments[11],arguments[12]!=0,arguments[13]!=0,arguments[14],arguments[15],arguments[16],arguments[17]};attention_score_grad(arguments[3],arguments[4],arguments[5],arguments[6],g,memory,threadIdx_x,blockIdx_x,blockDim_x,gridDim_x,normScratch);return;}if(selected==39){tiled_gemm(arguments[3],arguments[4],arguments[5],arguments[6],arguments[7],arguments[8],arguments[9],arguments[10],arguments[11],arguments[12]!=0,arguments[13]!=0,as_float(arguments[14]),as_float(arguments[15]),memory,threadIdx_x,blockIdx_x,blockDim_x,gridDim_x,normScratch);return;}
- int id=selected;bool parallel=(id>=0 && id<85 && id!=31 && id!=32);int count=blockDim_x*gridDim_x;if(id==38)count=arguments[5];if(id==39 || id==40)count=arguments[6]*arguments[7];int first=parallel?invocation_id(memory,threadIdx_x,blockIdx_x,blockDim_x,gridDim_x,normScratch):0;if(!parallel && invocation_id(memory,threadIdx_x,blockIdx_x,blockDim_x,gridDim_x,normScratch)!=0)return;for(int gid=first;gid<count;gid+=parallel?count:1){blockIdx_x=gid/blockDim_x;threadIdx_x=gid%blockDim_x;if(id>=38 && id<=40){blockIdx_x=gid;threadIdx_x=0;blockDim_x=1;}switch(selected){
+ int id=selected;bool parallel=(id>=0 && id<89 && id!=31 && id!=32);int count=blockDim_x*gridDim_x;if(id==38)count=arguments[5];if(id==39 || id==40)count=arguments[6]*arguments[7];int first=parallel?invocation_id(memory,threadIdx_x,blockIdx_x,blockDim_x,gridDim_x,normScratch):0;if(!parallel && invocation_id(memory,threadIdx_x,blockIdx_x,blockDim_x,gridDim_x,normScratch)!=0)return;for(int gid=first;gid<count;gid+=parallel?count:1){blockIdx_x=gid/blockDim_x;threadIdx_x=gid%blockDim_x;if(id>=38 && id<=40){blockIdx_x=gid;threadIdx_x=0;blockDim_x=1;}switch(selected){
 case 0: {norm_forward(arguments[3],arguments[4],arguments[5],arguments[6],arguments[7],arguments[8],arguments[9],arguments[10],as_float(arguments[11]),arguments[12]!=0,memory,threadIdx_x,blockIdx_x,blockDim_x,gridDim_x,normScratch);break;}
 case 1: {norm_backward(arguments[3],arguments[4],arguments[5],arguments[6],arguments[7],arguments[8],arguments[9],arguments[10],memory,threadIdx_x,blockIdx_x,blockDim_x,gridDim_x,normScratch);break;}
 case 2: {channel_gradient(arguments[3],arguments[4],arguments[5],arguments[6],arguments[7],memory,threadIdx_x,blockIdx_x,blockDim_x,gridDim_x,normScratch);break;}
@@ -1870,4 +1990,8 @@ case 81: {hy_delta_backward(arguments[3],arguments[4],arguments[5],arguments[6],
 case 82: {hy_delta_reduce_qk(arguments[3],arguments[4],arguments[5],arguments[6],arguments[7],arguments[8],arguments[9],arguments[10],arguments[11],memory,threadIdx_x,blockIdx_x,blockDim_x,gridDim_x,normScratch);break;}
 case 83: {hy_delta_reduce_ab(arguments[3],arguments[4],arguments[5],arguments[6],arguments[7],arguments[8],arguments[9],memory,threadIdx_x,blockIdx_x,blockDim_x,gridDim_x,normScratch);break;}
 case 84: {hy_delta_reduce_params(arguments[3],arguments[4],arguments[5],arguments[6],arguments[7],arguments[8],arguments[9],memory,threadIdx_x,blockIdx_x,blockDim_x,gridDim_x,normScratch);break;}
+case 85: {fusion_norm_statistics(arguments[3],arguments[4],arguments[5],arguments[6],arguments[7],memory,threadIdx_x,blockIdx_x,blockDim_x,gridDim_x,normScratch);break;}
+case 86: {fusion_attention_project(arguments[3],arguments[4],arguments[5],arguments[6],arguments[7],memory,threadIdx_x,blockIdx_x,blockDim_x,gridDim_x,normScratch);break;}
+case 87: {fusion_attention_probabilities(arguments[3],arguments[4],arguments[5],arguments[6],arguments[7],memory,threadIdx_x,blockIdx_x,blockDim_x,gridDim_x,normScratch);break;}
+case 88: {fusion_attention_context(arguments[3],arguments[4],arguments[5],arguments[6],arguments[7],memory,threadIdx_x,blockIdx_x,blockDim_x,gridDim_x,normScratch);break;}
 default:break;}}}

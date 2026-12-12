@@ -39,8 +39,9 @@ int main(int argc,char** argv){
   for(std::size_t i=0;i<a.size();++i)a[i]=float(int(i%29)-14)*.03125f;
   for(std::size_t i=0;i<packed.size();++i)packed[i]=std::uint8_t((i*37+19)%256);
   for(std::size_t i=0;i<n;++i){scales[i]=float(i%17+1)/128.f;for(std::size_t d=0;d<k;++d)expanded[i*k+d]=float(int((packed[i*stride+d/2]>>(4*(d%2)))&15)-8)*scales[i];}
-  auto low=[&](){RuntimeCpuInt4::matmul(a.data(),a.size(),packed.data(),packed.size(),scales.data(),scales.size(),native.data(),native.size(),m,n,k,workers);sink=native[0];};
+  const char* actualBackend=nullptr;
+  auto low=[&](){actualBackend=RuntimeCpuInt4::matmul(a.data(),a.size(),packed.data(),packed.size(),scales.data(),scales.size(),native.data(),native.size(),m,n,k,workers);sink=native[0];};
   auto fp=[&](){RuntimeSimd::matmulTranspose(reference.data(),a.data(),expanded.data(),m,n,k,true,workers);sink=reference[0];};low();fp();double error=0;for(std::size_t i=0;i<native.size();++i)error=std::max(error,std::abs(double(native[i])-reference[i]));
-  double x=time(low),y=time(fp);if(comma)std::cout<<',';comma=true;std::cout<<"{\"m\":"<<m<<",\"n\":"<<n<<",\"k\":"<<k<<",\"workers\":"<<workers<<",\"backend\":\""<<RuntimeCpuInt4::selectedBackend()<<"\",\"packed_us\":"<<x<<",\"expanded_fp32_us\":"<<y<<",\"fp32_over_packed\":"<<y/x<<",\"max_error\":"<<error<<'}';
+  double x=time(low),y=time(fp);if(comma)std::cout<<',';comma=true;std::cout<<"{\"m\":"<<m<<",\"n\":"<<n<<",\"k\":"<<k<<",\"workers\":"<<workers<<",\"backend\":\""<<actualBackend<<"\",\"packed_us\":"<<x<<",\"expanded_fp32_us\":"<<y<<",\"fp32_over_packed\":"<<y/x<<",\"max_error\":"<<error<<'}';
  }std::cout<<"]}\n";
 }

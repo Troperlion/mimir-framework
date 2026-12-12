@@ -141,6 +141,7 @@ public:
     virtual bool linearForward( const float* input, const float* weights, const float* bias_or_null, float* output, int batch, int in_f, int out_f ) = 0;
     virtual RuntimeCapabilityLevel queryPointwiseFusionCapability( const std::vector<const Layer*>&,bool backward,bool training) const;
     virtual bool pointwiseFusionForward(const std::vector<const Layer*>&,const std::vector<float>&, std::vector<std::vector<float>>&,bool retain,bool training);
+    virtual bool producerFusionForward(const std::vector<const Layer*>& chain, const std::vector<const std::vector<float>*>& inputs,std::vector<std::vector<float>>& outputs, bool retain,bool training);
     virtual bool pointwiseFusionBackward(const std::vector<const Layer*>&, const std::vector<const std::vector<float>*>&,const std::vector<float>&, std::vector<float>&);
     virtual bool linearForwardTyped( const Mimir::TypedTensor& input, const Mimir::TypedTensor& weights, const Mimir::TypedTensor* bias_or_null, Mimir::TypedTensor& output );
     virtual bool supportsAutocast(const Layer&, Mimir::DType) const;
@@ -171,5 +172,4 @@ protected:
 };
 ```
 
-Membres directs : 1 donnée(s), 36 méthode(s).
-
+Membres directs : 1 donnée(s), 37 méthode(s).

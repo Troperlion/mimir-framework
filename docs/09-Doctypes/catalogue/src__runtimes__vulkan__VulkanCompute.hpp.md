@@ -6,22 +6,23 @@
 
 ## Types de ce fichier
 
-- [`VulkanCompute::ComputeEngine`](#type-l121-computeengine) — ligne 121.
-- [`VulkanCompute::ComputeEngine::ReusableBuffer`](#type-l200-reusablebuffer) — ligne 200.
-- [`VulkanCompute::ComputeEngine::LinearDims`](#type-l365-lineardims) — ligne 365.
-- [`VulkanCompute::ComputeEngine::VecDims`](#type-l371-vecdims) — ligne 371.
-- [`VulkanCompute::ComputeEngine::ConvDims`](#type-l375-convdims) — ligne 375.
-- [`VulkanCompute::ComputeEngine::<fonction batchMatMulForward@L553>::StagedBuffer`](#type-l559-stagedbuffer) — ligne 559.
-- [`VulkanCompute::ComputeEngine::<fonction binaryForward@L585>::Parameters`](#type-l588-parameters) — ligne 588.
-- [`VulkanCompute::ComputeEngine::<fonction unaryChainForwardResident@L658>::KernelSelection`](#type-l662-kernelselection) — ligne 662.
-- [`VulkanCompute::ComputeBuffer`](#type-l1743-computebuffer) — ligne 1743.
-- [`VulkanCompute::ComputeShader`](#type-l1848-computeshader) — ligne 1848.
+- [`VulkanCompute::ComputeEngine`](#type-l122-computeengine) — ligne 122.
+- [`VulkanCompute::ComputeEngine::ReusableBuffer`](#type-l201-reusablebuffer) — ligne 201.
+- [`VulkanCompute::ComputeEngine::ParameterBuffer`](#type-l207-parameterbuffer) — ligne 207.
+- [`VulkanCompute::ComputeEngine::LinearDims`](#type-l378-lineardims) — ligne 378.
+- [`VulkanCompute::ComputeEngine::VecDims`](#type-l384-vecdims) — ligne 384.
+- [`VulkanCompute::ComputeEngine::ConvDims`](#type-l388-convdims) — ligne 388.
+- [`VulkanCompute::ComputeEngine::<fonction batchMatMulForward@L588>::StagedBuffer`](#type-l594-stagedbuffer) — ligne 594.
+- [`VulkanCompute::ComputeEngine::<fonction binaryForward@L620>::Parameters`](#type-l623-parameters) — ligne 623.
+- [`VulkanCompute::ComputeEngine::<fonction unaryChainForwardResident@L693>::KernelSelection`](#type-l697-kernelselection) — ligne 697.
+- [`VulkanCompute::ComputeBuffer`](#type-l1778-computebuffer) — ligne 1778.
+- [`VulkanCompute::ComputeShader`](#type-l1883-computeshader) — ligne 1883.
 
-<a id="type-l121-computeengine"></a>
+<a id="type-l122-computeengine"></a>
 
 ## `VulkanCompute::ComputeEngine`
 
-Source : [src/runtimes/vulkan/VulkanCompute.hpp, ligne 121](../../../src/runtimes/vulkan/VulkanCompute.hpp#L121).
+Source : [src/runtimes/vulkan/VulkanCompute.hpp, ligne 122](../../../src/runtimes/vulkan/VulkanCompute.hpp#L122).
 
 Ce type regroupe notamment `instance`, `physicalDevice`, `device`, `computeQueue`, `queueFamilyIndex`, `initialized`, `device_index_`. Ses opérations déclarées comprennent `ComputeEngine`, `~ComputeEngine`, `deviceIsGpu`, `initialize`, `cleanup`, `isInitialized`, `getDevice`.
 
@@ -96,11 +97,14 @@ private:
     VkDescriptorPool conv_transpose2d_dp_ = VK_NULL_HANDLE;
     VkCommandPool cmd_pool_ = VK_NULL_HANDLE;
     struct ReusableBuffer { /* définition ou initialisation détaillée dans la source */ } ;
+    struct ParameterBuffer { /* définition ou initialisation détaillée dans la source */ } ;
+    Mimir::GpuMemory::ExactParameterCache<ParameterBuffer> parameter_cache_;
+    std::vector<float> zero_bias_;
     ReusableBuffer conv_input_buffer_;
     ReusableBuffer conv_weights_buffer_;
     ReusableBuffer conv_bias_buffer_;
     ReusableBuffer conv_output_buffer_;
-    std::recursive_mutex linear_mutex_;
+    mutable std::recursive_mutex linear_mutex_;
     std::shared_ptr<PortableStaging::Device> portable_device_;
 public:
     ComputeEngine();
@@ -116,6 +120,7 @@ public:
     struct LinearDims { /* définition ou initialisation détaillée dans la source */ } ;
     struct VecDims { /* définition ou initialisation détaillée dans la source */ } ;
     struct ConvDims { /* définition ou initialisation détaillée dans la source */ } ;
+    Mimir::GpuMemory::ParameterTransferStatistics parameterTransferStatistics() const;
     bool linearForward(const float* input, const float* weights, const float* bias_or_null, float* output, int batch, int in_f, int out_f);
     bool matmulForward(const float* a, const float* b, float* c, int M, int K, int N);
     bool batchMatMulForward(const float* a, const float* b, float* c, int B, int M, int K, int N);
@@ -164,15 +169,15 @@ private:
 };
 ```
 
-Membres directs : 69 donnée(s), 54 méthode(s), 4 type imbriqué(s).
+Membres directs : 71 donnée(s), 55 méthode(s), 5 type imbriqué(s).
 
 Les types imbriqués ont leur propre entrée dans cette page lorsqu’ils possèdent une définition.
 
-<a id="type-l200-reusablebuffer"></a>
+<a id="type-l201-reusablebuffer"></a>
 
 ## `VulkanCompute::ComputeEngine::ReusableBuffer`
 
-Source : [src/runtimes/vulkan/VulkanCompute.hpp, ligne 200](../../../src/runtimes/vulkan/VulkanCompute.hpp#L200).
+Source : [src/runtimes/vulkan/VulkanCompute.hpp, ligne 201](../../../src/runtimes/vulkan/VulkanCompute.hpp#L201).
 
 Ce type regroupe notamment `buffer`, `memory`, `capacity`.
 
@@ -191,11 +196,35 @@ public:
 
 Membres directs : 3 donnée(s).
 
-<a id="type-l365-lineardims"></a>
+<a id="type-l207-parameterbuffer"></a>
+
+## `VulkanCompute::ComputeEngine::ParameterBuffer`
+
+Source : [src/runtimes/vulkan/VulkanCompute.hpp, ligne 207](../../../src/runtimes/vulkan/VulkanCompute.hpp#L207).
+
+Ce type regroupe notamment `device`, `buffer`, `memory`. Ses opérations déclarées comprennent `~ParameterBuffer`.
+
+Nature : `struct`, définition nommée.
+
+Prototype de définition et membres directs ; corps des méthodes et initialisations complexes élidés :
+
+```cpp
+struct ParameterBuffer {
+public:
+    VkDevice device=VK_NULL_HANDLE;
+    VkBuffer buffer=VK_NULL_HANDLE;
+    VkDeviceMemory memory=VK_NULL_HANDLE;
+    ~ParameterBuffer();
+};
+```
+
+Membres directs : 3 donnée(s), 1 méthode(s).
+
+<a id="type-l378-lineardims"></a>
 
 ## `VulkanCompute::ComputeEngine::LinearDims`
 
-Source : [src/runtimes/vulkan/VulkanCompute.hpp, ligne 365](../../../src/runtimes/vulkan/VulkanCompute.hpp#L365).
+Source : [src/runtimes/vulkan/VulkanCompute.hpp, ligne 378](../../../src/runtimes/vulkan/VulkanCompute.hpp#L378).
 
 Ce type regroupe notamment `batch`, `in_f`, `out_f`.
 
@@ -214,11 +243,11 @@ public:
 
 Membres directs : 3 donnée(s).
 
-<a id="type-l371-vecdims"></a>
+<a id="type-l384-vecdims"></a>
 
 ## `VulkanCompute::ComputeEngine::VecDims`
 
-Source : [src/runtimes/vulkan/VulkanCompute.hpp, ligne 371](../../../src/runtimes/vulkan/VulkanCompute.hpp#L371).
+Source : [src/runtimes/vulkan/VulkanCompute.hpp, ligne 384](../../../src/runtimes/vulkan/VulkanCompute.hpp#L384).
 
 Ce type regroupe notamment `n`.
 
@@ -235,11 +264,11 @@ public:
 
 Membres directs : 1 donnée(s).
 
-<a id="type-l375-convdims"></a>
+<a id="type-l388-convdims"></a>
 
 ## `VulkanCompute::ComputeEngine::ConvDims`
 
-Source : [src/runtimes/vulkan/VulkanCompute.hpp, ligne 375](../../../src/runtimes/vulkan/VulkanCompute.hpp#L375).
+Source : [src/runtimes/vulkan/VulkanCompute.hpp, ligne 388](../../../src/runtimes/vulkan/VulkanCompute.hpp#L388).
 
 Ce type regroupe notamment `in_h`, `in_w`, `in_c`, `out_c`, `k`, `stride`, `pad`.
 
@@ -266,11 +295,11 @@ public:
 
 Membres directs : 11 donnée(s).
 
-<a id="type-l559-stagedbuffer"></a>
+<a id="type-l594-stagedbuffer"></a>
 
-## `VulkanCompute::ComputeEngine::<fonction batchMatMulForward@L553>::StagedBuffer`
+## `VulkanCompute::ComputeEngine::<fonction batchMatMulForward@L588>::StagedBuffer`
 
-Source : [src/runtimes/vulkan/VulkanCompute.hpp, ligne 559](../../../src/runtimes/vulkan/VulkanCompute.hpp#L559).
+Source : [src/runtimes/vulkan/VulkanCompute.hpp, ligne 594](../../../src/runtimes/vulkan/VulkanCompute.hpp#L594).
 
 Ce type regroupe notamment `data`. Ses opérations déclarées comprennent `~StagedBuffer`. Ce type est local à une fonction ou un bloc de cette unité de compilation.
 
@@ -288,11 +317,11 @@ public:
 
 Membres directs : 1 donnée(s), 1 méthode(s).
 
-<a id="type-l588-parameters"></a>
+<a id="type-l623-parameters"></a>
 
-## `VulkanCompute::ComputeEngine::<fonction binaryForward@L585>::Parameters`
+## `VulkanCompute::ComputeEngine::<fonction binaryForward@L620>::Parameters`
 
-Source : [src/runtimes/vulkan/VulkanCompute.hpp, ligne 588](../../../src/runtimes/vulkan/VulkanCompute.hpp#L588).
+Source : [src/runtimes/vulkan/VulkanCompute.hpp, ligne 623](../../../src/runtimes/vulkan/VulkanCompute.hpp#L623).
 
 Ce type regroupe notamment `n`, `op`, `alpha`. Ce type est local à une fonction ou un bloc de cette unité de compilation.
 
@@ -311,11 +340,11 @@ public:
 
 Membres directs : 3 donnée(s).
 
-<a id="type-l662-kernelselection"></a>
+<a id="type-l697-kernelselection"></a>
 
-## `VulkanCompute::ComputeEngine::<fonction unaryChainForwardResident@L658>::KernelSelection`
+## `VulkanCompute::ComputeEngine::<fonction unaryChainForwardResident@L693>::KernelSelection`
 
-Source : [src/runtimes/vulkan/VulkanCompute.hpp, ligne 662](../../../src/runtimes/vulkan/VulkanCompute.hpp#L662).
+Source : [src/runtimes/vulkan/VulkanCompute.hpp, ligne 697](../../../src/runtimes/vulkan/VulkanCompute.hpp#L697).
 
 Ce type regroupe notamment `pipe`, `layout`, `descriptors`, `pool`. Ce type est local à une fonction ou un bloc de cette unité de compilation.
 
@@ -335,11 +364,11 @@ public:
 
 Membres directs : 4 donnée(s).
 
-<a id="type-l1743-computebuffer"></a>
+<a id="type-l1778-computebuffer"></a>
 
 ## `VulkanCompute::ComputeBuffer`
 
-Source : [src/runtimes/vulkan/VulkanCompute.hpp, ligne 1743](../../../src/runtimes/vulkan/VulkanCompute.hpp#L1743).
+Source : [src/runtimes/vulkan/VulkanCompute.hpp, ligne 1778](../../../src/runtimes/vulkan/VulkanCompute.hpp#L1778).
 
 Commentaire de la source : « Buffer pour calculs GPU ». Ce type regroupe notamment `device`, `buffer`, `memory`, `size`. Ses opérations déclarées comprennent `ComputeBuffer`, `~ComputeBuffer`, `allocate`, `cleanup`, `upload`, `download`, `getBuffer`.
 
@@ -368,11 +397,11 @@ public:
 
 Membres directs : 4 donnée(s), 8 méthode(s).
 
-<a id="type-l1848-computeshader"></a>
+<a id="type-l1883-computeshader"></a>
 
 ## `VulkanCompute::ComputeShader`
 
-Source : [src/runtimes/vulkan/VulkanCompute.hpp, ligne 1848](../../../src/runtimes/vulkan/VulkanCompute.hpp#L1848).
+Source : [src/runtimes/vulkan/VulkanCompute.hpp, ligne 1883](../../../src/runtimes/vulkan/VulkanCompute.hpp#L1883).
 
 Commentaire de la source : « Shader compute SPIR-V ». Ce type regroupe notamment `device`, `shaderModule`, `pipeline`, `pipelineLayout`, `descriptorSetLayout`, `descriptorPool`, `descriptorSet`. Ses opérations déclarées comprennent `ComputeShader`, `~ComputeShader`, `loadFromSPIRV`, `cleanup`.
 
@@ -399,4 +428,3 @@ public:
 ```
 
 Membres directs : 7 donnée(s), 4 méthode(s).
-

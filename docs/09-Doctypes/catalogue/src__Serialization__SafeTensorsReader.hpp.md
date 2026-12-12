@@ -67,4 +67,3 @@ public:
 ```
 
 Membres directs : 5 donnée(s).
-

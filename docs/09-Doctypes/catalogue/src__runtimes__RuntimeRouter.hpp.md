@@ -44,7 +44,7 @@ public:
     bool dispatchForwardLayer( const std::vector<const std::vector<float>*>& inputs, std::vector<std::vector<float>>& outputs, const Layer& layer, bool training, AbstractRuntime** selected_runtime = nullptr, const RuntimeForwardContext& context = {} ) const;
     bool dispatchForwardLayerPlanned( AbstractRuntime* preferred, const std::vector<const std::vector<float>*>& inputs, std::vector<std::vector<float>>& outputs, const Layer& layer, bool training, AbstractRuntime** selected_runtime = nullptr, const RuntimeForwardContext& context = {} ) const;
     bool dispatchBackwardLayer( const std::vector<const std::vector<float>*>& inputs, const std::vector<const std::vector<float>*>& grad_outputs, std::vector<std::vector<float>>& grad_inputs, Layer& layer, bool training, AbstractRuntime** selected_runtime = nullptr, const RuntimeBackwardContext& context = {} ) const;
-    bool dispatchPointwiseForward(const std::vector<const Layer*>& chain, const std::vector<float>& input, std::vector<std::vector<float>>& outputs, bool retain_intermediates, AbstractRuntime** selected_runtime=nullptr, bool training=false,Mimir::DType dtype=Mimir::DType::F32) const;
+    bool dispatchPointwiseForward(const std::vector<const Layer*>& chain, const std::vector<float>& input, std::vector<std::vector<float>>& outputs, bool retain_intermediates, AbstractRuntime** selected_runtime=nullptr, bool training=false,Mimir::DType dtype=Mimir::DType::F32, const std::vector<const std::vector<float>*>* producer_inputs=nullptr) const;
     bool dispatchPointwiseBackward(const std::vector<const Layer*>& chain, const std::vector<const std::vector<float>*>& inputs,const std::vector<float>& grad, std::vector<float>& result, AbstractRuntime** selected_runtime=nullptr, Mimir::DType dtype=Mimir::DType::F32) const;
 private:
     RuntimeRouter() = default;
@@ -71,4 +71,3 @@ private:
 ```
 
 Membres directs : 14 donnée(s), 29 méthode(s).
-

@@ -7,7 +7,7 @@
 ## Types de ce fichier
 
 - [`LuaScripting`](#type-l21-luascripting) — ligne 21.
-- [`LuaContext`](#type-l279-luacontext) — ligne 279.
+- [`LuaContext`](#type-l289-luacontext) — ligne 289.
 
 <a id="type-l21-luascripting"></a>
 
@@ -62,6 +62,12 @@ private:
     static int lua_modelDType(lua_State* L);
     static int lua_modelAutocast(lua_State* L);
     static int lua_modelGetConfig(lua_State* L);
+    static int lua_createAdapter(lua_State* L);
+    static int lua_adapterInfo(lua_State* L);
+    static int lua_saveAdapter(lua_State* L);
+    static int lua_loadAdapter(lua_State* L);
+    static int lua_unloadAdapter(lua_State* L);
+    static int lua_mergeAdapter(lua_State* L);
     static int lua_benchmarkNow(lua_State* L);
     static int lua_saveCheckpoint(lua_State* L);
     static int lua_loadCheckpoint(lua_State* L);
@@ -106,6 +112,10 @@ private:
     static int lua_distributedIsMainProcess(lua_State* L);
     static int lua_distributedBarrier(lua_State* L);
     static int lua_conditioningPrompt(lua_State* L);
+    static int lua_samplingCatalog(lua_State* L);
+    static int lua_samplingConfigure(lua_State* L);
+    static int lua_samplingSelect(lua_State* L);
+    static int lua_samplingSchedule(lua_State* L);
     static int lua_archAvailable(lua_State* L);
     static int lua_archDefaultConfig(lua_State* L);
     static int lua_archInfo(lua_State* L);
@@ -205,13 +215,13 @@ private:
 };
 ```
 
-Membres directs : 1 donnée(s), 176 méthode(s).
+Membres directs : 1 donnée(s), 186 méthode(s).
 
-<a id="type-l279-luacontext"></a>
+<a id="type-l289-luacontext"></a>
 
 ## `LuaContext`
 
-Source : [src/scriptings/Lua/luaScripting/LuaScripting.hpp, ligne 279](../../../src/scriptings/Lua/luaScripting/LuaScripting.hpp#L279).
+Source : [src/scriptings/Lua/luaScripting/LuaScripting.hpp, ligne 289](../../../src/scriptings/Lua/luaScripting/LuaScripting.hpp#L289).
 
 Commentaire de la source : « ============================================================================ NOTE (TUX/htop): quand HtopDisplay est actif, écrire sur stdout casse le rendu. Les logs sont conservés en mémoire (ctx.logs) mais ne sont pas imprimés. ============================================================================ ============================================================================ Singleton global pour accès depuis les callbacks Lua ============================================================================ ». Ce type regroupe notamment `operator`. Ses opérations déclarées comprennent `getInstance`, `LuaContext`, `~LuaContext`. Ses bases déclarées sont `public ScriptingContext`.
 
@@ -232,4 +242,3 @@ private:
 ```
 
 Membres directs : 1 donnée(s), 4 méthode(s).
-

@@ -9,13 +9,16 @@ void GanStyleModel::buildFromConfig(const Config& cfg) {
     if (cfg.image_w<3 || cfg.image_h<3 || cfg.image_c!=3 ||
         cfg.base_channels<1 || cfg.discriminator_channels<1 ||
         !std::isfinite(cfg.content_weight) || cfg.content_weight<0 ||
-        !std::isfinite(cfg.discriminator_lr) || cfg.discriminator_lr<=0)
+        !std::isfinite(cfg.discriminator_lr) || cfg.discriminator_lr<=0 ||
+        !std::isfinite(cfg.real_label) || cfg.real_label<=0 || cfg.real_label>1 ||
+        !std::isfinite(cfg.grad_clip_norm) || cfg.grad_clip_norm<0)
         throw std::invalid_argument("Gan_Style: invalid dimensions or loss/learning rate");
     getMutableLayers().clear();
     modelConfig={{"type","Gan_Style"},{"task","image_style_transfer"},
         {"image_w",cfg.image_w},{"image_h",cfg.image_h},{"image_c",3},
         {"base_channels",cfg.base_channels},{"discriminator_channels",cfg.discriminator_channels},
         {"content_weight",cfg.content_weight},{"discriminator_lr",cfg.discriminator_lr},
+        {"real_label",cfg.real_label},{"grad_clip_norm",cfg.grad_clip_norm},
         {"input_dim",cfg.image_w*cfg.image_h*3},{"output_dim",cfg.image_w*cfg.image_h*3},
         {"bbox_input_layout","CHW"},{"bbox_output_layout","CHW"},
         {"inference_output_tensor","g/image"}};
@@ -74,8 +77,12 @@ std::optional<Model::TrainStepResult> GanStyleModel::trainStep(const TrainStepRe
     validate(*input->second); validate(*request.target);
     const float content=modelConfig.at("content_weight").get<float>();
     const float dlr=modelConfig.at("discriminator_lr").get<float>();
+    const float real_label=modelConfig.value("real_label",1.f);
+    const float clip=modelConfig.value("grad_clip_norm",0.f);
     if (!std::isfinite(request.learning_rate) || request.learning_rate<=0 ||
-        !std::isfinite(content) || content<0 || !std::isfinite(dlr) || dlr<=0)
+        !std::isfinite(content) || content<0 || !std::isfinite(dlr) || dlr<=0 ||
+        !std::isfinite(real_label) || real_label<=0 || real_label>1 ||
+        !std::isfinite(clip) || clip<0)
         throw std::invalid_argument("Gan_Style: invalid learning rate or content weight");
     if(request.loss_weights || request.relations)
         throw std::invalid_argument("Gan_Style: spatial loss weights/relations are not supported");
@@ -92,19 +99,44 @@ std::optional<Model::TrainStepResult> GanStyleModel::trainStep(const TrainStepRe
         discriminator.decay_strategy=LRDecayStrategy::NONE;
         discriminator.weight_decay=0.f;
         selectOutput(true);
-        auto dstep=[&](const std::vector<float>& image,float label) {
+        auto gradientsNorm=[&](const std::string& prefix) {
+            double squared=0;
+            for(const auto& layer:getLayers()) if(layer.name.rfind(prefix,0)==0) {
+                for(const auto* values:{&layer.grad_weights,&layer.grad_bias}) for(float value:*values) {
+                    if(!std::isfinite(value)) throw std::runtime_error("Gan_Style: non-finite gradient in "+prefix);
+                    squared+=double(value)*value;
+                }
+            }
+            const float norm=float(std::sqrt(squared));
+            if(!std::isfinite(norm)) throw std::runtime_error("Gan_Style: gradient norm overflow");
+            return norm;
+        };
+        auto dgradient=[&](const std::vector<float>& image,float label) {
             zeroGradients();
             const auto logits=forwardPass(image,true);
             const std::vector<float> target(logits.size(),label);
             const float loss=computeLoss(logits,target,"mse");
             backwardPass(computeLossGradient(logits,target,"mse"));
-            modelConfig["frozen_layer_prefixes"]=frozen;
-            modelConfig["frozen_layer_prefixes"].push_back("g/");
-            optimizerStep(discriminator,dlr);
+            if(!std::isfinite(loss)) throw std::runtime_error("Gan_Style: non-finite discriminator loss");
             return loss;
         };
-        const float dr=dstep(*request.target,1.f);
-        const float df=dstep(fake,0.f);
+        // Both domains see exactly the same D weights. Average their gradients
+        // and update once, instead of favoring the second sequential update.
+        const float dr=dgradient(*request.target,real_label);
+        std::vector<std::pair<std::vector<float>,std::vector<float>>> real_gradients;
+        for(const auto& layer:getLayers()) if(layer.name.rfind("d/",0)==0)
+            real_gradients.emplace_back(layer.grad_weights,layer.grad_bias);
+        const float df=dgradient(fake,0.f);
+        size_t index=0;
+        for(auto& layer:getMutableLayers()) if(layer.name.rfind("d/",0)==0) {
+            const auto& real=real_gradients.at(index++);
+            for(size_t i=0;i<layer.grad_weights.size();++i) layer.grad_weights[i]=.5f*(layer.grad_weights[i]+real.first[i]);
+            for(size_t i=0;i<layer.grad_bias.size();++i) layer.grad_bias[i]=.5f*(layer.grad_bias[i]+real.second[i]);
+        }
+        const float dnorm=gradientsNorm("d/");
+        modelConfig["frozen_layer_prefixes"]=frozen;
+        modelConfig["frozen_layer_prefixes"].push_back("g/");
+        optimizerStep(discriminator,dlr);
         // Differentiate D w.r.t. the generated image without an optimizer step.
         zeroGradients();
         const auto logits=forwardPass(fake,true);
@@ -121,21 +153,17 @@ std::optional<Model::TrainStepResult> GanStyleModel::trainStep(const TrainStepRe
         zeroGradients();
         forwardPass(*input->second,true);
         backwardPass(gradient);
-        double norm=0;
-        for(const auto& layer:getLayers()) {
-            if(layer.name.rfind("g/",0)!=0) continue;
-            for(float value:layer.grad_weights) {
-                if(!std::isfinite(value)) throw std::runtime_error("Gan_Style: non-finite generator gradient");
-                norm+=static_cast<double>(value)*value;
+        result.grad_norm=gradientsNorm("g/");
+        for(const auto& layer:getLayers()) if(layer.name.rfind("g/",0)==0)
+            for(const auto* values:{&layer.grad_weights,&layer.grad_bias}) for(float value:*values)
                 result.grad_max_abs=std::max(result.grad_max_abs,std::abs(value));
-            }
-        }
-        result.grad_norm=static_cast<float>(std::sqrt(norm));
+        result.loss=adversarial+content*l1;
+        if(!std::isfinite(result.loss)) throw std::runtime_error("Gan_Style: non-finite generator loss");
         modelConfig["frozen_layer_prefixes"]=frozen;
         modelConfig["frozen_layer_prefixes"].push_back("d/");
         optimizerStep(*request.optimizer,request.learning_rate);
-        result.loss=adversarial+content*l1;
-        result.metrics={{"d_real",dr},{"d_fake",df},{"g_adv",adversarial},{"content_l1",l1}};
+        result.metrics={{"d_real",dr},{"d_fake",df},{"d_loss",.5f*(dr+df)},
+            {"d_grad_norm",dnorm},{"d_updates",1.f},{"g_adv",adversarial},{"content_l1",l1}};
         if(request.capture_prediction) result.prediction=fake;
         restore();
         return result;

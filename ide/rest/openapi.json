@@ -17345,7 +17345,7 @@
             "$ref": "#/components/responses/HTTP503"
           }
         },
-        "summary": "Mimir.Model.lumen_text2img(prompt, seed, steps, guidance)",
+        "summary": "Mimir.Model.lumen_text2img(prompt, seed, steps, guidance, sampling)",
         "x-lua-arguments": [
           {
             "name": "prompt",
@@ -17374,10 +17374,17 @@
             "position": 4,
             "type": "number",
             "variadic": false
+          },
+          {
+            "name": "sampling",
+            "optional": true,
+            "position": 5,
+            "type": "table",
+            "variadic": false
           }
         ],
         "x-lua-path": "Model.lumen_text2img",
-        "x-lua-signature": "Mimir.Model.lumen_text2img(prompt, seed, steps, guidance)"
+        "x-lua-signature": "Mimir.Model.lumen_text2img(prompt, seed, steps, guidance, sampling)"
       }
     },
     "/call/Model/lumen_train_step": {
@@ -17548,7 +17555,7 @@
             "name": "options",
             "optional": true,
             "position": 4,
-            "type": "LumenStepMonitorOptions",
+            "type": "LumenValidationOptions",
             "variadic": false
           }
         ],
@@ -18424,6 +18431,252 @@
         "x-lua-arguments": [],
         "x-lua-path": "Model.zero_grads",
         "x-lua-signature": "Mimir.Model.zero_grads()"
+      }
+    },
+    "/call/Sampling/catalog": {
+      "post": {
+        "operationId": "call.Sampling.catalog",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "args": []
+              },
+              "schema": {
+                "$ref": "#/components/schemas/NamedCallRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Reply"
+                }
+              }
+            },
+            "description": "Raw native Lua return tuple or native exception."
+          },
+          "400": {
+            "$ref": "#/components/responses/HTTP400"
+          },
+          "401": {
+            "$ref": "#/components/responses/HTTP401"
+          },
+          "408": {
+            "$ref": "#/components/responses/HTTP408"
+          },
+          "413": {
+            "$ref": "#/components/responses/HTTP413"
+          },
+          "500": {
+            "$ref": "#/components/responses/HTTP500"
+          },
+          "503": {
+            "$ref": "#/components/responses/HTTP503"
+          }
+        },
+        "summary": "Mimir.Sampling.catalog()",
+        "x-lua-arguments": [],
+        "x-lua-path": "Sampling.catalog",
+        "x-lua-signature": "Mimir.Sampling.catalog()"
+      }
+    },
+    "/call/Sampling/configure": {
+      "post": {
+        "operationId": "call.Sampling.configure",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "args": []
+              },
+              "schema": {
+                "$ref": "#/components/schemas/NamedCallRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Reply"
+                }
+              }
+            },
+            "description": "Raw native Lua return tuple or native exception."
+          },
+          "400": {
+            "$ref": "#/components/responses/HTTP400"
+          },
+          "401": {
+            "$ref": "#/components/responses/HTTP401"
+          },
+          "408": {
+            "$ref": "#/components/responses/HTTP408"
+          },
+          "413": {
+            "$ref": "#/components/responses/HTTP413"
+          },
+          "500": {
+            "$ref": "#/components/responses/HTTP500"
+          },
+          "503": {
+            "$ref": "#/components/responses/HTTP503"
+          }
+        },
+        "summary": "Mimir.Sampling.configure(overrides)",
+        "x-lua-arguments": [
+          {
+            "name": "overrides",
+            "optional": false,
+            "position": 1,
+            "type": "DiffusionSamplingOptions",
+            "variadic": false
+          }
+        ],
+        "x-lua-path": "Sampling.configure",
+        "x-lua-signature": "Mimir.Sampling.configure(overrides)"
+      }
+    },
+    "/call/Sampling/schedule": {
+      "post": {
+        "operationId": "call.Sampling.schedule",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "args": []
+              },
+              "schema": {
+                "$ref": "#/components/schemas/NamedCallRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Reply"
+                }
+              }
+            },
+            "description": "Raw native Lua return tuple or native exception."
+          },
+          "400": {
+            "$ref": "#/components/responses/HTTP400"
+          },
+          "401": {
+            "$ref": "#/components/responses/HTTP401"
+          },
+          "408": {
+            "$ref": "#/components/responses/HTTP408"
+          },
+          "413": {
+            "$ref": "#/components/responses/HTTP413"
+          },
+          "500": {
+            "$ref": "#/components/responses/HTTP500"
+          },
+          "503": {
+            "$ref": "#/components/responses/HTTP503"
+          }
+        },
+        "summary": "Mimir.Sampling.schedule(options, vp)",
+        "x-lua-arguments": [
+          {
+            "name": "options",
+            "optional": true,
+            "position": 1,
+            "type": "DiffusionSamplingOptions",
+            "variadic": false
+          },
+          {
+            "name": "vp",
+            "optional": true,
+            "position": 2,
+            "type": "table",
+            "variadic": false
+          }
+        ],
+        "x-lua-path": "Sampling.schedule",
+        "x-lua-signature": "Mimir.Sampling.schedule(options, vp)"
+      }
+    },
+    "/call/Sampling/select": {
+      "post": {
+        "operationId": "call.Sampling.select",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "args": []
+              },
+              "schema": {
+                "$ref": "#/components/schemas/NamedCallRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Reply"
+                }
+              }
+            },
+            "description": "Raw native Lua return tuple or native exception."
+          },
+          "400": {
+            "$ref": "#/components/responses/HTTP400"
+          },
+          "401": {
+            "$ref": "#/components/responses/HTTP401"
+          },
+          "408": {
+            "$ref": "#/components/responses/HTTP408"
+          },
+          "413": {
+            "$ref": "#/components/responses/HTTP413"
+          },
+          "500": {
+            "$ref": "#/components/responses/HTTP500"
+          },
+          "503": {
+            "$ref": "#/components/responses/HTTP503"
+          }
+        },
+        "summary": "Mimir.Sampling.select(model_config, overrides)",
+        "x-lua-arguments": [
+          {
+            "name": "model_config",
+            "optional": true,
+            "position": 1,
+            "type": "table",
+            "variadic": false
+          },
+          {
+            "name": "overrides",
+            "optional": true,
+            "position": 2,
+            "type": "DiffusionSamplingOptions",
+            "variadic": false
+          }
+        ],
+        "x-lua-path": "Sampling.select",
+        "x-lua-signature": "Mimir.Sampling.select(model_config, overrides)"
       }
     },
     "/call/Serialization/detect_format": {

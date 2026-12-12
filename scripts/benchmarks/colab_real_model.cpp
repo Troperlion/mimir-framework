@@ -2,6 +2,7 @@
 #include "Model.hpp"
 #include "Models/Registry/ModelArchitectures.hpp"
 #include "runtimes/RuntimeRouter.hpp"
+#include "runtimes/ops_loss_and_grad.hpp"
 #include <algorithm>
 #include <chrono>
 #include <cstdlib>
@@ -237,27 +238,49 @@ int main(int argc,char** argv){
     }
     report["data_allocation_s"]=seconds(data_started);
     const auto initialization=Clock::now();
-    Model model;model.modelConfig={{"loss","mse"},{"grad_clip_norm",0}};
+    const std::string recon_loss=c.value("recon_loss",std::string("mse"));
+    if(recon_loss!="mse" && recon_loss!="mae" && recon_loss!="huber" &&
+       recon_loss!="charbonnier" && recon_loss!="gaussian_nll" && recon_loss!="bce" && recon_loss!="ce")
+        throw std::runtime_error("Invalid reconstruction loss: "+recon_loss);
+    Model model;model.modelConfig={{"loss",recon_loss},{"grad_clip_norm",0},
+        {"huber_delta",c.value("huber_delta",1.f)},
+        {"charbonnier_eps",c.value("charbonnier_eps",1e-3f)},
+        {"gaussian_nll_sigma",c.value("gaussian_nll_sigma",1.f)}};
     model.push("hidden","Linear",hidden*784+hidden);
     model.push("relu","ReLU",0);model.push("logits","Linear",10*hidden+10);
+    if(recon_loss=="bce")model.push("probabilities","Sigmoid",0);
     auto& layers=model.getMutableLayers();
     layers[0].inputs={"__input__"};layers[0].output="hidden";
     layers[0].in_features=784;layers[0].out_features=hidden;layers[0].seq_len=batch;layers[0].use_bias=true;
     layers[1].inputs={"hidden"};layers[1].output="activation";
-    layers[2].inputs={"activation"};layers[2].output="x";
+    layers[2].inputs={"activation"};layers[2].output=recon_loss=="bce"?"logits":"x";
     layers[2].in_features=hidden;layers[2].out_features=10;layers[2].seq_len=batch;layers[2].use_bias=true;
+    if(recon_loss=="bce"){layers[3].inputs={"logits"};layers[3].output="x";}
     const auto allocation=Clock::now();model.allocateParams();
     report["parameter_allocation_s"]=seconds(allocation);
     Optimizer opt;const std::string optimizer=c.value("optimizer",std::string("sgd"));
-    if(optimizer!="sgd" && optimizer!="adam" && optimizer!="adamw")throw std::runtime_error("Invalid optimizer");
-    opt.type=optimizer=="sgd"?OptimizerType::SGD:optimizer=="adam"?OptimizerType::ADAM:OptimizerType::ADAMW;opt.initial_lr=lr;opt.min_lr=lr;
+    const std::map<std::string,OptimizerType> optimizer_types={
+        {"sgd",OptimizerType::SGD},{"adam",OptimizerType::ADAM},{"adamw",OptimizerType::ADAMW},
+        {"lion",OptimizerType::LION},{"adafactor",OptimizerType::ADAFACTOR},{"radam",OptimizerType::RADAM},
+        {"nadam",OptimizerType::NADAM},{"rmsprop",OptimizerType::RMSPROP},{"lamb",OptimizerType::LAMB}};
+    const auto selected=optimizer_types.find(optimizer);
+    if(selected==optimizer_types.end())throw std::runtime_error("Invalid optimizer: "+optimizer);
+    opt.type=selected->second;opt.initial_lr=lr;opt.min_lr=lr;
+    opt.beta1=c.value("beta1",.9f);opt.beta2=c.value("beta2",.999f);opt.eps=c.value("eps",1e-8f);
+    opt.rmsprop_alpha=c.value("rmsprop_alpha",.99f);
+    opt.adafactor_clip_threshold=c.value("adafactor_clip_threshold",1.f);
+    opt.adafactor_decay_rate=c.value("adafactor_decay_rate",-.8f);
+    opt.adafactor_eps2=c.value("adafactor_eps2",1e-3f);
+    opt.adafactor_beta1=c.value("adafactor_beta1",0.f);
+    opt.adafactor_scale_parameter=c.value("adafactor_scale_parameter",true);
+    opt.adafactor_relative_step=c.value("adafactor_relative_step",false);
     opt.decay_strategy=LRDecayStrategy::NONE;opt.weight_decay=c.value("weight_decay",0.f);opt.warmup_steps=0;
     auto reset=[&]{
         for(int block=0;block<2;++block){auto& l=layers[block==0?0:2];
             if(l.getWeightsSize()!=initial[2*block].size()+initial[2*block+1].size())throw std::runtime_error("Parameter shape mismatch");
             std::copy(initial[2*block].begin(),initial[2*block].end(),l.getWeights());
             std::copy(initial[2*block+1].begin(),initial[2*block+1].end(),l.getWeights()+initial[2*block].size());
-        }opt.step=0;opt.mv_by_param_ptr.clear();opt.m.clear();opt.v.clear();
+        }opt.step=0;opt.mv_by_param_ptr.clear();opt.m.clear();opt.v.clear();opt.parameter_layout.clear();
     };
     auto probe=[&]{
         std::vector<float> flat;
@@ -273,6 +296,20 @@ int main(int argc,char** argv){
         }
     };
     auto train=[&](){
+        if(recon_loss=="ce"){
+            // CE is a categorical native operation, separate from the public
+            // Model::trainStep pixel reconstruction contract. Here each MNIST
+            // image is one position and its digit is a vocabulary index.
+            model.zeroGradients();
+            const auto& logits=model.forwardPassView(x,true);
+            std::vector<int> targets(batch);
+            for(int row=0;row<batch;++row)
+                targets[row]=std::max_element(y.begin()+row*10,y.begin()+(row+1)*10)-(y.begin()+row*10);
+            const auto loss=RuntimeLossGrad::text_cross_entropy(logits.data(),logits.size(),targets,batch,10,-1);
+            if(!std::isfinite(loss.loss))throw std::runtime_error("Non-finite categorical loss");
+            model.backwardPass(loss.grad);model.optimizerStep(opt,lr);
+            Model::TrainStepResult result;result.loss=static_cast<float>(loss.loss);return result;
+        }
         Model::TrainStepRequest request;request.float_inputs["__input__"]=&x;request.target=&y;
         request.optimizer=&opt;request.learning_rate=lr;request.capture_prediction=false;
         auto result=model.trainStep(request);if(!result)throw std::runtime_error("Model.trainStep unavailable");
@@ -292,6 +329,15 @@ int main(int argc,char** argv){
     reset();get_batch("train",0);auto cold=Clock::now();auto first=train();
     report["cold_step_ms"]=seconds(cold)*1000;report["first_loss"]=first.loss;
     report["first_prediction"]=model.getTensor("x");report["first_parameter_probe"]=probe();
+    const int verification_steps=c.value("verification_steps",8);
+    if(verification_steps<1)throw std::runtime_error("verification_steps must be positive");
+    report["verification_losses"]=Json::array({first.loss});
+    report["verification_parameter_probes"]=Json::array({probe()});
+    for(int step=1;step<verification_steps;++step){
+        const auto verified=train();
+        report["verification_losses"].push_back(verified.loss);
+        report["verification_parameter_probes"].push_back(probe());
+    }
     if(auto snapshot=model.runtimeConfiguration()->modelGraph())report["training_plan"]=*snapshot;
     reset();cold=Clock::now();model.forwardPass(x,false);report["cold_predict_ms"]=seconds(cold)*1000;
     if(auto snapshot=model.runtimeConfiguration()->modelGraph())report["inference_plan"]=*snapshot;
@@ -350,8 +396,13 @@ int main(int argc,char** argv){
     report["examples_trained"]=size_t(steps)*batch;
     started=Clock::now();report["test"]=evaluate("test");report["inference_wall_s"]=seconds(started);
     report["final_parameter_probe"]=probe();report["case"]=c.at("case");report["status"]="measured";
-    report["mode"]="Model.trainStep + Model.forwardPass; planner="+planner+"; production optimizations (see plans/audit)";
+    report["mode"]=(recon_loss=="ce"?std::string("Model.forwardPassView + native text_cross_entropy + backwardPass + optimizerStep"):
+        std::string("Model.trainStep"))+" + Model.forwardPass; planner="+planner+"; production optimizations (see plans/audit)";
     report["device"]="target="+backend+(allow_cpu?"; CPU routes allowed by planner":"; CPU routes disabled");report["optimizer"]=optimizer;
+    report["recon_loss"]=recon_loss;
+    report["optimizer_implementation"]="Mimir native RuntimeRouter optimizer dispatch";
+    report["loss_reduction"]=recon_loss=="ce"?"mean over categorical positions (batch)":"mean over batch*10 elements";
+    report["parameter_grouping"]="one Linear weights+bias block; norms shared by weight and bias";
     report["reconstruction_loss_runtime_counts"]=RuntimeRouter::instance().reconstructionLossDispatchCounts();
     report["optimizer_runtime_counts"]=RuntimeRouter::instance().optimizerDispatchCounts();
     report["version"]=c.value("mimir_version",std::string("see protocol"));

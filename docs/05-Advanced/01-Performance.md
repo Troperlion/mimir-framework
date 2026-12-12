@@ -5,6 +5,166 @@ le graphe, les versions de tenseurs et les gradients ; les calculs des couches
 restent dans les runtimes et leur dispatcher. Les signatures C++/Lua et les
 formats des modèles existants sont conservés.
 
+## Couverture des fusions natives
+
+Le planificateur peut regrouper les couches compatibles de toutes les familles.
+Un groupe logique ne garantit pas un kernel unique : seules les capacités
+annoncées par le runtime et effectivement exécutées alimentent le compteur
+`kernel_fusion_count`. Les branches, réductions et opérations stochastiques
+conservent leurs dépendances et leur état.
+
+`src/runtimes/FusionOperations.hpp` centralise les 24 opérations compatibles
+avec les chaînes élémentaires : les onze activations/Identity classiques,
+Flatten/Reshape/View sans réorganisation, et les dix opérations unaires Primer.
+Ce catalogue est partagé par la sélection du planificateur, CPU, CUDA/HIP,
+Vulkan/OpenCL et le compilateur TPU. Le forward et le backward de ces chaînes
+restent natifs ; les sorties intermédiaires nécessaires aux gradients sont
+conservées. LogAbs et le backward de SqrtAbs rejettent leurs singularités à zéro.
+Une étape non finie ne doit pas être cachée par une activation saturante.
+
+Linear suivi d'une chaîne élémentaire dispose d'un épilogue forward CPU,
+CUDA/HIP et Vulkan/OpenCL, avec poids et biais dans le programme GPU. Le backward
+de Linear garde son chemin habituel pour les gradients des paramètres ; seul
+le suffixe élémentaire peut fusionner au backward. Les programmes GPU restent
+bornés en mémoire et en travail ; une forme trop grande utilise le chemin
+ordinaire. La calibration vérifie la parité exacte et le gain mesuré avant de
+sélectionner un candidat : la présence d'un kernel ne force pas son utilisation.
+
+Le runtime TPU transmet une chaîne complète au worker persistant, compilée
+par XLA, au lieu d'échanger une requête par activation. Les tests JAX sur CPU
+vérifient les formules et le protocole de programme, pas du matériel TPU ni le
+nombre de kernels décidé par XLA. Viz les compte séparément dans
+`compiled_program_fusion_count` (programmes XLA).
+
+Les épilogues producteurs couvrent désormais Conv1d, Conv2d,
+DepthwiseConv2d et ConvTranspose2d ; LayerNorm, RMSNorm, GroupNorm,
+InstanceNorm2d et BatchNorm1d/2d ; SelfAttention, MultiHeadAttention et
+CrossAttention à deux entrées. `producerFusionForward` conserve les deux
+entrées de CrossAttention, dans le routeur, la calibration et les snapshots du
+backward. Les variantes hybrides/rotatives de MultiHeadAttention gardent leur
+chemin spécialisé.
+
+Sur CPU, les activations sont appliquées lors de l'écriture finale du producteur.
+Pour la convolution transposée à accumulation, l'épilogue termine la sortie une
+fois les contributions additionnées. Pour l'attention, il termine la projection
+de sortie ; les projections Q/K/V et le softmax restent les calculs natifs
+habituels. Le scope d'épilogue appartient au thread appelant et son pointeur est
+capturé avant les équipes de workers ; il ne modifie aucun autre entraînement.
+
+Sur CUDA/HIP et Vulkan/OpenCL, le programme conserve sur le périphérique les
+statistiques de normalisation et les buffers Q/K/V, probabilités et contexte.
+La convolution, la transformation affine ou la projection finale et les
+activations du suffixe partagent le kernel de sortie. L'attention complète
+utilise plusieurs kernels avec leurs dépendances ; elle n'est pas déclarée
+comme une attention entière en un kernel. Vulkan/OpenCL soumettent les étapes
+en un batch et téléchargent les sorties demandées après l'épilogue. Les IDs
+portables existants sont conservés ; les préparations occupent les IDs 85–88.
+
+Le backward des producteurs reste natif et conserve ses gradients de paramètres ;
+le suffixe élémentaire peut fusionner au backward. La calibration garde la
+sélection mesurée avec parité exacte, sans forcer une régression GPU. Si la
+calibration est désactivée, seul le chemin Linear CPU exact préexistant est
+sélectionné directement ; les nouveaux producteurs ne sont pas forcés sans
+mesure. Les épilogues CPU traitent des blocs SIMD au lieu d'appeler une fonction
+pour chaque scalaire. Le buffer brut du producteur est conservé sans recopie
+lorsque le backward ou les noms de tenseurs exigent les intermédiaires. Les
+tailles, allocations et boucles de préparation GPU sont bornées ; un refus
+conserve le dispatch ordinaire.
+
+Quand un candidat est rejeté, `Model` retrouve directement son exécution
+ordinaire, sans matérialiser un programme routé supplémentaire et ses sorties.
+Ce choix local est restauré après chaque tentative ; les signatures et le
+comportement des appels directs existants au routeur restent conservés.
+
+Le backward CPU de CrossAttention ne remet plus à zéro Q, KV, les probabilités,
+le contexte, dAtt, dP, dS et dKV avant leur écrasement intégral. Les initialisations
+de dQ/dK/dV sont conservées dans le chemin scalaire à accumulation. Le test
+`RuntimeTest.ProducerFusion` vérifie les gradients avec un scratch prérempli de
+NaN, séparément en scalaire et SIMD.
+
+`RuntimeBench.ExecutionAudit` est un benchmark optionnel : il compare les
+médianes de forward et de forward+backward, après chauffe, et vérifie les sorties
+et gradients bit à bit. Ses mesures CPU sont locales aux formes et réglages
+utilisés ; elles ne constituent pas une accélération garantie pour tous les
+modèles ni un benchmark d'optimiseur.
+
+## Poids résidents et copies de travail
+
+Les chemins Linear F32 natifs CUDA/HIP, OpenCL et Vulkan gardent plusieurs jeux
+de poids et de biais en mémoire GPU. Chaque réutilisation compare tous les octets
+avec un miroir privé : un changement en place, une adresse recyclée ou une
+variation de forme ne peut pas produire un poids périmé. Les activations et les
+sorties gardent leurs transferts habituels ; les paramètres internes des kernels
+Conv/Attention ne sont pas couverts par ce cache. Les poids gelés peuvent en
+bénéficier pendant l'entraînement ; des poids mis à jour sont immédiatement
+renvoyés au GPU et suspendent temporairement leur admission au cache.
+
+La borne est de 64 Mio de paramètres GPU et autant de miroir hôte par moteur,
+réduite selon la limite et la mémoire restante. MemoryGuard réserve les deux
+parties avant leur allocation. Une éviction ne libère ni la ressource ni sa
+réservation tant qu'un appel la possède encore. Les compteurs de transfert
+mesurent les uploads effectués et les octets réellement évités.
+
+Le routeur calibré réutilise deux stages de Layer par thread, avec un stage
+local distinct pour les appels imbriqués supplémentaires. Les gradients restent
+copiés pour préserver l'annulation d'un backend échoué ; leurs allocations sont
+recyclées par échange au commit. Les poids legacy redondants ne sont pas copiés
+pour le CpuRuntime natif exact lorsque le bloc unifié est autoritaire. Une garde
+de test vérifie la couverture de tous les champs Layer. Les stages inactifs
+sont bornés à 1/64 de la limite et comptabilisés par MemoryGuard.
+
+Les anciennes branches indexées par `branch_sources` ne copient plus toutes
+les sorties physiques. Le cache ne conserve que les sources et merges utiles,
+libère une source après son dernier lecteur et déplace une sortie mergée sans
+futur lecteur vers TensorStore. Les tenseurs nommés publics et snapshots du
+backward gardent leur sémantique. Le graphe publie `legacy_branch_snapshots` :
+`copied_bytes` compte captures et copies publiques indispensables ;
+`peak_live_bytes` mesure les capacités retenues par ce cache uniquement, hors
+buffer temporaire du merge. Ces compteurs valent zéro en inférence.
+
+Validation ciblée : `RuntimeTest.MemoryTraffic` compare l'ancien algorithme
+complet avec les sorties et gradients bit à bit ;
+`RuntimeTest.BackwardStaging` couvre échec, exception, réentrance et baisse de
+budget. `RuntimeTest.ExactParameterCache` vérifie le cache avec des ressources
+de test ; les variantes `RuntimeTest.{VULKAN,OPENCL,CUDA,ROCM}ParameterCache`
+vérifient le vrai forward Linear, les mutations, les formes et la parité avec
+l'upload ordinaire lorsque le backend est disponible. Un test ignoré avec le
+code `77` ne valide pas ce backend. `RuntimeBench.MemoryTraffic` mesure
+uniquement ce cache legacy ; `mimir_bench_whole_model` mesure séparément l'API
+complète `trainStep`.
+
+Les [règles d'allocation et de durée de vie](../04-Architecture-Internals/18-RuntimeAllocator-And-Scratchpads.md#10-stages-backward-paramètres-gpu-et-snapshots-de-branches)
+précisent les budgets, les baux de ressources GPU évincées et la différence
+entre réserve inactive des stages et allocations actives.
+
+### Plan prévu et exécution observée
+
+Le JSON du plan expose `buffer_reuse_count` et `buffer_reuse_bytes`, en plus
+des tailles logiques, du pic physique prévu, de `buffer_reuse_saved`, des
+transferts et du scratch. Le graphe publié après exécution remonte les
+réutilisations réellement réalisées par le modèle, y compris les snapshots
+d'entrée conservés pour le backward. Une option de planner activée ne suffit
+donc pas à démontrer une économie effective.
+
+De même, `kernel_fusion_count` désigne les groupes exécutés par une voie
+native de fusion, tandis que `compiled_program_fusion_count` désigne les
+programmes transmis au compilateur TPU. Le nombre de groupes logiques du
+planner et le nombre de kernels physiques lancés par un pilote ou XLA restent
+des mesures différentes. Le test
+[PlannerTest.ExecutionUsage](../../Tests/test_planner_execution_usage.cpp)
+vérifie ces compteurs sur Linear/activation et sur le chemin d'entraînement
+Lumen compact, ainsi que l'identité des sorties et gradients avec les options
+désactivées.
+
+Les tests [ProducerFusion](../../Tests/test_producer_fusion.cpp) couvrent les
+épilogues des familles convolution, normalisation et attention, les deux
+entrées de CrossAttention et les intermédiaires nécessaires au backward.
+`RuntimeTest.ProducerProgramReference` vérifie le programme de référence ; les
+tests `RuntimeTest.TpuFusionReference` et `TpuProducerFusionReference` utilisent
+JAX sur CPU. Les variantes GPU nécessitent chacune un device réellement
+utilisable. Leur présence dans CTest et la compilation de leurs sources ne
+prouvent pas une exécution CUDA, HIP, Vulkan, OpenCL ou TPU réussie.
+
 ## Chemins CPU optimisés
 
 | Opération | Implémentation | Effet et limite |
@@ -34,6 +194,25 @@ la contraction FMA implicite. Le mode explicite `fused=true` utilise FMA
 également dans les restes et le chemin scalaire. Ces garanties ne doivent pas
 être étendues à toute autre réduction du framework sans test numérique.
 
+Sur les voies AVX/AVX2 admissibles, quatre lignes de sortie partagent les mêmes
+vecteurs de poids chargés, sans réduction horizontale ni réassociation de
+l'accumulateur. Les petites sorties FMA, notamment les têtes à dix classes,
+utilisent des lectures/écritures masquées au lieu d'un appel scalaire à
+`std::fma` par terme. Le packing des produits transposés garde un scratch de
+24 Kio par worker et poursuit l'accumulateur FP32 entre panneaux. AVX512
+conserve sa voie plus large existante. Le test
+[RuntimeTest.CpuGemmOrdered](../../Tests/test_cpu_gemm_ordered.cpp) compare les
+bits à la voie scalaire pour les ISA disponibles, avec/sans FMA, accumulation,
+reprise de réduction, dimensions courtes et restes.
+
+L'attention hybride répartit désormais les couples tête/tuile de huit requêtes,
+ce qui permet de répartir le travail même avec peu de têtes. L'ordre des tuiles
+alterne début et fin de séquence pour équilibrer le masque causal ; les
+réductions de chaque ligne restent inchangées. Le tableau de scores est un
+scratch réutilisable borné par la tuile. En entraînement, les probabilités
+requises par le backward restent conservées : ce changement ne supprime pas
+tout stockage quadratique.
+
 ### Détection, topologie et choix mesurés
 
 Le binaire portable vérifie les capacités CPUID, l'état SIMD autorisé par l'OS
@@ -44,8 +223,11 @@ L'option CMake existante `ENABLE_SIMD` contrôle les variantes SIMD ; aucun
 nouveau commutateur de build n'est nécessaire pour ces chemins CPU.
 
 Le lanceur découvre les CPU autorisés au processus, les cœurs physiques, les
-frères SMT et les groupes de cache. Son placement par défaut parcourt d'abord
-un thread par cœur, puis les frères SMT, avec `OMP_PROC_BIND=close`. Il conserve
+frères SMT et les groupes de cache. Les places OpenMP listent d'abord un thread
+par cœur, puis les frères SMT. Par défaut, `OMP_PROC_BIND=false` laisse tous les
+CPU autorisés accessibles aux threads de calcul et aux threads enfants
+(chargement des données, entraînement, Viz). Un binding explicite comme
+`OMP_PROC_BIND=close` reste possible. Le lanceur conserve
 les réglages explicites `OMP_NUM_THREADS`, `OMP_PLACES`, `OMP_PROC_BIND` et
 `GOMP_CPU_AFFINITY`. `MIMIR_CPU_AFFINITY=none` laisse le placement au runtime.
 L'attente OpenMP est passive par défaut pour limiter la consommation entre
@@ -183,8 +365,10 @@ bit à bit et la consommation mémoire sur trois profils synthétiques CPU.
 
 Avec `MIMIR_RUNTIME_AUTOTUNE=0`, les étapes natives VAEConv et VAEText
 activent un repli CPU propre aux VAE. Les grosses multiplications utilisent
-au plus quatre workers et respectent `OMP_NUM_THREADS` ; les petites restent
-séquentielles pour éviter le coût de création des équipes OpenMP. Chaque worker
+les workers autorisés par `OMP_NUM_THREADS`, les lignes indépendantes et le
+grain de travail, sans l'ancien plafond de quatre ; les petites restent
+séquentielles pour éviter le coût de création des équipes OpenMP. Une région
+OpenMP déjà active conserve un seul worker interne. Chaque worker
 conserve l'ordre de réduction de ses produits scalaires. Les convolutions VAE
 répartissent leurs tuiles spatiales indépendantes avec un scratch borné par
 worker ; les convolutions 1×1 éligibles utilisent directement les plans CHW.
@@ -212,6 +396,9 @@ rejouent plus toutes les variantes avant la première mise à jour. Le premier
 forward, backward et optimizer utilise les routes admissibles existantes sans
 nouvelles sondes. À partir des passages suivants, chaque passage peut mesurer
 une nouvelle signature ; les décisions déjà en cache restent disponibles.
+Une sonde différée conserve la priorité des backends natifs configurés (GPU puis
+CPU), avec repli si l'exécution échoue ; elle ne force pas une route CPU non
+mesurée. Cela vaut aussi pour les nouvelles longueurs de contexte du dataset.
 Les modèles imbriqués partagent le budget du passage parent. Les sondes gardent
 leurs états jetables, leurs contrôles de parité et leurs médianes avant de
 publier une nouvelle route.
@@ -406,6 +593,22 @@ Comparer sur la même machine et le même build : dtype, formes, threads,
 affinité, nombre d’essais, chauffe et frontière hôte/device doivent être fixes.
 Séparer forward, backward seul, étape d’entraînement et inférence complète.
 Conserver les sorties, les tolérances et les erreurs numériques avec les temps.
+
+Pour les mécanismes décrits ci-dessus, commencer par les tests CPU et les
+contrôles du planner, puis exécuter uniquement les variantes GPU du matériel
+visé. Par exemple, après compilation des cibles correspondantes :
+
+```bash
+ctest --test-dir build --output-on-failure \
+  -R '^(RuntimeTest\.(CpuGemmOrdered|ProducerFusion|ProducerProgramReference|CpuLowPrecision|CpuInt4|HybridCpuAcceleration)|PlannerTest\.(ExecutionUsage|ExecutionPolicy|FusionCalibration)|FrameworkTest\.ExecutionCalibration)$'
+```
+
+Cette sélection vérifie les contrats numériques et de routage ; elle ne
+produit pas de classement de performances. Les campagnes datées ci-dessous
+restent des mesures historiques sur leurs formes et leur matériel. Pour un
+nouveau résultat, conserver aussi le commit, les options effectives, les tests
+ignorés et les journaux de mesures ; une référence JAX CPU ne vaut pas mesure
+de débit TPU.
 
 Le 25 novembre 2026, les kernels hybrides isolés sur Ryzen 5 5500U, AVX2,
 six workers, séquence 256, dimension 256, huit têtes et deux groupes KV

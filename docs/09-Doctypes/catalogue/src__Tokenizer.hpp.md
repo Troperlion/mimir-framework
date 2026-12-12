@@ -176,4 +176,3 @@ public:
 ```
 
 Membres directs : 1 méthode(s).
-

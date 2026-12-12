@@ -7,7 +7,7 @@
 ## Types de ce fichier
 
 - [`AsyncMonitorPreviewTestAccess`](#type-l11-asyncmonitorpreviewtestaccess) — ligne 11.
-- [`<fonction main@L21>::Cleanup`](#type-l55-cleanup) — ligne 55.
+- [`<fonction main@L21>::Cleanup`](#type-l62-cleanup) — ligne 62.
 
 <a id="type-l11-asyncmonitorpreviewtestaccess"></a>
 
@@ -30,11 +30,11 @@ public:
 
 Membres directs : 1 méthode(s).
 
-<a id="type-l55-cleanup"></a>
+<a id="type-l62-cleanup"></a>
 
 ## `<fonction main@L21>::Cleanup`
 
-Source : [Tests/test_model_metrics_table.cpp, ligne 55](../../../Tests/test_model_metrics_table.cpp#L55).
+Source : [Tests/test_model_metrics_table.cpp, ligne 62](../../../Tests/test_model_metrics_table.cpp#L62).
 
 Ce type regroupe notamment `p`. Ses opérations déclarées comprennent `~Cleanup`. Ce type est local à une fonction ou un bloc de cette unité de compilation.
 
@@ -51,4 +51,3 @@ public:
 ```
 
 Membres directs : 1 donnée(s), 1 méthode(s).
-

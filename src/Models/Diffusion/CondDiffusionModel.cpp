@@ -1,4 +1,5 @@
 #include "CondDiffusionModel.hpp"
+#include "Sampling/Registry.hpp"
 
 #include <algorithm>
 
@@ -13,7 +14,10 @@ void CondDiffusionModel::buildFromConfig(const Config& cfg) {
 }
 
 void CondDiffusionModel::buildInto(Model& model, const Config& cfg) {
+    const auto selected_sampling=Mimir::Sampling::Registry::resolve({{"sampler",cfg.sampler},{"scheduler",cfg.scheduler}});
     model.getMutableLayers().clear();
+    model.modelConfig["sampler"]=Mimir::Sampling::name(selected_sampling.sampler);
+    model.modelConfig["scheduler"]=Mimir::Sampling::name(selected_sampling.scheduler);
     model.setModelName("CondDiffusionModel");
     model.modelConfig["type"] = "cond_diffusion";
 

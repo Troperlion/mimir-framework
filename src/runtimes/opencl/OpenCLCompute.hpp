@@ -2,6 +2,7 @@
 #define __OPENCL_COMPUTE_HPP__
 
 #include <cstddef>
+#include "runtimes/ExactParameterCache.hpp"
 #include <cstdint>
 #include <cstring>
 #include <iostream>
@@ -93,6 +94,7 @@ public:
     void cleanup() {
         std::lock_guard<std::recursive_mutex> lock(mutex_);
 #ifdef ENABLE_OPENCL
+        parameter_cache_.clear();
         clearBufferCache();
         if (kernel_binary_) { clReleaseKernel(kernel_binary_); kernel_binary_ = nullptr; }
         if (kernel_unary_) { clReleaseKernel(kernel_unary_); kernel_unary_ = nullptr; }
@@ -135,28 +137,46 @@ public:
         const size_t bytes_b = static_cast<size_t>(out_f) * sizeof(float);
         const size_t bytes_out = static_cast<size_t>(batch) * static_cast<size_t>(out_f) * sizeof(float);
 
-        // Borrow grow-only slots; all inputs are uploaded again on every call.
+        // Private parameter buffers remain resident while exact host bytes match.
+        auto parameter=[&](const float* host,size_t bytes) {
+            return parameter_cache_.acquire(host,bytes,
+                [&](size_t count){
+                    auto buffer=std::make_unique<ParameterBuffer>();cl_int status=CL_SUCCESS;
+                    buffer->memory=clCreateBuffer(context_,CL_MEM_READ_ONLY,count,nullptr,&status);
+                    if(status!=CL_SUCCESS)return std::unique_ptr<ParameterBuffer>{};return buffer;
+                },
+                [&](ParameterBuffer& buffer,const void* source,size_t count){
+                    return clEnqueueWriteBuffer(queue_,buffer.memory,CL_TRUE,0,count,source,0,nullptr,nullptr)==CL_SUCCESS;
+                });
+        };
+        auto resident_weights=parameter(weights,bytes_w);
+        if(!bias_or_null && zeroBiasScratch_.size()!=static_cast<size_t>(out_f))zeroBiasScratch_.assign(static_cast<size_t>(out_f),0.f);
+        const float* bias=bias_or_null?bias_or_null:zeroBiasScratch_.data();
+        auto resident_bias=parameter(bias,bytes_b);
+        // Caller references protect resident resources until the blocking read.
         cl_mem buf_in = acquireBuffer(0, bytes_in, err);
         if (err != CL_SUCCESS || !buf_in) return false;
-        cl_mem buf_w = acquireBuffer(1, bytes_w, err);
+        cl_mem buf_w = resident_weights?resident_weights->memory:acquireBuffer(1,bytes_w,err);
+        if(resident_weights)err=clRetainMemObject(buf_w);
         if (err != CL_SUCCESS || !buf_w) { clReleaseMemObject(buf_in); return false; }
-        cl_mem buf_b = acquireBuffer(2, bytes_b, err);
+        cl_mem buf_b = resident_bias?resident_bias->memory:acquireBuffer(2,bytes_b,err);
+        if(resident_bias)err=clRetainMemObject(buf_b);
         if (err != CL_SUCCESS || !buf_b) { clReleaseMemObject(buf_in); clReleaseMemObject(buf_w); return false; }
         cl_mem buf_out = acquireBuffer(3, bytes_out, err);
         if (err != CL_SUCCESS || !buf_out) { clReleaseMemObject(buf_in); clReleaseMemObject(buf_w); clReleaseMemObject(buf_b); return false; }
 
         err = clEnqueueWriteBuffer(queue_, buf_in, CL_TRUE, 0, bytes_in, input, 0, nullptr, nullptr);
         if (err != CL_SUCCESS) { release4(buf_in, buf_w, buf_b, buf_out); return false; }
-        err = clEnqueueWriteBuffer(queue_, buf_w, CL_TRUE, 0, bytes_w, weights, 0, nullptr, nullptr);
-        if (err != CL_SUCCESS) { release4(buf_in, buf_w, buf_b, buf_out); return false; }
-
-        if (bias_or_null) {
-            err = clEnqueueWriteBuffer(queue_, buf_b, CL_TRUE, 0, bytes_b, bias_or_null, 0, nullptr, nullptr);
-        } else {
-            zeroBiasScratch_.assign(static_cast<size_t>(out_f), 0.0f);
-            err = clEnqueueWriteBuffer(queue_, buf_b, CL_TRUE, 0, bytes_b, zeroBiasScratch_.data(), 0, nullptr, nullptr);
+        if(!resident_weights) {
+            err=clEnqueueWriteBuffer(queue_,buf_w,CL_TRUE,0,bytes_w,weights,0,nullptr,nullptr);
+            if(err!=CL_SUCCESS){release4(buf_in,buf_w,buf_b,buf_out);return false;}
+            parameter_cache_.noteUpload(bytes_w);
         }
-        if (err != CL_SUCCESS) { release4(buf_in, buf_w, buf_b, buf_out); return false; }
+        if(!resident_bias) {
+            err=clEnqueueWriteBuffer(queue_,buf_b,CL_TRUE,0,bytes_b,bias,0,nullptr,nullptr);
+            if(err!=CL_SUCCESS){release4(buf_in,buf_w,buf_b,buf_out);return false;}
+            parameter_cache_.noteUpload(bytes_b);
+        }
 
         err  = clSetKernelArg(kernel_linear_, 0, sizeof(cl_mem), &buf_in);
         err |= clSetKernelArg(kernel_linear_, 1, sizeof(cl_mem), &buf_w);
@@ -423,6 +443,14 @@ public:
         return false;
 #endif
     }
+    Mimir::GpuMemory::ParameterTransferStatistics parameterTransferStatistics() const {
+        std::lock_guard<std::recursive_mutex> lock(mutex_);
+#ifdef ENABLE_OPENCL
+        return parameter_cache_.statistics();
+#else
+        return {};
+#endif
+    }
     size_t bufferAllocationCount() const {
         std::lock_guard<std::recursive_mutex> lock(mutex_);
 #ifdef ENABLE_OPENCL
@@ -443,6 +471,11 @@ public:
 private:
     mutable std::recursive_mutex mutex_;
 #ifdef ENABLE_OPENCL
+    struct ParameterBuffer {
+        cl_mem memory=nullptr;
+        ~ParameterBuffer(){if(memory)clReleaseMemObject(memory);}
+    };
+    Mimir::GpuMemory::ExactParameterCache<ParameterBuffer> parameter_cache_;
     struct BufferSlot { cl_mem memory=nullptr;size_t capacity=0; };
     std::array<BufferSlot,4> buffer_cache_{};
     size_t buffer_allocations_=0;
@@ -472,6 +505,7 @@ private:
             if(error!=CL_SUCCESS || !replacement) {
                 // Reclaim idle cache ownership before falling back under VRAM
                 // pressure. Earlier arguments retain their caller references.
+                parameter_cache_.clear();
                 clearBufferCache();
                 replacement=clCreateBuffer(context_,flags,bytes,nullptr,&error);
                 if(error!=CL_SUCCESS || !replacement)return nullptr;

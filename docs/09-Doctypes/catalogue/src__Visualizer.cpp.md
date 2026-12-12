@@ -6,25 +6,25 @@
 
 ## Types de ce fichier
 
-- [`<namespace anonyme@L38>::ParsedVizLabel`](#type-l63-parsedvizlabel) — ligne 63.
-- [`<fonction renderSnapshotDialog@L2307>::Option`](#type-l2328-option) — ligne 2328.
-- [`<fonction saveSnapshotPng@L3990>::<fonction bloc@L3992>::TipRef`](#type-l3997-tipref) — ligne 3997.
-- [`<fonction saveSnapshotPng@L3990>::<fonction bloc@L3992>::<fonction if@L4050>::Row`](#type-l4102-row) — ligne 4102.
-- [`<fonction saveSnapshotPng@L3990>::<fonction bloc@L3992>::<fonction if@L4050>::Group`](#type-l4103-group) — ligne 4103.
-- [`<fonction renderHelpOverlay@L4531>::Section`](#type-l4568-section) — ligne 4568.
-- [`<fonction renderContextImages@L6153>::ViewGuard`](#type-l6172-viewguard) — ligne 6172.
-- [`<fonction renderLayerBlocks@L6431>::BlockPanelEntry`](#type-l6499-blockpanelentry) — ligne 6499.
-- [`<fonction renderGeneratedImages@L7048>::<fonction if@L7098>::<fonction for@L7100>::<fonction if@L7106>::Section`](#type-l7107-section) — ligne 7107.
-- [`<fonction saveLatentSpaceExport@L7551>::<fonction bloc@L7566>::ExportWindow`](#type-l7586-exportwindow) — ligne 7586.
-- [`<fonction saveLatentSpaceExport@L7551>::<fonction bloc@L7566>::<fonction bloc@L7612>::Restore`](#type-l7622-restore) — ligne 7622.
-- [`<fonction renderLatentSpaceOverlay@L7717>::<fonction if@L8157>::ScreenPoint`](#type-l8175-screenpoint) — ligne 8175.
-- [`<fonction renderMetrics@L8867>::<fonction if@L9152>::<fonction if@L9672>::TextCard`](#type-l9677-textcard) — ligne 9677.
+- [`<namespace anonyme@L42>::ParsedVizLabel`](#type-l67-parsedvizlabel) — ligne 67.
+- [`<fonction renderSnapshotDialog@L2308>::Option`](#type-l2329-option) — ligne 2329.
+- [`<fonction saveSnapshotPng@L3999>::<fonction bloc@L4001>::TipRef`](#type-l4006-tipref) — ligne 4006.
+- [`<fonction saveSnapshotPng@L3999>::<fonction bloc@L4001>::<fonction if@L4059>::Row`](#type-l4111-row) — ligne 4111.
+- [`<fonction saveSnapshotPng@L3999>::<fonction bloc@L4001>::<fonction if@L4059>::Group`](#type-l4112-group) — ligne 4112.
+- [`<fonction renderHelpOverlay@L4540>::Section`](#type-l4577-section) — ligne 4577.
+- [`<fonction renderContextImages@L6165>::ViewGuard`](#type-l6184-viewguard) — ligne 6184.
+- [`<fonction renderLayerBlocks@L6443>::BlockPanelEntry`](#type-l6511-blockpanelentry) — ligne 6511.
+- [`<fonction renderGeneratedImages@L7060>::<fonction if@L7110>::<fonction for@L7112>::<fonction if@L7118>::Section`](#type-l7119-section) — ligne 7119.
+- [`<fonction saveLatentSpaceExport@L7563>::<fonction bloc@L7578>::ExportWindow`](#type-l7598-exportwindow) — ligne 7598.
+- [`<fonction saveLatentSpaceExport@L7563>::<fonction bloc@L7578>::<fonction bloc@L7624>::Restore`](#type-l7634-restore) — ligne 7634.
+- [`<fonction renderLatentSpaceOverlay@L7729>::<fonction if@L8169>::ScreenPoint`](#type-l8187-screenpoint) — ligne 8187.
+- [`<fonction renderMetrics@L8879>::<fonction if@L9243>::<fonction if@L9809>::TextCard`](#type-l9814-textcard) — ligne 9814.
 
-<a id="type-l63-parsedvizlabel"></a>
+<a id="type-l67-parsedvizlabel"></a>
 
-## `<namespace anonyme@L38>::ParsedVizLabel`
+## `<namespace anonyme@L42>::ParsedVizLabel`
 
-Source : [src/Visualizer.cpp, ligne 63](../../../src/Visualizer.cpp#L63).
+Source : [src/Visualizer.cpp, ligne 67](../../../src/Visualizer.cpp#L67).
 
 Ce type regroupe notamment `raw`, `path`, `extra`, `parts`, `model`, `layer_path`, `layer_type`.
 
@@ -50,11 +50,11 @@ public:
 
 Membres directs : 10 donnée(s).
 
-<a id="type-l2328-option"></a>
+<a id="type-l2329-option"></a>
 
-## `<fonction renderSnapshotDialog@L2307>::Option`
+## `<fonction renderSnapshotDialog@L2308>::Option`
 
-Source : [src/Visualizer.cpp, ligne 2328](../../../src/Visualizer.cpp#L2328).
+Source : [src/Visualizer.cpp, ligne 2329](../../../src/Visualizer.cpp#L2329).
 
 Ce type regroupe notamment `label`, `checked`, `available`. Ce type est local à une fonction ou un bloc de cette unité de compilation.
 
@@ -73,11 +73,11 @@ public:
 
 Membres directs : 3 donnée(s).
 
-<a id="type-l3997-tipref"></a>
+<a id="type-l4006-tipref"></a>
 
-## `<fonction saveSnapshotPng@L3990>::<fonction bloc@L3992>::TipRef`
+## `<fonction saveSnapshotPng@L3999>::<fonction bloc@L4001>::TipRef`
 
-Source : [src/Visualizer.cpp, ligne 3997](../../../src/Visualizer.cpp#L3997).
+Source : [src/Visualizer.cpp, ligne 4006](../../../src/Visualizer.cpp#L4006).
 
 Ce type regroupe notamment `image`, `category`. Ce type est local à une fonction ou un bloc de cette unité de compilation.
 
@@ -95,11 +95,11 @@ public:
 
 Membres directs : 2 donnée(s).
 
-<a id="type-l4102-row"></a>
+<a id="type-l4111-row"></a>
 
-## `<fonction saveSnapshotPng@L3990>::<fonction bloc@L3992>::<fonction if@L4050>::Row`
+## `<fonction saveSnapshotPng@L3999>::<fonction bloc@L4001>::<fonction if@L4059>::Row`
 
-Source : [src/Visualizer.cpp, ligne 4102](../../../src/Visualizer.cpp#L4102).
+Source : [src/Visualizer.cpp, ligne 4111](../../../src/Visualizer.cpp#L4111).
 
 Ce type regroupe notamment `items`, `label_lines`, `y`. Ce type est local à une fonction ou un bloc de cette unité de compilation.
 
@@ -118,11 +118,11 @@ public:
 
 Membres directs : 3 donnée(s).
 
-<a id="type-l4103-group"></a>
+<a id="type-l4112-group"></a>
 
-## `<fonction saveSnapshotPng@L3990>::<fonction bloc@L3992>::<fonction if@L4050>::Group`
+## `<fonction saveSnapshotPng@L3999>::<fonction bloc@L4001>::<fonction if@L4059>::Group`
 
-Source : [src/Visualizer.cpp, ligne 4103](../../../src/Visualizer.cpp#L4103).
+Source : [src/Visualizer.cpp, ligne 4112](../../../src/Visualizer.cpp#L4112).
 
 Ce type regroupe notamment `name`, `x`, `rows`. Ce type est local à une fonction ou un bloc de cette unité de compilation.
 
@@ -141,11 +141,11 @@ public:
 
 Membres directs : 3 donnée(s).
 
-<a id="type-l4568-section"></a>
+<a id="type-l4577-section"></a>
 
-## `<fonction renderHelpOverlay@L4531>::Section`
+## `<fonction renderHelpOverlay@L4540>::Section`
 
-Source : [src/Visualizer.cpp, ligne 4568](../../../src/Visualizer.cpp#L4568).
+Source : [src/Visualizer.cpp, ligne 4577](../../../src/Visualizer.cpp#L4577).
 
 Ce type regroupe notamment `title`, `rows`. Ce type est local à une fonction ou un bloc de cette unité de compilation.
 
@@ -163,11 +163,11 @@ public:
 
 Membres directs : 2 donnée(s).
 
-<a id="type-l6172-viewguard"></a>
+<a id="type-l6184-viewguard"></a>
 
-## `<fonction renderContextImages@L6153>::ViewGuard`
+## `<fonction renderContextImages@L6165>::ViewGuard`
 
-Source : [src/Visualizer.cpp, ligne 6172](../../../src/Visualizer.cpp#L6172).
+Source : [src/Visualizer.cpp, ligne 6184](../../../src/Visualizer.cpp#L6184).
 
 Ce type regroupe notamment `w`, `v`. Ses opérations déclarées comprennent `~ViewGuard`. Ce type est local à une fonction ou un bloc de cette unité de compilation.
 
@@ -186,11 +186,11 @@ public:
 
 Membres directs : 2 donnée(s), 1 méthode(s).
 
-<a id="type-l6499-blockpanelentry"></a>
+<a id="type-l6511-blockpanelentry"></a>
 
-## `<fonction renderLayerBlocks@L6431>::BlockPanelEntry`
+## `<fonction renderLayerBlocks@L6443>::BlockPanelEntry`
 
-Source : [src/Visualizer.cpp, ligne 6499](../../../src/Visualizer.cpp#L6499).
+Source : [src/Visualizer.cpp, ligne 6511](../../../src/Visualizer.cpp#L6511).
 
 Ce type regroupe notamment `is_header`, `block_index`, `img`, `parsed`, `section`. Ce type est local à une fonction ou un bloc de cette unité de compilation.
 
@@ -211,11 +211,11 @@ public:
 
 Membres directs : 5 donnée(s).
 
-<a id="type-l7107-section"></a>
+<a id="type-l7119-section"></a>
 
-## `<fonction renderGeneratedImages@L7048>::<fonction if@L7098>::<fonction for@L7100>::<fonction if@L7106>::Section`
+## `<fonction renderGeneratedImages@L7060>::<fonction if@L7110>::<fonction for@L7112>::<fonction if@L7118>::Section`
 
-Source : [src/Visualizer.cpp, ligne 7107](../../../src/Visualizer.cpp#L7107).
+Source : [src/Visualizer.cpp, ligne 7119](../../../src/Visualizer.cpp#L7119).
 
 Ce type regroupe notamment `value`, `size`, `color`, `after`, `toggle`. Ce type est local à une fonction ou un bloc de cette unité de compilation.
 
@@ -236,11 +236,11 @@ public:
 
 Membres directs : 5 donnée(s).
 
-<a id="type-l7586-exportwindow"></a>
+<a id="type-l7598-exportwindow"></a>
 
-## `<fonction saveLatentSpaceExport@L7551>::<fonction bloc@L7566>::ExportWindow`
+## `<fonction saveLatentSpaceExport@L7563>::<fonction bloc@L7578>::ExportWindow`
 
-Source : [src/Visualizer.cpp, ligne 7586](../../../src/Visualizer.cpp#L7586).
+Source : [src/Visualizer.cpp, ligne 7598](../../../src/Visualizer.cpp#L7598).
 
 Commentaire de la source : « Re-render the immutable displayed frame, not the next realtime projection or a possibly swapped desktop backbuffer. The normal 3D renderer is shared with the export, including styles and legends. ». Ce type regroupe notamment `canvas_`. Ses opérations déclarées comprennent `ExportWindow`, `isOpen`, `close`, `setActive`, `setIcon`, `setFramerateLimit`, `setSize`. Ses bases déclarées sont `public VizWindow`. Ce type est local à une fonction ou un bloc de cette unité de compilation.
 
@@ -277,11 +277,11 @@ protected:
 
 Membres directs : 1 donnée(s), 18 méthode(s).
 
-<a id="type-l7622-restore"></a>
+<a id="type-l7634-restore"></a>
 
-## `<fonction saveLatentSpaceExport@L7551>::<fonction bloc@L7566>::<fonction bloc@L7612>::Restore`
+## `<fonction saveLatentSpaceExport@L7563>::<fonction bloc@L7578>::<fonction bloc@L7624>::Restore`
 
-Source : [src/Visualizer.cpp, ligne 7622](../../../src/Visualizer.cpp#L7622).
+Source : [src/Visualizer.cpp, ligne 7634](../../../src/Visualizer.cpp#L7634).
 
 Ce type regroupe notamment `action`. Ses opérations déclarées comprennent `~Restore`. Ce type est local à une fonction ou un bloc de cette unité de compilation.
 
@@ -299,11 +299,11 @@ public:
 
 Membres directs : 1 donnée(s), 1 méthode(s).
 
-<a id="type-l8175-screenpoint"></a>
+<a id="type-l8187-screenpoint"></a>
 
-## `<fonction renderLatentSpaceOverlay@L7717>::<fonction if@L8157>::ScreenPoint`
+## `<fonction renderLatentSpaceOverlay@L7729>::<fonction if@L8169>::ScreenPoint`
 
-Source : [src/Visualizer.cpp, ligne 8175](../../../src/Visualizer.cpp#L8175).
+Source : [src/Visualizer.cpp, ligne 8187](../../../src/Visualizer.cpp#L8187).
 
 Ce type regroupe notamment `x`, `y`, `depth`. Ce type est local à une fonction ou un bloc de cette unité de compilation.
 
@@ -322,11 +322,11 @@ public:
 
 Membres directs : 3 donnée(s).
 
-<a id="type-l9677-textcard"></a>
+<a id="type-l9814-textcard"></a>
 
-## `<fonction renderMetrics@L8867>::<fonction if@L9152>::<fonction if@L9672>::TextCard`
+## `<fonction renderMetrics@L8879>::<fonction if@L9243>::<fonction if@L9809>::TextCard`
 
-Source : [src/Visualizer.cpp, ligne 9677](../../../src/Visualizer.cpp#L9677).
+Source : [src/Visualizer.cpp, ligne 9814](../../../src/Visualizer.cpp#L9814).
 
 Ce type regroupe notamment `title`, `value`, `color`, `section`. Ce type est local à une fonction ou un bloc de cette unité de compilation.
 
@@ -345,4 +345,3 @@ public:
 ```
 
 Membres directs : 4 donnée(s).
-

@@ -1,9 +1,12 @@
 #pragma once
 #include "FrameworkLog.hpp"
+#include "MemoryGuard.hpp"
 #include "SkipConnectionControl.hpp"
 #include "LiveModelConfig.hpp"
 #include "viz/ReconstructionLossSelection.hpp"
 #include "viz/TerminalModelGraph.hpp"
+#include "viz/BrandAssets.hpp"
+#include "viz/ComponentUsage.hpp"
 #include "DebugJsonExportDialog.hpp"
 
 #include <iostream>
@@ -107,8 +110,8 @@ private:
 class HtopDisplay
 {
 private:
-    struct winsize terminal_size;
-    int width, height;
+    struct winsize terminal_size{};
+    int width = 80, height = 24;
     bool display_enabled;
     std::chrono::steady_clock::time_point start_time;
 
@@ -120,6 +123,10 @@ private:
     bool alt_screen_enabled_ = false;
     std::atomic<int> viz_action_state_{0};
     std::atomic<bool> help_visible_{false};
+    bool metrics_visible_ = false;
+    size_t metrics_scroll_ = 0;
+    size_t metrics_max_scroll_ = 0;
+    int metrics_page_rows_ = 1;
     std::atomic<bool> validation_enabled_{false};
     std::atomic<bool> live_overrides_enabled_{false};
     std::atomic<float> live_lr_{0.0f};
@@ -172,10 +179,34 @@ private:
 
     static std::string clipToWidth(const std::string& s, int maxw)
     {
-        if (maxw <= 0) return std::string();
-        if ((int)s.size() <= maxw) return s;
-        if (maxw <= 1) return s.substr(0, (size_t)maxw);
-        return s.substr(0, (size_t)maxw - 1) + "…";
+        if (maxw <= 0) return {};
+        // Treat UTF-8 glyphs as terminal cells, and discard captured ANSI control
+        // sequences before measuring log/model labels. Never split an escape or
+        // a multi-byte glyph at the edge of the terminal.
+        std::string plain;
+        for (size_t i = 0; i < s.size();) {
+            if (s[i] == '\033' && i + 1 < s.size() && s[i + 1] == '[') {
+                i += 2;
+                while (i < s.size()) {
+                    const unsigned char c = static_cast<unsigned char>(s[i++]);
+                    if (c >= 0x40 && c <= 0x7e) break;
+                }
+            } else {
+                const unsigned char c = static_cast<unsigned char>(s[i++]);
+                if (c >= 32) plain.push_back(static_cast<char>(c));
+                else if (c == '\t') plain.push_back(' ');
+            }
+        }
+        size_t glyphs = 0;
+        for (unsigned char c : plain) if ((c & 0xc0) != 0x80) ++glyphs;
+        if (glyphs <= size_t(maxw)) return plain;
+        size_t end = 0, kept = 0;
+        while (end < plain.size() && kept < size_t(maxw - 1)) {
+            ++end;
+            while (end < plain.size() && (static_cast<unsigned char>(plain[end]) & 0xc0) == 0x80) ++end;
+            ++kept;
+        }
+        return plain.substr(0, end) + "…";
     }
 
     // Wrap simple (sans tenir compte des codes ANSI) pour éviter les débordements.
@@ -315,6 +346,7 @@ private:
         float spatial_coherence;
         float temporal_consistency;
         float mse_loss;
+        float kl_beta_effective;
         float grad_norm;
         float grad_max;
         float learning_rate;
@@ -367,9 +399,11 @@ public:
         width = 120;
         height = 40;
 #else
-        ioctl(out_fd_, TIOCGWINSZ, &terminal_size);
-        width = terminal_size.ws_col;
-        height = terminal_size.ws_row;
+        if (ioctl(out_fd_, TIOCGWINSZ, &terminal_size) == 0 &&
+            terminal_size.ws_col > 0 && terminal_size.ws_row > 0) {
+            width = terminal_size.ws_col;
+            height = terminal_size.ws_row;
+        }
 #endif
     }
 
@@ -685,6 +719,7 @@ public:
         stats.spatial_coherence = spat;
         stats.temporal_consistency = temp;
         stats.mse_loss = mse;
+        stats.kl_beta_effective = kl_beta_effective;
         stats.recon_loss_type = recon_loss_type;
         stats.grad_norm = grad_norm;
         stats.grad_max = grad_max;
@@ -798,6 +833,137 @@ public:
     }
     bool configVisible() const { return config_editor_.visible; }
 
+    bool metricsVisible() const { return metrics_visible_; }
+    size_t metricsScrollOffset() const { return metrics_scroll_; }
+    void metricsKey(char key) {
+        if (key == '\033') metrics_visible_ = false;
+        else if (key == 'm' || key == 'M') metrics_visible_ = !metrics_visible_;
+    }
+    void metricsMove(int lines) {
+        metrics_scroll_ = static_cast<size_t>(std::clamp<long long>(
+            static_cast<long long>(metrics_scroll_) + lines, 0,
+            static_cast<long long>(metrics_max_scroll_)));
+    }
+    void metricsArrow(char key) {
+        if (key == 'A') metricsMove(-1);
+        else if (key == 'B') metricsMove(1);
+        else if (key == '5' || key == 'D') metricsMove(-metrics_page_rows_);
+        else if (key == '6' || key == 'C') metricsMove(metrics_page_rows_);
+        else if (key == 'H' || key == '1' || key == '7') metricsMove(std::numeric_limits<int>::min());
+        else if (key == 'F' || key == '4' || key == '8') metricsMove(std::numeric_limits<int>::max());
+    }
+
+    struct TerminalMetric {std::string name; double value; double reference = 0.;};
+    std::vector<TerminalMetric> allMetrics() const {
+        std::vector<TerminalMetric> result{
+            {"Loss", stats.current_loss, 1}, {"Average loss", stats.avg_loss, 1},
+            {"MSE", stats.mse_loss, 1}, {"KL divergence", stats.kl_divergence, 10},
+            {"KL beta effective", stats.kl_beta_effective, 1},
+            {"Wasserstein", stats.wasserstein, 1}, {"Entropy delta", stats.entropy_diff, 10},
+            {"Moment mismatch", stats.moment_mismatch, 5}, {"Spatial coherence", stats.spatial_coherence, 1},
+            {"Temporal consistency", stats.temporal_consistency, 1},
+            {"Gradient L2", stats.grad_norm, 1000}, {"Gradient max abs", stats.grad_max, 100},
+            {"Learning rate applied", stats.learning_rate}, {"Optimizer type", double(stats.opt_type)},
+            {"Optimizer step", double(stats.opt_step)}, {"Optimizer beta1", stats.opt_beta1},
+            {"Optimizer beta2", stats.opt_beta2}, {"Optimizer epsilon", stats.opt_eps},
+            {"Optimizer weight decay", stats.opt_weight_decay},
+            {"Batch time ms", double(stats.batch_time_ms)}, {"Batches per second", stats.batches_per_sec},
+            {"RAM MiB", double(stats.memory_used_mb), MemoryGuard::instance().getLimit() / (1024. * 1024.)},
+            {"Allocator MiB", stats.allocator_memory_mb},
+            {"RAM guard limit MiB", MemoryGuard::instance().getLimit() / (1024. * 1024.)},
+            {"Freed RAM MiB", double(stats.memory_freed_mb)}, {"Parameters", double(stats.total_params)},
+            {"Epoch", double(stats.current_epoch), double(stats.total_epochs)},
+            {"Total epochs", double(stats.total_epochs)},
+            {"Batch", double(stats.current_batch), double(stats.total_batches)},
+            {"Total batches", double(stats.total_batches)}, {"Timestep", stats.timestep}};
+        if (const auto config = std::atomic_load(&runtime_config_)) {
+            const auto diagnostic = config->gradient_diagnostics.snapshot();
+            if (diagnostic.samples) {
+                result.push_back({"Gradient clipping rate percent", diagnostic.clip_rate, 100});
+                result.push_back({"Gradient norm median", diagnostic.grad_norm_median});
+                result.push_back({"Gradient norm p95", diagnostic.grad_norm_p95});
+                result.push_back({"Gradient norm unclipped max", diagnostic.grad_norm_unclipped_max});
+                result.push_back({"Gradient nonfinite samples", double(diagnostic.nonfinite)});
+                result.push_back({"Gradient diagnostic samples", double(diagnostic.samples)});
+            }
+        }
+        result.push_back({"Learning rate configured", live_lr_.load()});
+        result.push_back({"LR warmup steps", double(live_lr_warmup_steps_.load())});
+        result.push_back({"KL beta configured", live_kl_beta_.load()});
+        result.push_back({"KL warmup steps", double(live_kl_warmup_steps_.load())});
+        const auto components = MimirViz::componentUsages(stats.model_metrics);
+        double total_time = 0., total_memory = 0.;
+        for (const auto& component : components) {
+            total_time += component.second.timeMs();
+            total_memory += component.second.memoryBytes();
+        }
+        for (const auto& metric : stats.model_metrics) {
+            double reference = 0.;
+            if (metric.first.rfind("component_usage", 0) == 0) {
+                if (metric.first.find("_ms") != std::string::npos) reference = total_time;
+                else if (metric.first.find("_bytes") != std::string::npos) reference = total_memory;
+            }
+            result.push_back({metric.first, metric.second, reference});
+        }
+        return result;
+    }
+
+    void renderAllMetrics() {
+        resetCursor(); hideCursor();
+        if (width < 20 || height < 7) {
+            moveCursor(1, 1); clearLine();
+            out() << clipToWidth("Metrics: agrandir (M fermer)", std::max(1, width - 1)) << std::flush;
+            return;
+        }
+        const int columns = std::max(1, width - 4);
+        metrics_page_rows_ = std::max(1, height - 4);
+        std::vector<std::string> lines;
+        const auto values = allMetrics();
+        if (!stats.recon_loss_type.empty()) lines.push_back("Reconstruction loss = " + stats.recon_loss_type);
+        for (const auto& metric : values) {
+            std::ostringstream stream;
+            stream << metric.name << " = " << std::setprecision(9) << std::defaultfloat << metric.value;
+            std::string text = stream.str();
+            std::string segment;
+            int cells = 0;
+            // Wrap complete UTF-8 glyphs so the entire key and value remain
+            // reachable, including long per-layer names in a narrow terminal.
+            for (size_t i = 0; i < text.size();) {
+                if (cells == columns) {lines.push_back(segment);segment.clear();cells = 0;}
+                const unsigned char c = static_cast<unsigned char>(text[i]);
+                if (c < 32 || c == 127) {segment += '?';++i;}
+                else {
+                    const size_t start = i++;
+                    while (i < text.size() && (static_cast<unsigned char>(text[i]) & 0xc0) == 0x80) ++i;
+                    segment.append(text, start, i - start);
+                }
+                ++cells;
+            }
+            lines.push_back(std::move(segment));
+            if (metric.reference > 0. && std::isfinite(metric.value))
+                lines.push_back(progressBar(float(std::abs(metric.value) * 100. / metric.reference),
+                    std::max(1, std::min(40, columns - 2)), false));
+        }
+        metrics_max_scroll_ = lines.size() > size_t(metrics_page_rows_) ? lines.size() - metrics_page_rows_ : 0;
+        metrics_scroll_ = std::min(metrics_scroll_, metrics_max_scroll_);
+        auto line = [&](int row, const std::string& value, bool styled = false) {
+            if (row < 1 || row > height) return;
+            moveCursor(row, 2); clearLine();
+            out() << (styled ? value : clipToWidth(value, std::max(0, width - 3)));
+        };
+        line(1, "TOUTES LES METRIQUES  [M / Esc] fermer");
+        line(2, "Haut/Bas: defiler | PgUp/PgDn | Home/End | barres: amplitude");
+        for (int i = 0; i < metrics_page_rows_; ++i) {
+            const size_t index = metrics_scroll_ + size_t(i);
+            line(3 + i, index < lines.size() ? lines[index] : std::string(), true);
+        }
+        if (height >= 2) line(height - 1, std::to_string(values.size() + (stats.recon_loss_type.empty() ? 0 : 1)) + " metriques | lignes " +
+            std::to_string(metrics_scroll_ + 1) + "-" +
+            std::to_string(std::min(lines.size(), metrics_scroll_ + metrics_page_rows_)) + "/" + std::to_string(lines.size()));
+        line(height, "[M/Esc] Retour | Metriques completes, valeurs signees conservees");
+        out() << std::flush;
+    }
+
     void renderConfiguration() {
         if (width < 32 || height < 10) {
             resetCursor(); clearLine();
@@ -845,414 +1011,303 @@ public:
 
     void render()
     {
-        if (!display_enabled)
-            return;
-
+        if (!display_enabled) return;
         getTerminalSize();
         if (debug_json_dialog_.visible) { renderDebugJsonDialog(); return; }
         if (config_editor_.visible) { renderConfiguration(); return; }
         if (modelGraphVisible()) { renderModelGraph(); return; }
-
-        // Retourner au début sans effacer l'écran entier (optimisation)
+        if (metricsVisible()) { renderAllMetrics(); return; }
         resetCursor();
         hideCursor();
-
+        const int footer_row = std::max(1, height);
         int row = 1;
-
-        // Header
-        std::string header = "=  Mímir Framework  =";
-        int padding = (width > (int)header.length()) ? (width - (int)header.length()) / 2 : 1;
-        moveCursor(row++, padding);
-        clearLine();
-        out() << colorText(header, 96);
-
-        auto now = std::chrono::steady_clock::now();
-        int elapsed = std::chrono::duration_cast<std::chrono::seconds>(now - start_time).count();
-
-        moveCursor(row++, 2);
-        clearLine();
-        {
-            const int remaining = std::max(0,
-                (stats.total_epochs - stats.current_epoch) * stats.total_batches +
-                (stats.total_batches - stats.current_batch));
-            const bool eta_unknown = (remaining > 0) && (stats.batches_per_sec <= 0.0f);
-            const std::string eta_txt = eta_unknown ? std::string("--:--") : formatTime(std::max(0, stats.eta_seconds));
-            out() << colorText("Uptime:", 36) << " " << formatTime(elapsed)
-                  << "  |  " << colorText("ETA:", 36) << " " << eta_txt;
-        }
-
-        moveCursor(row++, 1);
-        clearLine();
-        out() << std::string(std::max(0, width - 2), '_');
-
-        if (help_visible_.load(std::memory_order_relaxed)) {
-            const std::vector<std::string> help = {
-                "HTOP CONTROLS",
-                "H                 Close this help",
-                "C                 Open model configuration (Enter to edit/apply)",
-                "G                 Open model graph and active planner",
-                "V                 Open Viz",
-                "D                 Export DebugJSON and continue training",
-                "N                 Toggle validation on/off",
-                "S                 Toggle encoder-decoder skip connections",
-                "Tab / Up / Down   Select LR, warmups, KL beta or recon loss",
-                "Left / Right      Decrease / increase selected value",
-                "- / +             Decrease / increase selected value",
-                "K                 Toggle KL contribution on/off",
-                "R                 Reset live parameters to native values",
-                "Ctrl+C            Request safe stop and save the current training"
-            };
-            for (const std::string& line : help) {
-                if (row >= height) break;
-                moveCursor(row++, 3);
-                clearLine();
-                out() << clipToWidth(line, std::max(0, width - 4));
-            }
-            for (int i = row; i < height; ++i) {
-                moveCursor(i, 1);
-                clearLine();
-            }
-            out() << std::flush;
+        auto emit = [&](const std::string& text, int color = 0, int column = 2) {
+            if (row >= footer_row) return false;
+            moveCursor(row++, column);
+            clearLine();
+            const auto clipped = clipToWidth(text, std::max(0, width - column));
+            out() << (color ? colorText(clipped, color) : clipped);
+            return true;
+        };
+        if (width < 30 || height < 12) {
+            emit("Mímir Framework", 96);
+            emit("Loss=" + std::to_string(stats.current_loss));
+            emit("Batch=" + std::to_string(stats.current_batch) + "/" + std::to_string(stats.total_batches));
+            moveCursor(footer_row, 1); clearLine();
+            out() << clipToWidth("Agrandir | Ctrl+C: stop", std::max(0, width - 1)) << std::flush;
             return;
         }
 
-        moveCursor(row++, 2);
-        clearLine();
+        // The SVG occupies six existing compact header rows. All text starts
+        // after the icon, so increasing its resolution cannot obscure metrics.
+        const auto& icon_rows = Mimir::Viz::mimirTerminalIconRows();
+        const bool show_brand_icon = width >= 60;
+        const int content_col = show_brand_icon ? 16 : 2;
+        const int content_width = std::max(1, width - content_col);
+        emit("=  Mímir Framework  =", 96, content_col);
+        const auto now = std::chrono::steady_clock::now();
+        const int elapsed = std::chrono::duration_cast<std::chrono::seconds>(now - start_time).count();
+        const int remaining = std::max(0, (stats.total_epochs - stats.current_epoch) * stats.total_batches +
+                                           stats.total_batches - stats.current_batch);
+        emit("Uptime: " + formatTime(elapsed) + " | ETA: " +
+             ((remaining > 0 && stats.batches_per_sec <= 0.f) ? std::string("--:--") :
+              formatTime(std::max(0, stats.eta_seconds))), 36, content_col);
         {
-            const int selected = std::clamp(
-                live_selected_parameter_.load(std::memory_order_relaxed), 0, 6);
+            const int selected = std::clamp(live_selected_parameter_.load(std::memory_order_relaxed), 0, 6);
             const char* labels[] = {"LR", "LR-WU", "KL-BETA", "KL-WU", "RECON", "MU x", "LOGVAR x"};
-            const char* recon_loss = mimir::viz::reconstructionLossName(
-                live_recon_loss_index_.load(std::memory_order_relaxed));
             std::string selected_label = labels[selected];
             if (selected >= 5) {
                 const char* key = selected == 5 ? "kl_mu_weight" : "kl_logvar_weight";
-                for (const auto& entry : std::atomic_load(&runtime_config_)->snapshot()) if (entry.key == key)
-                    selected_label += "=" + LiveModelConfig::display(entry.pending.value_or(entry.value)) +
-                                      (entry.pending ? " (en attente)" : "");
+                for (const auto& entry : std::atomic_load(&runtime_config_)->snapshot())
+                    if (entry.key == key)
+                        selected_label += "=" + LiveModelConfig::display(entry.pending.value_or(entry.value)) +
+                                          (entry.pending ? " (en attente)" : "");
             }
-            std::ostringstream controls;
             const auto skips = std::atomic_load(&skip_control_);
-            controls << "[S] SKIPS " << (!skips->available.load() ? "N/A" :
-                (skips->enabled.load() ? "ON" : "OFF")) << " | LIVE "
-                     << (live_overrides_enabled_.load(std::memory_order_relaxed) ? "ON" : "NATIVE")
-                     << " | VAL "
-                     << (validation_enabled_.load(std::memory_order_relaxed) ? "ON" : "OFF")
-                     << " | " << selected_label << " selected"
-                     << " | lr=" << std::setprecision(6) << std::scientific
-                     << live_lr_.load(std::memory_order_relaxed)
-                     << " lr-wu=" << std::defaultfloat
-                     << live_lr_warmup_steps_.load(std::memory_order_relaxed)
-                     << " kl=" << std::setprecision(5)
-                     << live_kl_beta_.load(std::memory_order_relaxed)
-                     << (live_kl_enabled_.load(std::memory_order_relaxed) ? "" : "(off)")
-                     << " kl-wu=" << live_kl_warmup_steps_.load(std::memory_order_relaxed)
-                     << " recon=" << recon_loss;
-            out() << clipToWidth(controls.str(), std::max(0, width - 3));
+            std::ostringstream controls;
+            controls << "[S] SKIPS " << (!skips->available.load() ? "N/A" : (skips->enabled.load() ? "ON" : "OFF"))
+                     << " | LIVE " << (live_overrides_enabled_.load() ? "ON" : "NATIVE")
+                     << " | VAL " << (validation_enabled_.load() ? "ON" : "OFF") << " | " << selected_label
+                     << " | lr=" << std::setprecision(3) << std::scientific << live_lr_.load()
+                     << " wu=" << live_lr_warmup_steps_.load()
+                     << " kl=" << std::defaultfloat << live_kl_beta_.load()
+                     << (live_kl_enabled_.load() ? "" : "(off)") << " kl-wu=" << live_kl_warmup_steps_.load()
+                     << " recon=" << mimir::viz::reconstructionLossName(live_recon_loss_index_.load());
+            emit(controls.str(), 0, content_col);
         }
-
-        // Epoch Progress
-        moveCursor(row++, 2);
-        clearLine();
-        out() << colorText("EPOCH", 33) << " " << stats.current_epoch << "/" << stats.total_epochs;
-        float epoch_percent = (float)stats.current_epoch / stats.total_epochs * 100.0f;
-        moveCursor(row++, 2);
-        clearLine();
-        out() << progressBar(epoch_percent, std::max(10, width - 15));
-
-        // Batch Progress
-        moveCursor(row++, 2);
-        clearLine();
-        out() << colorText("BATCH", 33) << " " << stats.current_batch << "/" << stats.total_batches;
-        float batch_percent = (float)stats.current_batch / stats.total_batches * 100.0f;
-        moveCursor(row++, 2);
-        clearLine();
-        out() << progressBar(batch_percent, std::max(10, width - 15));
-
-        moveCursor(row++, 1);
-        clearLine();
-        out() << std::string(std::max(0, width - 2), '_');
-
-        // Loss Metrics
-        moveCursor(row++, 2);
-        clearLine();
-        out() << colorText("● LOSS METRICS", 95);
-
-        moveCursor(row++, 4);
-        clearLine();
-          out() << "Current: " << colorText(std::to_string(stats.current_loss).substr(0, 10), 93)
-              << "  Avg: " << colorText(std::to_string(stats.avg_loss).substr(0, 10), 92);
-
-        if (!stats.model_metrics.empty()) {
-            moveCursor(row++, 2);
-            clearLine();
-            out() << colorText("● MODEL METRICS / SIGNAL", 95);
-
-            std::vector<std::string> metric_lines;
-            const size_t max_line = static_cast<size_t>(std::max(24, width - 8));
-            std::string line;
-            for (const auto& [name, value] : stats.model_metrics) {
-                std::ostringstream item_stream;
-                item_stream << name << "=" << std::setprecision(7) << std::defaultfloat << value;
-                std::string item = item_stream.str();
-                if (!line.empty() && line.size() + 2 + item.size() > max_line) {
-                    metric_lines.push_back(std::move(line));
-                    line.clear();
-                }
-                while (item.size() > max_line) {
-                    if (!line.empty()) {
-                        metric_lines.push_back(std::move(line));
-                        line.clear();
-                    }
-                    metric_lines.push_back(item.substr(0, max_line));
-                    item.erase(0, max_line);
-                }
-                if (!line.empty()) line += "  ";
-                line += item;
-            }
-            if (!line.empty()) metric_lines.push_back(std::move(line));
-            for (const auto& metric_line : metric_lines) {
-                moveCursor(row++, 4);
-                clearLine();
-                out() << metric_line;
-            }
-        } else {
-            if (!stats.recon_loss_type.empty()) {
-                moveCursor(row++, 4);
-                clearLine();
-                out() << "Recon Loss Type  " << colorText(stats.recon_loss_type, 96);
-            }
-
-            // Components used by models with reconstruction or regularization losses.
-            moveCursor(row++, 4);
-            clearLine();
-            out() << "KL Divergence    " << progressBar(std::min(stats.kl_divergence * 10, 100.0f), 25, false)
-                  << " " << std::fixed << std::setprecision(6) << stats.kl_divergence;
-
-            moveCursor(row++, 4);
-            clearLine();
-            out() << "Wasserstein      " << progressBar(std::min(stats.wasserstein * 100, 100.0f), 25, false)
-                  << " " << stats.wasserstein;
-
-            moveCursor(row++, 4);
-            clearLine();
-            out() << "Entropy Δ        " << progressBar(std::min(stats.entropy_diff * 10, 100.0f), 25, false)
-                  << " " << stats.entropy_diff;
-
-            moveCursor(row++, 4);
-            clearLine();
-            out() << "Moment Mismatch  " << progressBar(std::min(stats.moment_mismatch * 20, 100.0f), 25, false)
-                  << " " << stats.moment_mismatch;
-
-            moveCursor(row++, 4);
-            clearLine();
-            out() << "Spatial Coher.   " << progressBar(std::min(stats.spatial_coherence * 100, 100.0f), 25, false)
-                  << " " << stats.spatial_coherence;
-
-            moveCursor(row++, 4);
-            clearLine();
-            out() << "Temporal Cons.   " << progressBar(std::min(stats.temporal_consistency * 100, 100.0f), 25, false)
-                  << " " << stats.temporal_consistency;
-
-            moveCursor(row++, 4);
-            clearLine();
-            std::string recon_metric_label = "RECON";
-            if (!stats.recon_loss_type.empty()) recon_metric_label = stats.recon_loss_type;
-            out() << std::left << std::setw(18) << (recon_metric_label + " (0.1×)")
-                  << progressBar(std::min(stats.mse_loss * 100, 100.0f), 25, false)
-                  << " " << stats.mse_loss;
-        }
-
-        moveCursor(row++, 4);
-        clearLine();
-          out() << "Grad L2          " << progressBar(std::min(stats.grad_norm * 0.1f, 100.0f), 25, false)
-              << " " << std::fixed << std::setprecision(6) << stats.grad_norm;
-
-        moveCursor(row++, 4);
-        clearLine();
-          out() << "Grad MaxAbs      " << progressBar(std::min(stats.grad_max * 1.0f, 100.0f), 25, false)
-              << " " << std::fixed << std::setprecision(6) << stats.grad_max;
-
-        if (const auto runtime_config = std::atomic_load(&runtime_config_)) {
-            const auto diagnostics = runtime_config->gradient_diagnostics.snapshot();
-            if (diagnostics.samples > 0) {
-                moveCursor(row++, 2);
-                clearLine();
-                out() << colorText("● GRADIENT DIAGNOSTICS", 95);
-
-                moveCursor(row++, 4);
-                clearLine();
-                out() << "Clip rate: " << std::fixed << std::setprecision(2)
-                      << diagnostics.clip_rate << "% | window=" << diagnostics.samples
-                      << "/256 | nonfinite=" << diagnostics.nonfinite;
-
-                moveCursor(row++, 4);
-                clearLine();
-                out() << "Grad norm median / p95: " << std::setprecision(6)
-                      << diagnostics.grad_norm_median << " / " << diagnostics.grad_norm_p95;
-
-                moveCursor(row++, 4);
-                clearLine();
-                out() << "Grad norm unclipped max: " << std::setprecision(6)
-                      << diagnostics.grad_norm_unclipped_max;
+        const auto progress = [&](const char* name, int current, int total) {
+            const float percent = 100.f * current / std::max(1, total);
+            const std::string label = std::string(name) + " " + std::to_string(current) + "/" + std::to_string(total) + " ";
+            const int bar_width = content_width - static_cast<int>(label.size()) - 9;
+            moveCursor(row++, content_col); clearLine();
+            out() << colorText(label, 33);
+            if (bar_width >= 4) out() << progressBar(percent, bar_width);
+            else out() << clipToWidth(std::to_string(percent).substr(0, 4) + "%",
+                                      std::max(0, content_width - static_cast<int>(label.size())));
+        };
+        progress("EPOCH", stats.current_epoch, stats.total_epochs);
+        progress("BATCH", stats.current_batch, stats.total_batches);
+        emit(std::string(size_t(content_width), '_'), 0, content_col);
+        if (show_brand_icon) {
+            for (size_t i = 0; i < icon_rows.size() && i < 6; ++i) {
+                moveCursor(1 + static_cast<int>(i), 2);
+                out() << icon_rows[i];
             }
         }
-
-        moveCursor(row++, 1);
-        clearLine();
-        out() << std::string(std::max(0, width - 2), '_');
-
-        // System Resources
-        moveCursor(row++, 2);
-        clearLine();
-        out() << colorText("● SYSTEM RESOURCES", 95);
-
-        moveCursor(row++, 4);
-        clearLine();
-        out() << "Memory: " << memoryBar(stats.memory_used_mb, 10240, 30);
-
-        moveCursor(row++, 4);
-        clearLine();
-        out() << "Allocator: " << colorText(std::to_string(stats.allocator_memory_mb) + " MB", 96);
-
-        moveCursor(row++, 4);
-        clearLine();
-        out() << "Freed this batch: " << colorText(std::to_string(stats.memory_freed_mb) + " MB", 92);
-
-        moveCursor(row++, 4);
-        clearLine();
-          out() << "Parameters: " << colorText(std::to_string(stats.total_params), 96)
-              << " (~" << std::fixed << std::setprecision(2)
-              << (stats.total_params * 2.0f / 1024.0f / 1024.0f / 1024.0f) << " GB)";
-
-        moveCursor(row++, 1);
-        clearLine();
-        out() << std::string(std::max(0, width - 2), '_');
-
-        // Training Info
-        moveCursor(row++, 2);
-        clearLine();
-        out() << colorText("● TRAINING INFO", 95);
-
-        moveCursor(row++, 4);
-        clearLine();
-        out() << "Learning Rate: " << colorText(std::to_string(stats.learning_rate), 93);
-
-        moveCursor(row++, 4);
-        clearLine();
-        {
-            const char* opt_name = "SGD";
-            if (stats.opt_type == 1) opt_name = "ADAM";
-            else if (stats.opt_type == 2) opt_name = "ADAMW";
-            else if (stats.opt_type == 3) opt_name = "LION";
-            else if (stats.opt_type == 4) opt_name = "ADAFACTOR";
-            else if (stats.opt_type == 5) opt_name = "RADAM";
-            else if (stats.opt_type == 6) opt_name = "NADAM";
-            else if (stats.opt_type == 7) opt_name = "RMSPROP";
-            else if (stats.opt_type == 8) opt_name = "LAMB";
-
-            std::stringstream ss;
-            ss << "Optimizer: " << opt_name
-               << " | step=" << stats.opt_step
-               << " | wd=" << std::fixed << std::setprecision(4) << stats.opt_weight_decay
-               << " | b1=" << std::fixed << std::setprecision(3) << stats.opt_beta1
-               << " b2=" << std::fixed << std::setprecision(3) << stats.opt_beta2
-               << " eps=" << std::scientific << std::setprecision(1) << stats.opt_eps;
-
-            out() << clipToWidth(ss.str(), std::max(0, width - 2));
-        }
-
-        moveCursor(row++, 4);
-        clearLine();
-        out() << "Timestep (t): " << colorText(std::to_string(stats.timestep).substr(0, 6), 96);
-
-        moveCursor(row++, 4);
-        clearLine();
-        out() << "Batch Time: " << colorText(std::to_string(stats.batch_time_ms) + " ms", 92);
-
-        moveCursor(row++, 4);
-        clearLine();
-        out() << "Speed: " << colorText(std::to_string(stats.batches_per_sec).substr(0, 5) + " batches/s", 92);
-
-        moveCursor(row++, 1);
-        clearLine();
-        out() << std::string(std::max(0, width - 2), '_');
-
-        // Logs (stdout/stderr redirigés) : afficher les dernières lignes sans dépasser.
-        const int footer_rows = 1;
-        const int log_title_rows = 1;
-        const int available = std::max(0, height - row - footer_rows - 1);
-        const int log_rows = std::max(0, std::min(6, available - log_title_rows));
-        if (available >= (log_title_rows + 1)) {
-            moveCursor(row++, 2);
-            clearLine();
-            out() << colorText("● LOGS", 95);
-
-            std::vector<std::string> tail;
-            {
-                std::lock_guard<std::mutex> lk(log_mutex_);
-                // Construire la liste (wrap) depuis la fin.
-                const int maxw = std::max(0, width - 6);
-                for (auto it = log_lines_.rbegin(); it != log_lines_.rend() && (int)tail.size() < log_rows; ++it) {
-                    auto wrapped = wrapToWidth(*it, maxw);
-                    // On veut les sous-lignes dans l'ordre (la dernière ligne en bas).
-                    for (auto wit = wrapped.rbegin(); wit != wrapped.rend() && (int)tail.size() < log_rows; ++wit) {
-                        tail.push_back(*wit);
-                    }
-                }
-                std::reverse(tail.begin(), tail.end());
-            }
-
-            for (int i = 0; i < log_rows; ++i) {
-                moveCursor(row++, 4);
-                clearLine();
-                if (i < (int)tail.size()) {
-                    out() << clipToWidth(tail[(size_t)i], std::max(0, width - 4));
-                }
-            }
-        }
-
-        // Footer
-        moveCursor(row++, 2);
-        clearLine();
-        const auto viz_state = static_cast<VizActionState>(
-            viz_action_state_.load(std::memory_order_relaxed));
-        if (safe_stop_pending_.load(std::memory_order_relaxed)) {
-            out() << colorText("Stopping safely: checkpoint in progress...", 93);
+        if (help_visible_.load(std::memory_order_relaxed)) {
+            for (const char* line : {"HTOP CONTROLS", "H: close help", "C: model configuration (Enter applies)",
+                    "G: model graph and detailed planner", "V: open Viz", "D: DebugJSON export",
+                    "M: all metrics and bars (arrows, PgUp/PgDn, Home/End)",
+                    "N: validation on/off", "S: encoder-decoder skips", "Tab / Up / Down: select live parameter",
+                    "Left / Right or - / +: change value", "K: KL on/off", "R: native parameters",
+                    "Ctrl+C: safe stop and checkpoint"}) emit(line);
+            for (int i = row; i <= height; ++i) { moveCursor(i, 1); clearLine(); }
             out() << std::flush;
             return;
         }
-        switch (viz_state) {
-            case VizActionState::Ready:
-                out() << colorText("[V] Open Viz", 96);
-                break;
-            case VizActionState::Opening:
-                out() << colorText("Viz: opening...", 93);
-                break;
-            case VizActionState::Active:
-                out() << colorText("Viz: active", 92);
-                break;
-            case VizActionState::Unavailable:
-                out() << colorText("Viz: unavailable", 91);
-                break;
-        }
-        out() << colorText("  |  [H] Help  [C] Config  [G] Graph  [D] DebugJSON  |  Ctrl+C: safe stop", 90);
-
-        const auto debug_status = std::atomic_load(&runtime_config_)->debugJsonStatus();
-        if (!debug_status.empty()) {
-            moveCursor(row++, 2);
-            clearLine();
-            out() << colorText(debug_status, 96);
-        }
-
-        // Effacer les lignes restantes pour éviter les artefacts
-        for (int i = row; i < height; ++i)
+        emit("LOSS METRICS", 95);
         {
-            moveCursor(i, 1);
-            clearLine();
+            std::ostringstream loss;
+            loss << "Current: " << std::setprecision(7) << stats.current_loss << "  Avg: " << stats.avg_loss;
+            emit(loss.str(), 93, 4);
         }
 
-        out() << std::flush;
+        // Native loss diagnostics are independent of model-specific telemetry.
+        // Always show them, even when the custom map contains thousands of
+        // component entries. Bars represent magnitude; signed values stay exact.
+        const std::vector<TerminalMetric> core_metrics{
+            {"MSE", stats.mse_loss, 1}, {"KL", stats.kl_divergence, 10},
+            {"KL beta", stats.kl_beta_effective, std::max(1e-12f, live_kl_beta_.load()) > 1e-12f ?
+                double(live_kl_beta_.load()) : 1.},
+            {"Wass.", stats.wasserstein, 1}, {"Entropy", stats.entropy_diff, 10},
+            {"Moments", stats.moment_mismatch, 5}, {"Spatial", stats.spatial_coherence, 1},
+            {"Temporal", stats.temporal_consistency, 1}};
+        const int metric_columns = width >= 76 ? 2 : 1;
+        const int metric_cell = std::max(1, (width - 8) / metric_columns);
+        for (size_t first = 0; first < core_metrics.size() && row < footer_row; first += metric_columns) {
+            moveCursor(row, 1); clearLine();
+            for (int column = 0; column < metric_columns && first + column < core_metrics.size(); ++column) {
+                const auto& metric = core_metrics[first + column];
+                std::ostringstream value;
+                value << std::setprecision(4) << std::defaultfloat << metric.value;
+                const int bar_width = std::max(1, std::min(22, metric_cell - 22));
+                moveCursor(row, 4 + column * metric_cell);
+                out() << std::left << std::setw(9) << metric.name;
+                const float amplitude = std::isfinite(metric.value) ?
+                    float(std::abs(metric.value) * 100. / metric.reference) : 0.f;
+                out() << progressBar(amplitude, bar_width, false) << ' '
+                      << clipToWidth(value.str(), std::max(1, metric_cell - 12 - bar_width));
+            }
+            ++row;
+        }
+
+        // Root component totals are authoritative. Per-layer machine telemetry
+        // remains available in Viz/the graph rather than flooding this overview.
+        auto components = MimirViz::componentUsages(stats.model_metrics);
+        std::vector<std::pair<std::string, MimirViz::ComponentUsage>> ordered_components(components.begin(), components.end());
+        std::stable_sort(ordered_components.begin(), ordered_components.end(), [](const auto& a, const auto& b) {
+            return a.second.timeMs() > b.second.timeMs();
+        });
+        std::vector<std::pair<std::string, double>> signals;
+        const auto telemetry = [](const std::string& name) {
+            return name.rfind("component_usage/", 0) == 0 || name.rfind("component_usage_detail/", 0) == 0;
+        };
+        const std::vector<std::string> priority{"epsilon_ratio", "epsilon_mse_ratio", "epsilon_cosine", "epsilon_rms",
+            "epsilon_zero_mse", "last_validation_epsilon_ratio", "last_validation_epsilon_mse_unweighted"};
+        for (const auto& name : priority) {
+            const auto found = stats.model_metrics.find(name);
+            if (found != stats.model_metrics.end()) signals.push_back(*found);
+        }
+        for (const auto& metric : stats.model_metrics)
+            if (!telemetry(metric.first) && std::find(priority.begin(), priority.end(), metric.first) == priority.end())
+                signals.push_back(metric);
+        if (stats.model_metrics.empty()) {
+            signals = {{"mse", stats.mse_loss}, {"KL", stats.kl_divergence}, {"Wasserstein", stats.wasserstein},
+                       {"entropy", stats.entropy_diff}, {"moments", stats.moment_mismatch},
+                       {"spatial", stats.spatial_coherence}, {"temporal", stats.temporal_consistency}};
+        }
+        const auto short_name = [](const std::string& name) {
+            if (name == "epsilon_mse_ratio" || name == "epsilon_ratio") return std::string("eps/zero");
+            if (name == "epsilon_cosine") return std::string("eps.cos");
+            if (name == "epsilon_rms") return std::string("eps.rms");
+            if (name == "epsilon_zero_mse") return std::string("zero.mse");
+            if (name == "last_validation_epsilon_ratio") return std::string("val.eps/zero");
+            if (name == "last_validation_epsilon_mse_unweighted") return std::string("val.eps.mse");
+            return name;
+        };
+        const int available = std::max(0, footer_row - row);
+        const auto debug_status = std::atomic_load(&runtime_config_)->debugJsonStatus();
+        const bool full_tail = height >= 32 && available >= 6 + (debug_status.empty() ? 0 : 1);
+        const int tail_rows = std::min(available, (full_tail ? 6 : 5) + (debug_status.empty() ? 0 : 1));
+        const int component_columns = width >= 76 && width < 120 ? 2 : 1;
+        const int max_component_rows = std::min<int>(height >= 40 ? 10 : 4,
+            ordered_components.empty() ? 0 : (ordered_components.size() + component_columns - 1) / component_columns + 1);
+        const int signal_budget = signals.empty() ? 0 : std::min(height >= 40 ? 8 : 5,
+            std::max(0, available - tail_rows - max_component_rows));
+        if (signal_budget > 0) {
+            emit("MODEL SIGNALS [M: all " + std::to_string(signals.size()) + "]", 95);
+            std::string line;
+            size_t shown = 0;
+            int lines_left = signal_budget - 1;
+            const int max_line = std::max(1, width - 5);
+            for (const auto& metric : signals) {
+                std::ostringstream item;
+                item << short_name(metric.first) << "=" << std::setprecision(5) << std::defaultfloat << metric.second;
+                const auto value = clipToWidth(item.str(), max_line);
+                if (!line.empty() && line.size() + value.size() + 2 > size_t(max_line)) {
+                    if (lines_left <= 0) break;
+                    emit(line, 0, 4); --lines_left; line.clear();
+                }
+                if (lines_left <= 0) break;
+                if (!line.empty()) line += "  ";
+                line += value; ++shown;
+            }
+            if (!line.empty() && lines_left > 0) emit(line, 0, 4);
+            (void)shown; // The M view retains every key and value, including details.
+        }
+        const int component_budget = std::min(max_component_rows, std::max(0, footer_row - row - tail_rows));
+        if (component_budget > 0) {
+            emit("COMPONENTS charge / ms / MiB [M: details]", 95);
+            double total_time = 0.;
+            for (const auto& component : ordered_components) total_time += component.second.timeMs();
+            const int slots = (component_budget - 1) * component_columns;
+            const int visible = std::min<int>(ordered_components.size(), slots - (int(ordered_components.size()) > slots ? 1 : 0));
+            const int cell_width = std::max(1, (width - 8) / component_columns);
+            for (int i = 0; i < std::max(0, visible); ++i) {
+                if (i % component_columns == 0) {moveCursor(row, 1);clearLine();}
+                const auto& component = ordered_components[size_t(i)];
+                const double percent = total_time > 0 ? component.second.timeMs() * 100. / total_time : 0.;
+                moveCursor(row, 4 + (i % component_columns) * cell_width);
+                std::ostringstream info;
+                if (component_columns == 2) {
+                    out() << std::left << std::setw(11) << clipToWidth(component.first, 10)
+                          << progressBar(float(percent), 4, false) << ' ';
+                    info << std::fixed << std::setprecision(0) << percent << "% "
+                         << component.second.timeMs() << "ms " << component.second.memoryBytes() / (1024. * 1024.) << 'M';
+                    out() << clipToWidth(info.str(), cell_width - 18);
+                } else {
+                    out() << std::left << std::setw(21) << clipToWidth(component.first, 20)
+                          << progressBar(float(percent), 8, false) << ' ';
+                    info << std::fixed << std::setprecision(1) << percent << "% F/B "
+                         << component.second.forward_ms << '/' << component.second.backward_ms << "ms RAM "
+                         << component.second.memoryBytes() / (1024. * 1024.) << "MiB";
+                    out() << clipToWidth(info.str(), cell_width - 32);
+                }
+                if (i % component_columns == component_columns - 1 || i + 1 == visible) ++row;
+            }
+            if (visible < int(ordered_components.size()) && slots > 0)
+                emit("+" + std::to_string(ordered_components.size() - std::max(0, visible)) + " components [M: all]", 90, 4);
+        }
+        {
+            if (row < footer_row) {
+                moveCursor(row, 1); clearLine();
+                const int cell = std::max(1, (width - 8) / 2);
+                const float gradients[] = {stats.grad_norm, stats.grad_max};
+                const char* labels[] = {"Grad L2 ", "Grad Max "};
+                for (int i = 0; i < 2; ++i) {
+                    moveCursor(row, 4 + i * cell);
+                    const int bar_width = std::max(1, std::min(12, cell - 21));
+                    out() << labels[i] << progressBar(std::isfinite(gradients[i]) ?
+                        std::abs(gradients[i]) * (i == 0 ? .1f : 1.f) : 0.f, bar_width, false) << ' ';
+                    std::ostringstream value; value << std::setprecision(4) << gradients[i];
+                    out() << clipToWidth(value.str(), std::max(1, cell - 12 - bar_width));
+                }
+                ++row;
+            }
+        }
+        if (full_tail) emit("SYSTEM RESOURCES", 95);
+        {
+            const double limit_mb = MemoryGuard::instance().getLimit() / (1024. * 1024.);
+            std::ostringstream memory;
+            memory << stats.memory_used_mb;
+            if (limit_mb > 0) memory << '/' << std::fixed << std::setprecision(0) << limit_mb;
+            memory << " MiB | alloc " << std::fixed << std::setprecision(1)
+                   << stats.allocator_memory_mb << " MiB | params " << stats.total_params;
+            if (row < footer_row) {
+                moveCursor(row++, 4); clearLine();
+                const int bar_width = std::max(1, std::min(10, width - 58));
+                out() << "RAM " << progressBar(limit_mb > 0 ? float(stats.memory_used_mb * 100. / limit_mb) : 0.f,
+                    bar_width, false) << ' ' << clipToWidth(memory.str(), std::max(1, width - 11 - bar_width));
+            }
+        }
+        emit("TRAINING INFO", 95);
+        {
+            std::ostringstream training;
+            const char* names[] = {"SGD", "ADAM", "ADAMW", "LION", "ADAFACTOR", "RADAM", "NADAM", "RMSPROP", "LAMB"};
+            training << "LR=" << std::scientific << std::setprecision(3) << stats.learning_rate
+                     << " | " << names[std::clamp(stats.opt_type, 0, 8)] << " step=" << stats.opt_step;
+            emit(training.str(), 93, 4);
+        }
+        {
+            std::ostringstream timing;
+            timing << "Batch " << stats.batch_time_ms << " ms | " << std::fixed << std::setprecision(2)
+                   << stats.batches_per_sec << " batch/s | t=" << std::setprecision(0) << stats.timestep;
+            emit(timing.str(), 0, 4);
+        }
+        if (!debug_status.empty()) emit(debug_status, 96);
+        const int log_rows = std::min(6, std::max(0, footer_row - row - 1));
+        if (log_rows > 0) {
+            emit("LOGS", 95);
+            std::vector<std::string> tail;
+            {
+                std::lock_guard<std::mutex> lock(log_mutex_);
+                const size_t count = std::min(log_lines_.size(), size_t(log_rows));
+                tail.assign(log_lines_.end() - count, log_lines_.end());
+            }
+            for (const auto& text : tail) emit(text, 0, 4);
+        }
+        for (int i = row; i < footer_row; ++i) { moveCursor(i, 1); clearLine(); }
+        moveCursor(footer_row, 2); clearLine();
+        std::string footer;
+        if (safe_stop_pending_.load()) footer = "Stopping safely: checkpoint in progress...";
+        else {
+            const auto state = static_cast<VizActionState>(viz_action_state_.load());
+            const char* action = state == VizActionState::Ready ? "[V] Open Viz" : state == VizActionState::Active ? "Viz: active" :
+                state == VizActionState::Opening ? "Viz: opening..." : "Viz: unavailable";
+            footer = "[M] Metrics | " + std::string(action) + " [H]Help [C]Config [G]Graph [D]JSON | Ctrl+C: stop";
+            if (width < 90) footer = "[M]Metrics [V]Viz [H]Help [C]Config [G]Graph | Ctrl+C: stop";
+        }
+        out() << colorText(clipToWidth(footer, std::max(0, width - 3)), 96) << std::flush;
     }
 
     // Appelé depuis un thread de capture stdout/stderr.

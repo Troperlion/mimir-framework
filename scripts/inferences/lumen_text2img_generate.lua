@@ -6,14 +6,20 @@ Help.auto_exit_help({
   script_path = "scripts/inferences/lumen_text2img_generate.lua",
   description = "Génération texte-image native depuis un checkpoint Lumen et son VAEConv.",
   options = {
-    "--checkpoint PATH : checkpoint Lumen raw_folder ou dossier contenant epoch_* (requis)",
+    "--checkpoint PATH : checkpoint Lumen raw_folder ou dossier contenant final/step_*/epoch_* (requis)",
     "--vae-checkpoint PATH : remplace le chemin du VAEConv enregistré dans le checkpoint",
+    "--text-causal-checkpoint PATH : remplace le chemin du CausalLM enregistré",
+    "--text-vae-checkpoint PATH : remplace le chemin du VAEText enregistré",
+    "--text-t5-checkpoint PATH : remplace le chemin du T5 enregistré",
     "--tokenizer PATH : tokenizer correspondant au vocabulaire entraîné (défaut: celui du checkpoint)",
     "--prompt TEXT : description de l'image",
-    "--seed N : graine (1337)", "--steps N : étapes de diffusion (30)",
+    "--seed N : graine (1337)", "--steps N : étapes de diffusion (défaut: sampling.steps du checkpoint, sinon 30)",
+    "--sampler NAME : remplace cfg.sampler (noms découverts via inspect_architectures.lua --samplers)",
+    "--scheduler NAME : remplace cfg.scheduler (catalogue natif --schedulers)",
+    "--sampler-eta N / --sampler-noise N / --scheduler-rho N : paramètres stochastiques et Karras (1 / 1 / 7)",
     "--guidance N : guidage (5)", "--out PATH : image PPM (lumen-output.ppm)",
     "--headless / --no-viz : génération unique en ligne de commande, sans panneau de réglages",
-    "Par défaut, si Viz est disponible : éditer prompt/seed/steps/guidance/sortie, puis cliquer Générer.",
+    "Par défaut, si Viz est disponible : éditer prompt/seed/steps/guidance/sortie et sélectionner sampler/scheduler, puis cliquer Générer.",
     "--vae-scale N : échelle latente positive, nécessaire au smoke test sans checkpoint",
     "--allow-untrained : autorise explicitement un débruiteur aléatoire pour un smoke test",
   },
@@ -57,7 +63,7 @@ end
 local opts = Args.parse(arg)
 local prompt = Args.get_str(opts, "prompt", "a cinematic portrait, detailed lighting")
 local seed = Args.get_int(opts, "seed", 1337)
-local steps = Args.get_int(opts, "steps", 30)
+local steps
 local guidance = Args.get_num(opts, "guidance", 5.0)
 local checkpoint = Args.get_str(opts, "checkpoint", "")
 local tokenizer = Args.get_str(opts, "tokenizer", "")
@@ -79,9 +85,29 @@ if checkpoint ~= "" then
 elseif not Args.get_bool(opts, "allow-untrained", false) then
   die("--checkpoint est requis (ou --allow-untrained pour un smoke test)")
 end
+local sampling_overrides={}
+for _,key in ipairs({"sampler","scheduler"}) do
+  if opts[key]~=nil then sampling_overrides[key]=Args.get_str(opts,key,nil) end
+end
+for flag,key in pairs({["sampler-eta"]="eta",["sampler-noise"]="noise_scale",["scheduler-rho"]="rho"}) do
+  if opts[flag]~=nil then sampling_overrides[key]=Args.get_num(opts,flag,nil) end
+end
+local sampling
+if Mimir.Sampling and type(Mimir.Sampling.select)=="function" then
+  local err;sampling,err=Mimir.Sampling.select(cfg,sampling_overrides)
+  if not sampling then die(err or "sélection de sampling invalide") end
+else
+  sampling={sampler=cfg.sampler or "ddim",scheduler=cfg.scheduler or "normal",steps=30}
+  for k,v in pairs(sampling_overrides) do sampling[k]=v end
+end
+print("[lumen_text2img] sampler="..sampling.sampler.." scheduler="..sampling.scheduler)
+steps = Args.get_int(opts, "steps", sampling.steps or 30)
 local saved_cfg = {}
 for key, value in pairs(cfg) do saved_cfg[key] = value end
+cfg.sampler=sampling.sampler
+cfg.scheduler=sampling.scheduler
 if tokenizer == "" then tokenizer = "checkpoint/base_tokenizer/tokenizer.json" end
+if seed < -2147483648 or seed > 2147483647 then die("--seed doit être un entier int32") end
 if steps < 1 then die("--steps doit être positif") end
 if guidance ~= guidance or guidance < 0 or guidance == math.huge then die("--guidance doit être fini et positif ou nul") end
 
@@ -92,6 +118,9 @@ cfg.latent_w = Args.get_int(opts, "latent-w", cfg.latent_w)
 cfg.latent_h = Args.get_int(opts, "latent-h", cfg.latent_h)
 cfg.latent_c = Args.get_int(opts, "latent-c", cfg.latent_c)
 cfg.vae_checkpoint = Args.get_str(opts, "vae-checkpoint", cfg.vae_checkpoint or "")
+for _, key in ipairs({"text_causal_checkpoint", "text_vae_checkpoint", "text_t5_checkpoint"}) do
+  cfg[key] = Args.get_str(opts, key:gsub("_", "-"), cfg[key] or "")
+end
 cfg.vae_base_channels = Args.get_int(opts, "vae-base-channels", cfg.vae_base_channels or 16)
 cfg.vae_stochastic_latent = Args.get_bool(opts, "vae-stochastic-latent",
   cfg.vae_stochastic_latent ~= false)
@@ -121,7 +150,7 @@ cfg.mlp_ratio = Args.get_num(opts, "mlp-ratio", cfg.mlp_ratio)
 cfg.seed = seed
 if checkpoint ~= "" then
   for key, value in pairs(saved_cfg) do
-    if key ~= "seed" and key ~= "vae_checkpoint" and cfg[key] ~= value then
+    if key ~= "seed" and key ~= "sampler" and key ~= "scheduler" and not key:match("_checkpoint$") and cfg[key] ~= value then
       die("configuration incompatible avec le checkpoint: " .. key)
     end
   end
@@ -146,6 +175,21 @@ if resolved_vae_checkpoint ~= cfg.vae_checkpoint then
   print("[lumen_text2img] checkpoint VAE résolu: " .. resolved_vae_checkpoint)
   cfg.vae_checkpoint = resolved_vae_checkpoint
 end
+-- Imported text layers are rebuilt before the complete Lumen weights are loaded.
+-- Resolve run directories exactly as training does, including moved checkpoints.
+for _, key in ipairs({"text_causal_checkpoint", "text_vae_checkpoint", "text_t5_checkpoint"}) do
+  if cfg[key] ~= "" then
+    local resolved = Checkpoint.resolve_dir(cfg[key])
+    if not resolved then die(key .. " ne contient aucun checkpoint exploitable: " .. cfg[key]) end
+    cfg[key] = resolved
+  end
+end
+if checkpoint ~= "" then print("[lumen_text2img] checkpoint Lumen: " .. checkpoint) end
+print("[lumen_text2img] VAEConv: " .. cfg.vae_checkpoint)
+for _, key in ipairs({"text_causal_checkpoint", "text_vae_checkpoint", "text_t5_checkpoint"}) do
+  if cfg[key] ~= "" then print("[lumen_text2img] " .. key .. ": " .. cfg[key]) end
+end
+
 if cfg.patch_size < 1 or cfg.latent_w % cfg.patch_size ~= 0 or
     cfg.latent_h % cfg.patch_size ~= 0 then
   die("--patch-size doit diviser exactement --latent-w et --latent-h")
@@ -175,14 +219,20 @@ local ok_allocate, allocate_err = Mimir.Model.allocate_params()
 check(ok_allocate, allocate_err, "Model.allocate_params")
 
 if checkpoint ~= "" then
+  local migrate_legacy_graph = (tonumber(saved_cfg.architecture_version) or 0) < 7
   local ok_load, load_err = Mimir.Serialization.load(checkpoint, "raw_folder", {
     load_tokenizer = false,
     load_encoder = false,
     load_optimizer = false,
-    strict_mode = true,
+    strict_mode = not migrate_legacy_graph,
+    load_layer_metadata = not migrate_legacy_graph,
+    apply_model_config = not migrate_legacy_graph,
     validate_checksums = true,
   })
   check(ok_load, load_err, "Serialization.load")
+  if migrate_legacy_graph then
+    print("[lumen_text2img] migration Lumen vers v7 : contexte et timestep normalisés, branches contrôlées ; les nouveaux paramètres nécessitent une reprise d'entraînement")
+  end
 else
   local ok_init, init_err = Mimir.Model.init_weights("xavier", seed)
   check(ok_init, init_err, "Model.init_weights")
@@ -190,20 +240,27 @@ else
     "utiliser OMP_NUM_THREADS=1 pour un smoke test bit-reproductible\n")
 end
 
+if Mimir.Sampling and type(Mimir.Sampling.configure)=="function" then
+  check(Mimir.Sampling.configure(sampling),nil,"Sampling.configure(inference)")
+end
+
 local function generate(settings)
+  local selected={};for k,v in pairs(sampling)do selected[k]=v end
+  selected.sampler=settings.sampler or selected.sampler
+  selected.scheduler=settings.scheduler or selected.scheduler
   local pixels, width_or_error, height, channels =
-    Mimir.Model.lumen_text2img(settings.prompt, settings.seed, settings.steps, settings.guidance)
+    Mimir.Model.lumen_text2img(settings.prompt, settings.seed, settings.steps, settings.guidance, selected)
   if type(pixels) ~= "table" then die(width_or_error or "génération impossible") end
 
   FS.mkdir_p(FS.dirname(settings.output))
   local ok_write, write_err = write_ppm(settings.output, pixels, width_or_error, height, channels)
   if not ok_write then die("écriture PPM: " .. tostring(write_err)) end
-  print(string.format("[lumen_text2img] image écrite: %s (%dx%dx%d, seed=%d)",
-    settings.output, width_or_error, height, channels, settings.seed))
+  print(string.format("[lumen_text2img] image écrite: %s (%dx%dx%d, seed=%d, sampler=%s, scheduler=%s)",
+    settings.output, width_or_error, height, channels, settings.seed,selected.sampler,selected.scheduler))
   return pixels, width_or_error, height, channels
 end
 
-local settings = {prompt=prompt,seed=seed,steps=steps,guidance=guidance,output=output}
+local settings = {prompt=prompt,seed=seed,steps=steps,guidance=guidance,output=output,sampler=sampling.sampler,scheduler=sampling.scheduler}
 local InferenceUI = dofile(ROOTWORK.."/scripts/modules/lumen_inference_ui.lua")
 local handled, viz_reason = InferenceUI.run(settings, generate, {
   disabled=Args.get_bool(opts,"headless",false) or not Args.get_bool(opts,"viz",true),

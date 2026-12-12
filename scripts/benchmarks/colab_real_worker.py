@@ -6,6 +6,11 @@ import sys
 import time
 import traceback
 
+from colab_real_math import OPTIMIZERS, RECON_LOSSES, TensorMath, reconstruction_loss, optimizer_update, optimizer_state
+
+
+_CONFIGURED_FRAMEWORKS=set()
+
 
 def rss_mib():
     # Resident host memory, never an allocator counter or VRAM estimate.
@@ -27,12 +32,16 @@ def make_adapter(framework, backend, config, initial):
     import numpy as np
     h=config['hidden'];lr=config['lr']
     name=config.get('optimizer','sgd');wd=config.get('weight_decay',0.)
-    if name not in ('sgd','adam','adamw'):raise ValueError(name)
+    if name not in OPTIMIZERS:raise ValueError(name)
+    loss_name=config.get('recon_loss','mse')
+    if loss_name not in RECON_LOSSES:raise ValueError(loss_name)
     if framework=='pytorch':
         if backend=='tpu':os.environ['PJRT_DEVICE']='TPU'
         import torch
         torch.set_num_threads(int(os.environ.get('OMP_NUM_THREADS','1')))
-        torch.set_num_interop_threads(1)
+        if 'pytorch' not in _CONFIGURED_FRAMEWORKS:
+            torch.set_num_interop_threads(1)
+            _CONFIGURED_FRAMEWORKS.add('pytorch')
         torch.set_float32_matmul_precision('highest')
         torch.backends.cuda.matmul.allow_tf32=False;torch.backends.cudnn.allow_tf32=False
         xm=None
@@ -47,11 +56,19 @@ def make_adapter(framework, backend, config, initial):
         else:device=torch.device('cpu')
         class Adapter:
             mode='torch.nn.Sequential + autograd + '+name
+            optimizer_implementation=({'sgd':'torch.optim.SGD','adam':'torch.optim.Adam','adamw':'torch.optim.AdamW','rmsprop':'torch.optim.RMSprop'}.get(name,'comparable tensor equations (Mimir variant)'))
             version=torch.__version__
             device_name=str(device)
             def __init__(self):
                 self.model=torch.nn.Sequential(torch.nn.Linear(784,h),torch.nn.ReLU(),torch.nn.Linear(h,10)).to(device)
-                self.optimizer=({'sgd':torch.optim.SGD,'adam':torch.optim.Adam,'adamw':torch.optim.AdamW}[name])(self.model.parameters(),lr=lr,weight_decay=wd,**({} if name=='sgd' else dict(betas=(.9,.999),eps=1e-8)))
+                if loss_name=='bce':self.model.append(torch.nn.Sigmoid())
+                self.math=TensorMath('torch')
+                if name in ('sgd','adam','adamw','rmsprop'):
+                    options=dict(lr=lr,weight_decay=wd if name=='adamw' else 0.)
+                    if name in ('adam','adamw'):options.update(betas=(config.get('beta1',.9),config.get('beta2',.999)),eps=config.get('eps',1e-8))
+                    if name=='rmsprop':options.update(alpha=config.get('rmsprop_alpha',.99),eps=config.get('eps',1e-8),momentum=0.,centered=False)
+                    self.optimizer=({'sgd':torch.optim.SGD,'adam':torch.optim.Adam,'adamw':torch.optim.AdamW,'rmsprop':torch.optim.RMSprop}[name])(self.model.parameters(),**options)
+                else:self.optimizer=None
                 if any(p.device.type!=device.type for p in self.model.parameters()):raise RuntimeError('Wrong parameter device')
                 self.reset()
             def allocation(self):
@@ -62,11 +79,20 @@ def make_adapter(framework, backend, config, initial):
             def reset(self):
                 with torch.no_grad():
                     for p,v in zip(self.model.parameters(),initial):p.copy_(torch.from_numpy(v.copy()).to(device))
-                self.optimizer.state.clear();self.optimizer.zero_grad(set_to_none=True);self.sync()
+                if self.optimizer is not None:self.optimizer.state.clear()
+                self.state=None;self.step=0;self.model.zero_grad(set_to_none=True);self.sync()
             def train(self,x,y,probe=False):
-                self.model.train();self.optimizer.zero_grad(set_to_none=True)
+                self.model.train();self.model.zero_grad(set_to_none=True)
                 xx=torch.from_numpy(x).to(device);yy=torch.from_numpy(y).to(device)
-                out=self.model(xx);loss=((out-yy)**2).mean();loss.backward();self.optimizer.step();self.sync()
+                out=self.model(xx);loss=reconstruction_loss(out,yy,config,self.math);loss.backward()
+                if self.optimizer is not None:self.optimizer.step()
+                else:
+                    self.step+=1
+                    with torch.no_grad():
+                        parameters=list(self.model.parameters())
+                        updated,self.state=optimizer_update(parameters,[p.grad for p in parameters],self.state,config,self.step,self.math)
+                        for parameter,value in zip(parameters,updated):parameter.copy_(value)
+                self.sync()
                 return float(loss.detach().cpu()),out.detach().cpu().numpy() if probe else None
             def predict(self,x):
                 self.model.eval()
@@ -80,31 +106,31 @@ def make_adapter(framework, backend, config, initial):
         jax.config.update('jax_default_matmul_precision','highest')
         wanted={'cpu':'cpu','cuda':'gpu','tpu':'tpu'}[backend];device=jax.devices(wanted)[0]
         if device.platform!=wanted:raise RuntimeError('Wrong JAX device')
-        def forward(p,x):return jax.nn.relu(x@p[0].T+p[1])@p[2].T+p[3]
-        def train(p,m,v,step,x,y):
+        math=TensorMath('jax')
+        def forward(p,x):
+            out=jax.nn.relu(x@p[0].T+p[1])@p[2].T+p[3]
+            return jax.nn.sigmoid(out) if loss_name=='bce' else out
+        def train(p,state,step,x,y):
             def objective(v):
-                out=forward(v,x);return jnp.mean((out-y)**2),out
+                out=forward(v,x);return reconstruction_loss(out,y,config,math),out
             (loss,out),grads=jax.value_and_grad(objective,has_aux=True)(p)
             step=step+1
-            if name=='sgd':updated=tuple(a-lr*g for a,g in zip(p,grads))
-            else:
-                m=tuple(.9*a+.1*g for a,g in zip(m,grads))
-                v=tuple(.999*a+.001*g*g for a,g in zip(v,grads))
-                updated=tuple(a*(1-lr*wd)-lr*(mm/(1-.9**step))/(jnp.sqrt(vv/(1-.999**step))+1e-8) for a,mm,vv in zip(p,m,v))
-            return updated,m,v,step,loss,out
+            updated,state=optimizer_update(p,grads,state,config,step,math)
+            return tuple(updated),state,step,loss,out
         compiled_train=jax.jit(train);compiled_predict=jax.jit(forward)
         class Adapter:
             mode='JAX persistent parameter pytree + jit(value_and_grad) + '+name
+            optimizer_implementation='comparable tensor equations (Mimir variant)'
             version=jax.__version__;device_name=str(device)
             def allocation(self):
                 return allocation_probe(lambda:jax.device_put(np.ones(4*1024*1024,np.float32),device),jax.block_until_ready)
             def __init__(self):self.reset()
             def reset(self):
                 self.p=tuple(jax.device_put(v.copy(),device) for v in initial);jax.block_until_ready(self.p)
-                self.m=tuple(jnp.zeros_like(p) for p in self.p) if name!='sgd' else ();self.v=tuple(jnp.zeros_like(p) for p in self.p) if name!='sgd' else ();self.step=jax.device_put(0,device)
-                jax.block_until_ready((self.p,self.m,self.v,self.step))
+                self.state=optimizer_state(self.p,config,math);self.step=jax.device_put(0,device)
+                jax.block_until_ready((self.p,self.state,self.step))
             def train(self,x,y,probe=False):
-                self.p,self.m,self.v,self.step,loss,out=compiled_train(self.p,self.m,self.v,self.step,jax.device_put(x,device),jax.device_put(y,device))
+                self.p,self.state,self.step,loss,out=compiled_train(self.p,self.state,self.step,jax.device_put(x,device),jax.device_put(y,device))
                 jax.block_until_ready((self.p,loss))
                 return float(loss),np.asarray(out) if probe else None
             def predict(self,x):
@@ -116,8 +142,10 @@ def make_adapter(framework, backend, config, initial):
     if framework=='tensorflow':
         import tensorflow as tf
         tf.config.set_soft_device_placement(False)
-        tf.config.threading.set_intra_op_parallelism_threads(int(os.environ.get('OMP_NUM_THREADS','1')))
-        tf.config.threading.set_inter_op_parallelism_threads(1)
+        if 'tensorflow' not in _CONFIGURED_FRAMEWORKS:
+            tf.config.threading.set_intra_op_parallelism_threads(int(os.environ.get('OMP_NUM_THREADS','1')))
+            tf.config.threading.set_inter_op_parallelism_threads(1)
+            _CONFIGURED_FRAMEWORKS.add('tensorflow')
         tf.config.experimental.enable_tensor_float_32_execution(False)
         strategy=None
         if backend=='tpu':
@@ -133,7 +161,9 @@ def make_adapter(framework, backend, config, initial):
                 for d in tf.config.list_physical_devices('GPU'):tf.config.experimental.set_memory_growth(d,True)
             scope=tf.device('/GPU:0' if backend=='cuda' else '/CPU:0')
         with scope:
-            model=tf.keras.Sequential([tf.keras.Input(shape=(784,)),tf.keras.layers.Dense(h,activation='relu'),tf.keras.layers.Dense(10)])
+            model=tf.keras.Sequential([tf.keras.Input(shape=(784,)),tf.keras.layers.Dense(h,activation='relu'),tf.keras.layers.Dense(10,activation='sigmoid' if loss_name=='bce' else None)])
+            math=TensorMath('tensorflow')
+            native_optimizer=name in ('sgd','adam','adamw')
             # Keras uses epsilon-hat; correct it each step to match Algorithm 1.
             class ComparableAdam(tf.keras.optimizers.Adam):
                 def update_step(self,gradient,variable,learning_rate):
@@ -141,15 +171,29 @@ def make_adapter(framework, backend, config, initial):
                     self.epsilon=original*tf.sqrt(1-tf.pow(tf.cast(self.beta_2,variable.dtype),tf.cast(self.iterations+1,variable.dtype)))
                     try:return super().update_step(gradient,variable,learning_rate)
                     finally:self.epsilon=original
-            optimizer=(tf.keras.optimizers.SGD(learning_rate=lr) if name=='sgd' else
-                       ComparableAdam(learning_rate=lr,beta_1=.9,beta_2=.999,epsilon=1e-8,weight_decay=wd if name=='adamw' else None))
-            optimizer.build(model.trainable_variables)
+            if native_optimizer:
+                optimizer=(tf.keras.optimizers.SGD(learning_rate=lr) if name=='sgd' else
+                           ComparableAdam(learning_rate=lr,beta_1=config.get('beta1',.9),beta_2=config.get('beta2',.999),epsilon=config.get('eps',1e-8),weight_decay=wd if name=='adamw' else None))
+                optimizer.build(model.trainable_variables)
+            else:
+                iterations=tf.Variable(0,dtype=tf.int64,trainable=False)
+                moments=[tuple(tf.Variable(v,trainable=False) if v is not None else None for v in pair)
+                         for pair in optimizer_state(model.trainable_variables,config,math)]
+                optimizer=None
         wanted='TPU' if backend=='tpu' else 'GPU' if backend=='cuda' else 'CPU'
         if backend!='tpu' and any(wanted not in v.value.device.upper() for v in model.trainable_variables):raise RuntimeError('Wrong TensorFlow parameter device')
         def train(x,y):
             with tf.GradientTape() as tape:
-                out=model(x,training=True);loss=tf.reduce_mean(tf.square(out-y))
-            optimizer.apply_gradients(zip(tape.gradient(loss,model.trainable_variables),model.trainable_variables))
+                out=model(x,training=True);loss=reconstruction_loss(out,y,config,math)
+            gradients=tape.gradient(loss,model.trainable_variables)
+            if native_optimizer:optimizer.apply_gradients(zip(gradients,model.trainable_variables))
+            else:
+                updated,new_moments=optimizer_update(model.trainable_variables,gradients,moments,config,tf.cast(iterations+1,tf.float32),math)
+                for parameter,value in zip(model.trainable_variables,updated):parameter.assign(value)
+                for pair,values in zip(moments,new_moments):
+                    for variable,value in zip(pair,values):
+                        if variable is not None:variable.assign(value)
+                iterations.assign_add(1)
             return loss,out
         def predict(x):return model(x,training=False)
         if strategy:
@@ -168,6 +212,7 @@ def make_adapter(framework, backend, config, initial):
         class Adapter:
             mode='Keras Sequential + tf.function/GradientTape + '+name+(' + TPUStrategy' if strategy else '')
             version=tf.__version__;device_name=wanted
+            optimizer_implementation='keras.optimizers (Adam epsilon corrected)' if native_optimizer else 'comparable tensor equations (Mimir variant)'
             def allocation(self):
                 def allocate():
                     if strategy:
@@ -183,8 +228,14 @@ def make_adapter(framework, backend, config, initial):
             def __init__(self):self.placement_checked=False;self.reset()
             def reset(self):
                 model.set_weights([initial[0].T,initial[1],initial[2].T,initial[3]])
-                for variable in optimizer.variables:
-                    if variable is not optimizer.learning_rate:variable.assign(tf.zeros_like(variable))
+                if native_optimizer:
+                    for variable in optimizer.variables:
+                        if variable is not optimizer.learning_rate:variable.assign(tf.zeros_like(variable))
+                else:
+                    iterations.assign(0)
+                    for pair in moments:
+                        for variable in pair:
+                            if variable is not None:variable.assign(tf.zeros_like(variable))
             def train(self,x,y,probe=False):
                 xx,yy=tf.convert_to_tensor(x),tf.convert_to_tensor(y)
                 loss,out=compiled_train(xx,yy)
@@ -194,7 +245,7 @@ def make_adapter(framework, backend, config, initial):
                     if not any('TPU' in node.op or '_tpu_replicate' in node.attr for node in nodes):raise RuntimeError('TPU execution graph proof missing')
                     self.placement_checked=True
                 # Reading iterations after the compiled update is a completion barrier.
-                _=optimizer.iterations.numpy()
+                _=(optimizer.iterations if native_optimizer else iterations).numpy()
                 return float(local(loss).numpy()),local(out).numpy() if probe else None
             def predict(self,x):
                 out=local(compiled_predict(tf.convert_to_tensor(x)))
@@ -223,7 +274,9 @@ def main(framework,backend,config_path,result_path):
     initialization_s=time.perf_counter()-started
     report=dict(framework=framework,backend=backend,case=config['case'],status='measured',
                 mode=adapter.mode,version=adapter.version,device=adapter.device_name,
-                initialization_s=initialization_s,optimizer=config.get('optimizer','sgd'),loss='mean squared error over batch*10')
+                initialization_s=initialization_s,optimizer=config.get('optimizer','sgd'),
+                recon_loss=config.get('recon_loss','mse'),optimizer_implementation=adapter.optimizer_implementation,
+                loss_reduction='mean over batch rows' if config.get('recon_loss')=='ce' else 'mean over batch*10')
     report.update(data_allocation_s=data_allocation_s,rss_after_initialization_mib=rss_mib())
     report.update(adapter.allocation())
     report['allocation_probe_device']=adapter.device_name
@@ -233,6 +286,12 @@ def main(framework,backend,config_path,result_path):
     report['cold_step_ms']=(time.perf_counter()-started)*1000
     flat=np.concatenate([v.ravel() for v in adapter.parameters()]);indices=config['probe_indices']
     report.update(first_loss=first_loss,first_prediction=first_prediction.ravel().tolist(),first_parameter_probe=flat[indices].tolist())
+    report['verification_losses']=[first_loss]
+    report['verification_parameter_probes']=[flat[indices].tolist()]
+    for _ in range(1,config.get('verification_steps',8)):
+        verified_loss,_=adapter.train(first_x,first_y)
+        report['verification_losses'].append(verified_loss)
+        report['verification_parameter_probes'].append(np.concatenate([v.ravel() for v in adapter.parameters()])[indices].tolist())
     adapter.reset()
     # Compile inference before timed training; this warmup never changes weights.
     started=time.perf_counter();adapter.predict(first_x)

@@ -2,7 +2,7 @@
 #include "locomotion.hpp"
 namespace arcade {
 inline void annotorSkeletonTests(){
-    const auto file=fs::path(MIMIR_ARCADE_DIR).parent_path()/"personnage_exemple.json";const auto original=readJson(file);
+    const auto file=fs::path(MIMIR_ARCADE_DIR)/"assets/biped.json";const auto original=readJson(file);
     auto source=readAnnotorSkeleton(file,"personnage_1");ArticulatedWorld w(Morphology::Biped,source);w.reset(42);
     require(w.fromAnnotor() && w.position.size()==20 && w.bones.size()==19 && w.joints.size()==18 && w.motorJoints.size()==15,"Structure humaine Annotor non respectee");
     require(w.pointNames[w.rootIndex]=="bassin" && w.pointNames[w.trunkIndex]=="torse" && w.pointNames[w.headIndex]=="tête" && w.feet.size()==2,"Roles et references Annotor perdus");

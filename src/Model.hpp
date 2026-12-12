@@ -14,6 +14,7 @@
 #include "Tokenizer.hpp"
 #include "Encoder.hpp"
 #include "Autograd.hpp"   // Pour la structure Gradients
+#include "viz/ComponentUsage.hpp"
 #include "SkipConnectionControl.hpp"
 #include "LiveModelConfig.hpp"
 #include "Layers.hpp"      // Pour la structure Layer
@@ -182,6 +183,14 @@ public:
 
     Model();
     virtual ~Model();
+    // Owned CPU buffers and measured host layer execution, without faulting weights in.
+    virtual MimirViz::ComponentUsages componentUsage() const;
+    virtual MimirViz::ComponentUsages componentUsageDetails() const;
+protected:
+    MimirViz::ComponentUsages collectComponentUsage(bool detailed) const;
+public:
+    std::vector<double> component_forward_ms_, component_backward_ms_;
+    bool component_usage_accumulate_=false;
 
     // Freeze/unfreeze parameters: when frozen, any training operation that would
     // mutate params/gradients (backward/optimizer/weight init) is blocked.
@@ -334,6 +343,12 @@ public:
     // Par défaut: désactivés (retournent false / ne modifient rien).
     virtual bool InitVizTips();
     virtual bool UpdateVizTips(const Layer& layer, VizFrame& frame);
+    // Borrow the output already produced by the runtime. In particular, a
+    // fused suffix may not materialize its input in TensorStore.
+    virtual bool UpdateVizTips(const Layer& layer, VizFrame& frame, const std::vector<float>& output) {
+        (void)output;
+        return UpdateVizTips(layer,frame);
+    }
 
     enum class TrainStepMode {
         Optimize,

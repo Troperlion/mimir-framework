@@ -1,3 +1,5 @@
+#include "runtimes/FusionOperations.hpp"
+#include "runtimes/BackwardStagePool.hpp"
 #include "runtimes/cpu/FiniteCheckDispatch.hpp"
 #include "runtimes/RuntimeRouter.hpp"
 #include "runtimes/cpu/CpuRuntime.hpp"
@@ -10,6 +12,8 @@
 #include <cmath>
 #include <cstddef>
 #include <array>
+#include <optional>
+#include <typeinfo>
 #include <algorithm>
 
 namespace {
@@ -553,14 +557,22 @@ bool RuntimeRouter::dispatchBackwardLayer(
         }
 
         std::vector<std::vector<float>> local_grad_inputs;
-        Layer disposable;
+        std::optional<Mimir::BackwardStaging::Pool::Lease> stage;
         Layer* target=&layer;
-        if(ranking.calibrated){disposable=layer;target=&disposable;}
+        if(ranking.calibrated){
+            stage.emplace();
+            // A final native CPU runtime cannot be impersonated by name() or
+            // an overriding plugin. Other runtimes retain the full clone.
+            const bool borrow_weights=layer.weight_block && (!layer.weights.empty() || !layer.bias.empty()) &&
+                typeid(*rt)==typeid(CpuRuntime);
+            stage->copyFrom(layer,borrow_weights);
+            target=&stage->layer();
+        }
         if (rt->backwardLayerWithContext(inputs, grad_outputs, local_grad_inputs, *target, training, context) &&
             (layer.type_enum == LayerType::Constant || !local_grad_inputs.empty()) &&
             (!ranking.calibrated || (Mimir::RuntimeChecks::allFiniteDispatched(target->grad_weights.data(),target->grad_weights.size()) && Mimir::RuntimeChecks::allFiniteDispatched(target->grad_bias.data(),target->grad_bias.size()))) &&
             tensorsAreFinite(local_grad_inputs)) {
-            if(ranking.calibrated){layer.grad_weights=std::move(disposable.grad_weights);layer.grad_bias=std::move(disposable.grad_bias);}
+            if(stage)stage->commitGradients(layer);
             grad_inputs = std::move(local_grad_inputs);
             if (selected_runtime) *selected_runtime = rt;
             return true;
@@ -590,13 +602,26 @@ bool RuntimeRouter::dispatchBranchMerge(const std::vector<float>& left,
 
 bool RuntimeRouter::dispatchPointwiseForward(const std::vector<const Layer*>& chain,
     const std::vector<float>& input,std::vector<std::vector<float>>& outputs,bool retain,
-    AbstractRuntime** selected,bool training,Mimir::DType dtype) const {
+    AbstractRuntime** selected,bool training,Mimir::DType dtype,const std::vector<const std::vector<float>*>* producer_inputs) const {
     if(selected)*selected=nullptr;
     ensureActivatedAndComposed();
     if(!Mimir::RuntimeChecks::allFiniteDispatched(input.data(),input.size()))return false;
+    const std::vector<const std::vector<float>*> first_inputs=producer_inputs?*producer_inputs:std::vector<const std::vector<float>*>{&input};
+    for(auto* tensor:first_inputs)if(!tensor || !Mimir::RuntimeChecks::allFiniteDispatched(tensor->data(),tensor->size()))return false;
     namespace Fusion=Mimir::Planning::FusionCalibration;
+    if(!Mimir::Planning::Calibration::enabled() && dtype==Mimir::DType::F32 && chain.size()>1 &&
+       chain.front()->type_enum==LayerType::Linear) {
+        for(auto* runtime:runtime_priority_)if(runtime && runtime->isInitialized() &&
+            std::string(runtime->name())=="CPU" && !runtime->config().disabled &&
+            runtimeCapabilityIsNative(runtime->queryPointwiseFusionCapability(chain,false,training))) {
+            if(!runtime->producerFusionForward(chain,first_inputs,outputs,retain,training) || !tensorsAreFinite(outputs))return false;
+            if(selected)*selected=runtime;
+            return true;
+        }
+        return false;
+    }
     Fusion::Request request;request.layers=chain;request.input=&input;request.training=training;
-    request.retain=retain;request.dtype=dtype;request.generation=optimizer_routing_generation_;
+    request.producer_inputs=first_inputs;request.retain=retain;request.dtype=dtype;request.generation=optimizer_routing_generation_;
     for(auto* rt:runtime_priority_)if(rt && rt->isInitialized() && !rt->config().disabled)request.available.push_back(rt);
     auto ordinary=[&](Fusion::Buffers& result) {
         const std::vector<float>* value=&input;
@@ -604,7 +629,7 @@ bool RuntimeRouter::dispatchPointwiseForward(const std::vector<const Layer*>& ch
         result.clear();if(retain)result.reserve(chain.size());
         for(const auto* layer:chain) {
             Fusion::Buffers next;
-            if(!dispatchForwardLayer({value},next,*layer,training) || next.size()!=1)return false;
+            if(!dispatchForwardLayer(layer==chain.front()?first_inputs:std::vector<const std::vector<float>*>{value},next,*layer,training) || next.size()!=1)return false;
             if(retain){result.push_back(std::move(next[0]));value=&result.back();}
             else {current=std::move(next[0]);value=&current;}
         }
@@ -627,7 +652,7 @@ bool RuntimeRouter::dispatchPointwiseForward(const std::vector<const Layer*>& ch
         for(size_t i=1;i<candidates.size();++i) {
             auto* rt=candidates[i].runtime;
             candidates[i].execute=[&,rt](Fusion::Buffers& result) {
-                return rt->pointwiseFusionForward(chain,input,result,retain,training) && tensorsAreFinite(result);
+                return rt->producerFusionForward(chain,first_inputs,result,retain,training) && tensorsAreFinite(result);
             };
         }
         decision=Fusion::select(request,candidates);
@@ -635,12 +660,13 @@ bool RuntimeRouter::dispatchPointwiseForward(const std::vector<const Layer*>& ch
     if(!decision.measured)return false;
     Fusion::Buffers result;
     if(!decision.fused) {
+        if(Fusion::nativeSelectionOnly)return false;
         if(!ordinary(result) || result.empty() || !tensorsAreFinite(result))return false;
         outputs=std::move(result);return true;
     }
     if(!decision.runtime)return false;
     Mimir::Planning::ExecutionPolicy::CpuScope cpu_scope(decision.cpu_workers);
-    if(!decision.runtime->pointwiseFusionForward(chain,input,result,retain,training) ||
+    if(!decision.runtime->producerFusionForward(chain,first_inputs,result,retain,training) ||
         result.empty() || !tensorsAreFinite(result)) {Fusion::invalidate(decision.key);return false;}
     outputs=std::move(result);if(selected)*selected=decision.runtime;return true;
 }
@@ -714,6 +740,7 @@ bool RuntimeRouter::dispatchPointwiseBackward(const std::vector<const Layer*>& c
     }
     if(!decision.measured)return false;
     if(!decision.fused) {
+        if(Fusion::nativeSelectionOnly)return false;
         Fusion::Buffers output;
         if(!ordinary(output) || output.size()!=1 || !tensorsAreFinite(output))return false;
         result=std::move(output[0]);return true;

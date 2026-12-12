@@ -1,6 +1,8 @@
 # État réel du projet
 
 Cette page présente les capacités du checkout Mímir 3.7.0 et leurs limites.
+Révision : **2026-12-12** ; les évolutions après la version publiée sont
+regroupées dans le [CHANGELOG](../CHANGELOG.md#non-publié).
 Les évolutions de scripting, d’import et de documentation sont reliées à leurs
 références actuelles. Les mentions de tests matériels concernent les contrôles
 ciblés cités, sans revalidation implicite de tous les backends.
@@ -16,6 +18,7 @@ ou un bouton d'interface ne constitue pas à lui seul une garantie de production
 - [Architectures](#architectures)
 - [Runtimes matériels](#runtimes-matériels)
 - [Scripting et configuration](#scripting-et-configuration)
+- [Compilation native et firmware](#compilation-native-et-firmware)
 - [Données, entraînement et checkpoints](#données-entraînement-et-checkpoints)
 - [Fonctionnalités en construction](#fonctionnalités-en-construction)
 - [Niveaux de preuve](#niveaux-de-preuve)
@@ -71,6 +74,7 @@ disponibilité d'un GPU, de SFML, de FFmpeg ou d'un bridge externe.
 | CPU | Actif, exploitable | Référence générale, OpenMP, dispatch SIMD selon les capacités CPU/OS, parallélisme borné et kernels pointwise fusionnés en forward/backward. | Certains chemins restent float32 internes ou coûtent beaucoup de mémoire. |
 | Mémoire | Actif, exploitable | `MemoryGuard`, allocator dynamique, scratchpads, métriques et limites explicites. | Les politiques strictes doivent être dimensionnées pour la charge réelle. |
 | Sérialisation | Actif, exploitable selon format | RawFolder, SafeTensors, DebugJSON, ONNX et export MPK d’architecture ; reconstruction des imports pris en charge. | Poids seuls et graphe ONNX ne fournissent pas toujours les mêmes informations. Les opérateurs et ambiguïtés refusés sont documentés. |
+| [LoRA et DoRA](03-API-Reference/26-LoRA-DoRA.md) | Actifs, tests natifs ciblés | Création, entraînement des adaptateurs, sauvegarde/chargement SafeTensors, fusion et retrait via `Mimir.Model`. | Matrices et cibles compatibles seulement ; un adaptateur demande les poids et la topologie de base correspondants. |
 | Tokenizer/Encoder | Actif, exploitable | Tokenizer natif, BPE, séquences, encodeur et assets de checkpoint. | La compatibilité d'un tokenizer externe doit être vérifiée, pas supposée. |
 | Dataset multimodal | Actif, partiel par format | Texte, image, audio et vidéo sont représentés; FFmpeg décode les médias si compilé. | Les octets compressés ne sont pas des tenseurs décodés; FFmpeg est optionnel. |
 | Viz SFML/Qt/GTK/Web et Htop | Optionnel, exploitable | Monitoring, panneaux, contrôles et snapshots ; backend graphique exclusif choisi par CMake. Qt/GTK utilisent un hôte desktop séparé et des caches de textures. | Les hôtes Qt/GTK/Web ciblent Linux ; `NONE` permet le headless. |
@@ -97,7 +101,7 @@ effectif se consulte avec les outils d’inspection :
 | NLP | `transformer`, `causal_lm`, `t5`, `vae_text`, `vae_text_decode` | `t5` fournit un encodeur bidirectionnel et une tête de débruitage par tokens; ce n'est pas le pipeline T5 original avec décodeur text-to-text. |
 | Vision | `vit`, `vae`, `vae_conv`, `vae_conv_decode`, `resnet`, `unet`, `mobilenet`, `vgg16`, `vgg19`, `vgg16_feat`, `patch_discriminator`, `medical_detector` | Graphes exécutables; entraînement et géométrie varient selon l'architecture. |
 | Interopérabilité HF/SDXL | `hf_clip_text_encoder_1`, `hf_clip_text_encoder_2`, `hf_vae_decoder`, `hf_sdxl_transformer_block`, `external_safetensors_base` | Les quatre premiers construisent des composants exécutables; `external_safetensors_base` reflète des clés et n'est pas un modèle autonome. |
-| Génératif | `diffusion`, `cond_diffusion`, `gan_latent`, `Gan_Style`, `lumen_diffusion` | Lumen fournit un pipeline latent texte-vers-image avec VAE gelé et conditionnement Transformer, VAEText ou T5 selon la configuration. |
+| Génératif | `diffusion`, `cond_diffusion`, `gan_latent`, `Gan_Style`, `lumen_diffusion` | Lumen fournit un pipeline latent texte-vers-image avec VAE gelé et conditionnement Transformer, CausalLM avec réflexion, VAEText ou T5 ; l'entraînement causal peut être activé explicitement. Les samplers et schedulers sont dans un registre commun. |
 | Placeholder | `sd3_5` | Registre et squelette seulement; ne pas annoncer un pipeline SD3.5 complet. |
 
 ### Architectures MPK livrées
@@ -151,9 +155,10 @@ initialisé, capacité native, fallback hôte, et backend effectivement exécut�
 | Tâches `--run` | Actif | Sélectionne une tâche et ses scripts, dont les entrées `lua`, `js`, `rust` ou `csharp` lorsque le bridge est compilé. |
 | `env` dans JSON | Actif | Appliqué au processus après les overrides et avant le run; remplace le shell. `OMP_NUM_THREADS` met aussi à jour OpenMP. |
 | JavaScript | Optionnel, testé sur des parcours ciblés | Callbacks natifs synchrones et composition `nn.Module`/`Sequential` en FLOAT32 à formes fixes ; option activée par défaut sous POSIX, Node.js requis. |
-| Rust | Optionnel, expérimental | POSIX, `rustc` requis ; appels natifs synchrones, dont la sérialisation ONNX prise en charge. |
-| C# | Optionnel, expérimental | POSIX, SDK .NET 8+ requis ; appels natifs synchrones, sans `dotnet-script`, dont la sérialisation ONNX prise en charge. |
-| REST natif | Non supporté | `ENABLE_SCRIPTING_REST=ON` est explicitement forcé à `OFF` par CMake. |
+| Rust | Optionnel, tests natifs ciblés | POSIX, `rustc` requis ; registre Lua partagé, SDK sans dépendances externes, appels natifs et retours bruts. |
+| C# | Optionnel, tests natifs ciblés | POSIX, SDK .NET 8+ requis ; client dynamique et façade IDE compilable, sans `dotnet-script`. |
+| REST natif | Optionnel, exploitable localement | `ENABLE_SCRIPTING_REST=ON`, `--rest PORT`, écoute sur `127.0.0.1`, jeton Bearer, session persistante et API du registre Lua. |
+| [`Mimir.Sampling`](03-API-Reference/25-Diffusion-Sampling.md) | Actif, tests ciblés | Catalogue, sélection validée et calendriers natifs communs aux modèles de diffusion concernés. |
 | [`Mimir.Layers`](03-API-Reference/18-Layers-Module.md) | Actif, inspection | `available()`, `by_type()` et filtres par type du registre : snapshots en lecture seule du modèle courant. |
 
 Il n'existe pas de `Mimir.Args`. Utilisez :
@@ -162,6 +167,22 @@ Il n'existe pas de `Mimir.Args`. Utilisez :
 local Args = dofile(ROOTWORK.."/scripts/modules/args.lua")
 local opts = Args.parse(arg)
 ```
+
+Le [contrat des bridges et stubs IDE](03-API-Reference/27-Bridge-Parity.md)
+décrit les alias, arguments, retours Lua complets, fonctions natives retournées,
+entiers 64 bits, chaînes binaires et valeurs flottantes spéciales. Ces contrôles
+du transport ne revalident pas chaque fenêtre graphique ou kernel GPU.
+
+## Compilation native et firmware
+
+`config.sh` propose un tableau architecture/destination : programme pour l'OS,
+PC x86_64 BIOS/UEFI, ARM64 ou RISC-V autonome, et profils Raspberry Pi.
+Le [guide firmware](../firmware/README.md) distingue les formats produits,
+les plateformes QEMU, les dépendances et la persistance du stockage.
+Les firmwares exécutent le cœur C++/Lua avec calcul CPU ; ils n'embarquent pas
+les processus Node/.NET/rustc ni les interfaces de bureau.
+Les tests QEMU documentés ne prouvent aucun démarrage physique. Le Pi 5 reste
+en compilation seule et aucun port générique Huawei/Samsung n'est livré.
 
 ## Données, entraînement et checkpoints
 
@@ -180,7 +201,10 @@ local opts = Args.parse(arg)
   backend graphique est disponible; `--headless`/`--no-viz` conserve une
   génération ponctuelle en ligne de commande.
 - `train_lumen_diffusion.lua` consomme les contextes texte et les annotations
-  structurées documentées dans le guide des données.
+  structurées documentées dans le guide des données. `--item-type described`
+  conserve les descriptions primaires ou alternatives non vides ; le tokenizer,
+  la calibration et la validation suivent la sélection documentée. La validation
+  génère depuis du bruit et mesure aussi le conditionnement texte seul.
 - Les scripts d'entraînement partagés utilisent un résolveur de reprise qui
   compare les checkpoints `epoch_*`, `step_*`, `final` et racine quand leur
   progression est disponible dans les métadonnées.

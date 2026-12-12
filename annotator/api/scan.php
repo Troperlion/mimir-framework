@@ -54,7 +54,7 @@ api(function ($d) {
     }
     $identities = array_values($identityIndex);
     usort($identities, static fn($a,$b) => strnatcasecmp($a['name'], $b['name']) ?: strcmp($a['id'], $b['id']));
-    return ['root'=>$r,'images'=>$images,'mask_links'=>$maskLinks,'class_names'=>composer_class_names(),
+    return ['vision_resize_height'=>agent_settings()['resize_height'],'root'=>$r,'images'=>$images,'mask_links'=>$maskLinks,'class_names'=>composer_class_names(),
         'media'=>$media,'repairs'=>$repairs,'index'=>$indexResult,'annotated'=>$annotated,'identities'=>$identities,'state'=>$s,'resume_index'=>$resume,'warnings'=>$warnings];
     } catch (Throwable $e) {
         if ($previousRoot === null) unset($_SESSION['dataset_root']); else $_SESSION['dataset_root'] = $previousRoot;

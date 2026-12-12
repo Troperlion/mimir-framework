@@ -6,13 +6,13 @@
 
 ## Types de ce fichier
 
-- [`<namespace anonyme@L5>::SfmlVizWindow`](#type-l6-sfmlvizwindow) — ligne 6.
+- [`<namespace anonyme@L6>::SfmlVizWindow`](#type-l7-sfmlvizwindow) — ligne 7.
 
-<a id="type-l6-sfmlvizwindow"></a>
+<a id="type-l7-sfmlvizwindow"></a>
 
-## `<namespace anonyme@L5>::SfmlVizWindow`
+## `<namespace anonyme@L6>::SfmlVizWindow`
 
-Source : [src/viz/backends/SfmlVizWindow.cpp, ligne 6](../../../src/viz/backends/SfmlVizWindow.cpp#L6).
+Source : [src/viz/backends/SfmlVizWindow.cpp, ligne 7](../../../src/viz/backends/SfmlVizWindow.cpp#L7).
 
 Ce type regroupe notamment `window_`. Ses opérations déclarées comprennent `SfmlVizWindow`, `isOpen`, `close`, `setActive`, `setIcon`, `setFramerateLimit`, `setSize`. Ses bases déclarées sont `public VizWindow`.
 
@@ -47,4 +47,3 @@ private:
 ```
 
 Membres directs : 1 donnée(s), 18 méthode(s).
-

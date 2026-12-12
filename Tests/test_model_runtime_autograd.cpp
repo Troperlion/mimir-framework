@@ -4,6 +4,53 @@
 #include <vector>
 
 int main() {
+    // Frozen integer-token encoders stop backward at the encoder boundary.
+    // Their complete outputs still produce exactly the same projection gradient.
+    {
+        Model encoder;
+        encoder.push("frozen/embedding", "Embedding", 12);
+        encoder.push("frozen/activation", "SiLU", 0);
+        encoder.push("projection", "Linear", 4);
+        auto& ls=encoder.getMutableLayers();
+        ls[0].inputs={"text_ids"};ls[0].output="tokens";
+        ls[0].vocab_size=6;ls[0].embed_dim=2;ls[0].padding_idx=0;
+        ls[1].inputs={"tokens"};ls[1].output="context";
+        ls[2].inputs={"context"};ls[2].output="x";
+        ls[2].in_features=2;ls[2].out_features=2;ls[2].use_bias=false;
+        encoder.allocateParams();encoder.initializeWeights("xavier",43);
+        const std::unordered_map<std::string,std::vector<int>> ids{{"text_ids",{1,2,3}}};
+        const auto reference=encoder.forwardPassNamed({},ids,true);
+        encoder.backwardPass(std::vector<float>(reference.size(),1.f));
+        const auto projection_gradient=ls[2].grad_weights;
+        TASSERT_TRUE(!ls[0].grad_weights.empty());
+        encoder.zeroGradients();
+        encoder.modelConfig["frozen_layer_prefixes"]={"frozen/"};
+        TASSERT_TRUE(encoder.forwardPassNamed({},ids,true)==reference);
+        encoder.backwardPass(std::vector<float>(reference.size(),1.f));
+        TASSERT_TRUE(ls[2].grad_weights==projection_gradient);
+        TASSERT_TRUE(ls[0].grad_weights.empty() && ls[1].grad_weights.empty());
+    }
+    // Freezing an intermediate weight must not cut gradients to floating inputs
+    // or to trainable layers before it (a frozen layer is not always a boundary).
+    {
+        Model bridge;
+        bridge.push("trainable", "Linear", 4);
+        bridge.push("frozen/bridge", "Linear", 4);
+        auto& ls=bridge.getMutableLayers();
+        for(size_t i=0;i<ls.size();++i) {
+            ls[i].inputs={i==0?"__input__":"middle"};ls[i].output=i==0?"middle":"x";
+            ls[i].in_features=2;ls[i].out_features=2;ls[i].use_bias=false;
+        }
+        bridge.allocateParams();bridge.initializeWeights("xavier",47);
+        bridge.forwardPass(std::vector<float>{1,2},true);bridge.backwardPass({1,1});
+        const auto upstream=ls[0].grad_weights, input=bridge.getLastInputGradient();
+        bridge.zeroGradients();bridge.modelConfig["frozen_layer_prefixes"]={"frozen/"};
+        bridge.forwardPass(std::vector<float>{1,2},true);bridge.backwardPass({1,1});
+        TASSERT_TRUE(ls[0].grad_weights==upstream && bridge.getLastInputGradient()==input);
+        bridge.modelConfig["frozen_layer_prefixes"]={"trainable","frozen/"};
+        bridge.forwardPass(std::vector<float>{1,2},true);bridge.backwardPass({1,1});
+        TASSERT_TRUE(bridge.getLastInputGradient()==input);
+    }
     // Tensor names identify versions: x -> x must consume, not retain, dy.
     Model model;
     model.push("input", "Identity", 0);

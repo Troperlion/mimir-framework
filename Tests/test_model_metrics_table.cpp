@@ -37,6 +37,13 @@ int main() {
         assert(joined==flattened);
         assert(row.height>=8.f+15.f*std::max(row.keys.size(),row.values.size()));
     }
+    const auto lumen=MimirViz::modelMetricText(json{{"type","lumen_diffusion"},
+        {"text_causal_checkpoint","checkpoint/causal"},{"dynamic_text_seq_len",true},{"reflection",false},
+        {"token_usage",{{"training_processed_tokens",123}}}});
+    assert(lumen.at("Conditionnement texte")=="CausalLM");
+    assert(lumen.at("Contexte texte")=="Dynamique");
+    assert(lumen.at("Réflexion")=="Désactivée");
+    assert(lumen.at("Tokens traités / entraînement")=="123");
     json config={{"type","causal_lm"},{"dataset_profile","prétraining"},{"corpus_format","plain_utf8"},
         {"control_template",{{"name","plain"},{"mode","plain"},{"tokens",json::array()}}}};
     const auto plain=MimirViz::modelMetricText(config);

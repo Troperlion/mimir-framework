@@ -6,13 +6,13 @@
 
 ## Types de ce fichier
 
-- [`CudaRuntime`](#type-l5-cudaruntime) — ligne 5.
+- [`CudaRuntime`](#type-l6-cudaruntime) — ligne 6.
 
-<a id="type-l5-cudaruntime"></a>
+<a id="type-l6-cudaruntime"></a>
 
 ## `CudaRuntime`
 
-Source : [src/runtimes/cuda/CudaRuntime.hpp, ligne 5](../../../src/runtimes/cuda/CudaRuntime.hpp#L5).
+Source : [src/runtimes/cuda/CudaRuntime.hpp, ligne 6](../../../src/runtimes/cuda/CudaRuntime.hpp#L6).
 
 Ce type regroupe notamment `impl_`. Ses opérations déclarées comprennent `supportsReconstructionLoss`, `reconstructionLoss`, `supportsOptimizer`, `optimizerStep`, `~CudaRuntime`, `name`, `initialize`. Ses bases déclarées sont `public AbstractRuntime`.
 
@@ -32,6 +32,7 @@ public:
     bool initialize(const RuntimeConfig& cfg) override;
     void shutdown() override;
     bool isInitialized() const override;
+    Mimir::GpuMemory::ParameterTransferStatistics parameterTransferStatistics() const;
     bool linearForward( const float* input, const float* weights, const float* bias_or_null, float* output, int batch, int in_f, int out_f ) override;
     bool forwardLayer( const std::vector<const std::vector<float>*>& inputs, std::vector<std::vector<float>>& outputs, const Layer& layer, bool training ) override;
     bool forwardLayerWithContext( const std::vector<const std::vector<float>*>& inputs, std::vector<std::vector<float>>& outputs,const Layer& layer,bool training, const RuntimeForwardContext& context = {}) override;
@@ -44,6 +45,7 @@ public:
     bool backwardLayer( const std::vector<const std::vector<float>*>& inputs, const std::vector<const std::vector<float>*>& grad_outputs, std::vector<std::vector<float>>& grad_inputs, Layer& layer, bool training ) override;
     RuntimeCapabilityLevel queryPointwiseFusionCapability( const std::vector<const Layer*>&,bool backward,bool training) const override;
     bool pointwiseFusionForward(const std::vector<const Layer*>&,const std::vector<float>&, std::vector<std::vector<float>>&,bool retain,bool training) override;
+    bool producerFusionForward(const std::vector<const Layer*>&, const std::vector<const std::vector<float>*>&,std::vector<std::vector<float>>&,bool,bool) override;
     bool pointwiseFusionBackward(const std::vector<const Layer*>&, const std::vector<const std::vector<float>*>&,const std::vector<float>&,std::vector<float>&) override;
 private:
     struct Impl;
@@ -51,7 +53,6 @@ private:
 };
 ```
 
-Membres directs : 1 donnée(s), 22 méthode(s), 1 type imbriqué(s).
+Membres directs : 1 donnée(s), 24 méthode(s), 1 type imbriqué(s).
 
 Les types imbriqués ont leur propre entrée dans cette page lorsqu’ils possèdent une définition.
-

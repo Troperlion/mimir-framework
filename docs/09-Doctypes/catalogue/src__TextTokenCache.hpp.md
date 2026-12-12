@@ -100,4 +100,3 @@ private:
 Membres directs : 2 donnée(s), 10 méthode(s), 2 type imbriqué(s).
 
 Les types imbriqués ont leur propre entrée dans cette page lorsqu’ils possèdent une définition.
-

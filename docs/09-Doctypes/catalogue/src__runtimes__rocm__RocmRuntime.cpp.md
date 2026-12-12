@@ -6,17 +6,17 @@
 
 ## Types de ce fichier
 
-- [`RocmRuntime::Impl`](#type-l69-rocmruntime-impl) — ligne 69.
-- [`RocmRuntime::Impl::DeviceBuf`](#type-l73-devicebuf) — ligne 73.
-- [`RocmRuntime::Impl::CachedBuf`](#type-l114-cachedbuf) — ligne 114.
+- [`RocmRuntime::Impl`](#type-l70-rocmruntime-impl) — ligne 70.
+- [`RocmRuntime::Impl::DeviceBuf`](#type-l74-devicebuf) — ligne 74.
+- [`RocmRuntime::Impl::CachedBuf`](#type-l115-cachedbuf) — ligne 115.
 
-<a id="type-l69-rocmruntime-impl"></a>
+<a id="type-l70-rocmruntime-impl"></a>
 
 ## `RocmRuntime::Impl`
 
-Source : [src/runtimes/rocm/RocmRuntime.cpp, ligne 69](../../../src/runtimes/rocm/RocmRuntime.cpp#L69).
+Source : [src/runtimes/rocm/RocmRuntime.cpp, ligne 70](../../../src/runtimes/rocm/RocmRuntime.cpp#L70).
 
-Commentaire de la source : « ENABLE_ROCM ». Ce type regroupe notamment `handle`, `linear_scratch`, `linear_scratch_mutex`, `ones_ready_count`, `device_bias`, `device_ones`, `host_ones`.
+Commentaire de la source : « ENABLE_ROCM ». Ce type regroupe notamment `handle`, `linear_scratch`, `linear_scratch_mutex`, `parameter_cache`, `ones_ready_count`, `device_bias`, `device_ones`.
 
 Nature : `struct`, définition nommée.
 
@@ -30,6 +30,7 @@ public:
     struct CachedBuf { /* définition ou initialisation détaillée dans la source */ } ;
     std::array<DeviceBuf, 5> linear_scratch;
     std::mutex linear_scratch_mutex;
+    Mimir::GpuMemory::ExactParameterCache<DeviceBuf> parameter_cache;
     size_t ones_ready_count = 0;
     CachedBuf device_bias;
     CachedBuf device_ones;
@@ -38,15 +39,15 @@ public:
 };
 ```
 
-Membres directs : 8 donnée(s), 2 type imbriqué(s).
+Membres directs : 9 donnée(s), 2 type imbriqué(s).
 
 Les types imbriqués ont leur propre entrée dans cette page lorsqu’ils possèdent une définition.
 
-<a id="type-l73-devicebuf"></a>
+<a id="type-l74-devicebuf"></a>
 
 ## `RocmRuntime::Impl::DeviceBuf`
 
-Source : [src/runtimes/rocm/RocmRuntime.cpp, ligne 73](../../../src/runtimes/rocm/RocmRuntime.cpp#L73).
+Source : [src/runtimes/rocm/RocmRuntime.cpp, ligne 74](../../../src/runtimes/rocm/RocmRuntime.cpp#L74).
 
 Ce type regroupe notamment `ptr`, `bytes`, `operator`. Ses opérations déclarées comprennent `~DeviceBuf`, `DeviceBuf`, `reset`, `alloc`, `copyFromHost`, `copyToHost`.
 
@@ -72,11 +73,11 @@ public:
 
 Membres directs : 3 donnée(s), 7 méthode(s).
 
-<a id="type-l114-cachedbuf"></a>
+<a id="type-l115-cachedbuf"></a>
 
 ## `RocmRuntime::Impl::CachedBuf`
 
-Source : [src/runtimes/rocm/RocmRuntime.cpp, ligne 114](../../../src/runtimes/rocm/RocmRuntime.cpp#L114).
+Source : [src/runtimes/rocm/RocmRuntime.cpp, ligne 115](../../../src/runtimes/rocm/RocmRuntime.cpp#L115).
 
 Ce type regroupe notamment `buf`, `count`. Ses opérations déclarées comprennent `ensure`.
 
@@ -94,4 +95,3 @@ public:
 ```
 
 Membres directs : 2 donnée(s), 1 méthode(s).
-

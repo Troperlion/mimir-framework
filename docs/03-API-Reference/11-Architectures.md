@@ -18,6 +18,7 @@ Trouver rapidement le contrat API réel et les paramètres utilisables.
 - [Création de modèles](#création-de-modèles)
 - [Alias / rétrocompat](#alias--rétrocompat)
 - [Architectures disponibles](#architectures-disponibles)
+- [Lumen avec CausalLM préentraîné](#lumen_diffusion-avec-causallm-préentraîné)
 - [Étapes suivantes](#étapes-suivantes)
 
 ## Diagrammes d'explication
@@ -384,9 +385,44 @@ nombre de canaux inférieur ou égal à `enc_gn_groups`.
 
 **`Gan_Style`** — GAN natif avec entraînement propre au modèle
 
+```json
+{
+  "image_w": 64, "image_h": 64, "image_c": 3,
+  "base_channels": 16, "discriminator_channels": 16,
+  "content_weight": 10.0, "discriminator_lr": 0.001,
+  "real_label": 0.9, "grad_clip_norm": 5.0
+}
+```
+
+Le générateur reçoit la somme de la perte adversariale et de
+`content_weight * content_l1`. Le discriminateur voit les images réelles et
+synthétiques avec les mêmes poids, moyenne leurs gradients, puis applique une
+seule mise à jour SGD. Le générateur utilise l'optimiseur demandé à
+`Model.vision_train_step`. `real_label` adoucit uniquement la cible réelle du
+discriminateur (`0 < real_label <= 1`) ; la cible synthétique reste zéro.
+Le clipping L2 `grad_clip_norm` s'applique séparément aux paramètres actifs de
+G et D ; zéro le désactive. Les normes publiées sont celles avant clipping.
+
+Les métriques comprennent `d_real`, `d_fake`, `d_loss` (leur moyenne),
+`d_grad_norm`, `d_updates=1`, `g_adv` et `content_l1`, en plus de la norme du
+gradient générateur. Le script
+[`train_gan_style.lua`](../../scripts/training/train_gan_style.lua) ajoute
+les retournements horizontaux indépendants des domaines
+(`--flip-probability`, défaut `0.5`) et sauvegarde les réglages dans
+`gan_state.txt` v2. Voir les [options d'entraînement et de reprise](../02-User-Guide/04-Training.md#sélection-commune-des-datasets).
+
 **`patch_discriminator`** — PatchGAN discriminator
 
 ### Modèles Diffusion
+
+Les configurations `diffusion`, `cond_diffusion`, `sd3_5` et
+`lumen_diffusion` exposent `sampler` et `scheduler`, par défaut `ddim` et
+`normal`. Le registre valide les noms et conserve leur forme canonique dans
+`model_config`. Les réglages numériques se placent dans `sampling`.
+La génération Lumen utilise directement le routeur natif ; pour les autres
+graphes, l'appelant doit fournir la boucle de génération et l'adaptateur du
+débruiteur. Ces champs n'ajoutent pas de capacité de génération à un graphe
+qui n'en possède pas. Voir la [référence sampling](25-Diffusion-Sampling.md).
 
 **`diffusion`** — eps-predictor basique
 
@@ -474,6 +510,96 @@ Champs optionnels supplémentaires : `include_prefixes` / `exclude_prefixes`
 > Les valeurs ci-dessus sont indicatives : utilisez
 > `Mimir.Architectures.default_config(name)` (ou `info(name)`) pour obtenir la config
 > exacte à jour côté runtime.
+
+## `lumen_diffusion` avec CausalLM préentraîné
+
+`text_causal_checkpoint` sélectionne un checkpoint natif `causal_lm`, exclusif
+avec `text_vae_checkpoint` et `text_t5_checkpoint`. Lumen importe les couches
+jusqu’à `causal_lm/final_hidden`, sans la tête de vocabulaire, et gèle leurs
+poids par défaut. Une projection entraînable fournit le contexte au diffuseur.
+`reflection=true` conserve les révisions latentes entraînées (un checkpoint
+sans ces couches est refusé) ; `false` les contourne. Le tokenizer BPE du
+checkpoint est réutilisé sans extension. `dynamic_text_seq_len=true` adapte
+la longueur à chaque prompt, y compris au-delà de la longueur de référence.
+Ces révisions latentes sont des couches entraînées du conditionneur ; Lumen
+n'exécute pas de complétion textuelle intermédiaire.
+
+| Paramètre | Contrat |
+| --- | --- |
+| `text_causal_checkpoint` | Checkpoint natif `causal_lm`, avec son tokenizer et des poids compatibles. |
+| `text_causal_trainable` | `false` par défaut ; `true` adapte aussi le conditionneur avec la loss Lumen. |
+| `reflection` | `true` par défaut ; conserve ou contourne les blocs de réflexion importés. |
+| `dynamic_text_seq_len` | Ajuste la longueur du contexte aux tokens effectivement produits. |
+| `prediction_type` | `epsilon` par défaut C++ ; les configurations Lumen fournies choisissent `sample`. |
+| `residual_gate_init` | `0.1`, coefficient initial par canal des branches résiduelles et temporelles, fini dans `]0,1]`. |
+| `sampler`, `scheduler` | Choix canonicalisés par le registre natif, conservés dans le checkpoint. |
+
+`prediction_type=sample` entraîne la tête à produire le latent VAE calibré
+propre ; `epsilon` préserve les anciens graphes et checkpoints. Les configurations
+Lumen fournies utilisent sample pour les nouveaux runs. Le type ne peut pas être
+changé en reprise, car les poids de la tête n'ont pas la même signification.
+
+La configuration [`lumen_causal.json`](../../configs/lumen_causal.json) décrit les composants locaux et
+les dimensions effectives du VAE. Pour assembler un checkpoint initial sans
+entraînement :
+
+```bash
+./run_mimir.sh --lua scripts/training/prepare_lumen.lua -- \
+  --config configs/lumen_causal.json --out checkpoint/lumen-causal-prepared
+```
+
+Le diffuseur reste à entraîner sur des paires image/texte. Le script
+`train_lumen_diffusion.lua` accepte `--text-conditioning causal_lm`,
+`--text-causal-checkpoint PATH`, `--reflection true` et `--txt-seq-len auto`.
+Utiliser `--resume checkpoint/lumen-causal-prepared` pour partir de l’assemblage.
+
+`text_causal_trainable=true` (CLI : `--text-causal-trainable true`) entraîne
+également l’embedding, les blocs causaux et les révisions latentes activées,
+avec la loss de diffusion Lumen. Les poids préentraînés sont conservés à
+l’initialisation ; le VAE reste gelé. La tête de vocabulaire reste absente :
+cette adaptation vise le conditionnement image, sans objectif de génération
+textuelle. Le causal utilise le même optimiseur et le même LR que le diffuseur.
+
+Le choix est enregistré dans chaque checkpoint et peut être changé en reprise.
+Les poids causaux adaptés et leurs états d’optimiseur sont repris depuis le
+checkpoint Lumen, sans remplacer ces poids par ceux du causal d’origine.
+Exemple de reprise dans un nouveau dossier (une époque supplémentaire) :
+
+```bash
+./run_mimir.sh --lua scripts/training/train_lumen_diffusion.lua -- \
+  --config configs/lumen_causal.json --resume checkpoint/lumen-causal/final \
+  --text-conditioning causal_lm --text-causal-trainable true \
+  --dataset datasets/coco/train2017 --out checkpoint/lumen-causal-finetuned \
+  --epochs 1 --lr 1e-6
+```
+
+Pour mesurer les effets sur un checkpoint sans modifier ses fichiers :
+
+```bash
+cmake --build build --target Bench.LumenConditioning -j 2
+OMP_NUM_THREADS=4 ./build/Tests/Bench.LumenConditioning \
+  checkpoint/lumen-causal/final /tmp/lumen-conditioning.json
+```
+
+Ce diagnostic CPU compare les prompts, les ablations de réflexion et le contexte
+nul à bruit et timestep identiques, avec contrôle de répétabilité. Il mesure
+les activations, les portes et les variations de prédiction epsilon sur des
+latents synthétiques ; il ne mesure pas la qualité ou la fidélité des images.
+Un troisième argument optionnel fournit un JSON de cas
+`[{"image":"photo.jpg","caption":"légende de cette photo"}, ...]`.
+Le diagnostic encode alors ces images avec le VAE et la calibration du
+checkpoint, puis compare la MSE epsilon avec la légende associée, celle du cas
+suivant, le texte vide et les ablations. Les photos sont redimensionnées en
+nearest-neighbor. Le rapport contient les mesures individuelles et leur moyenne ;
+ces cas ne constituent pas automatiquement un ensemble de validation indépendant.
+
+Le [guide Lumen](../02-User-Guide/04-Training.md#lumen--partitions-et-descriptions)
+décrit le filtre de descriptions, les annotations partielles, la validation
+depuis du bruit, le scheduling LR et la reprise. Les tests
+[fine-tuning causal](../../scripts/tests/test_lumen_causal_training.py) et
+[génération native](../../Tests/test_lumen_generation_learning.cpp) contrôlent
+des propriétés sur des fixtures synthétiques ; ils ne démontrent pas la qualité
+des images d'un modèle entraîné sur un dataset utilisateur.
 
 ## Étapes suivantes
 

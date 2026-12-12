@@ -40,7 +40,7 @@ bool linearForwardAutocast(const std::vector<const std::vector<float>*>& inputs,
     std::vector<float> master_weights(layer.getWeights(), layer.getWeights() + required);
     const auto kind=dtype==Mimir::DType::BF16?RuntimeCpuLowPrecision::Kind::BF16:RuntimeCpuLowPrecision::Kind::F16;
     const char* native=RuntimeCpuLowPrecision::selectedBackend(kind,batch,out_features,in_features);
-    if(std::strcmp(native,"scalar")!=0){
+    if(std::strcmp(native,"scalar")!=0 && std::strcmp(native,"fp32")!=0){
         std::vector<uint16_t> a(input.size()),b(required);
         if(dtype==Mimir::DType::BF16){
             HardwareOpt::fp32_to_bf16(a.data(),input.data(),a.size());
@@ -263,22 +263,98 @@ bool CpuRuntime::mergeBranches(const std::vector<float>& left,
 }
 
 RuntimeCapabilityLevel CpuRuntime::queryPointwiseFusionCapability(
-    const std::vector<const Layer*>& chain,bool,bool) const {
+    const std::vector<const Layer*>& chain,bool backward,bool) const {
     if(!initialized_ || chain.empty())return RuntimeCapabilityLevel::Unsupported;
-    for(const auto* layer:chain)
+    size_t first=0;
+    if(!backward && chain.size()>1 && chain.front() && Mimir::FusionOperations::producer(chain.front()->type_enum) &&
+       (chain.front()->inputs.size()<=1 || chain.front()->type_enum==LayerType::CrossAttention) &&
+       !(chain.front()->type_enum==LayerType::MultiHeadAttention && chain.front()->num_kv_heads>0 && chain.front()->rope_theta>0.f)) first=1;
+    for(size_t i=first;i<chain.size();++i) {
+        const auto* layer=chain[i];
         if(!layer || !Mimir::CpuFusion::supports(layer->type_enum) || layer->getWeightsSize()!=0 ||
             (!layer->inputs.empty() && layer->inputs.size()!=1))return RuntimeCapabilityLevel::Unsupported;
+    }
     return RuntimeCapabilityLevel::NativeOptimized;
 }
 bool CpuRuntime::pointwiseFusionForward(const std::vector<const Layer*>& chain,const std::vector<float>& input,
     std::vector<std::vector<float>>& output,bool retain,bool training) {
     if(!runtimeCapabilityIsNative(queryPointwiseFusionCapability(chain,false,training)))return false;
-    Mimir::CpuFusion::forwardChain(chain,input,output,retain);return true;
+    if(Mimir::FusionOperations::producer(chain.front()->type_enum) && chain.front()->type_enum!=LayerType::Linear)
+        return producerFusionForward(chain,{&input},output,retain,training);
+    if(chain.front()->type_enum==LayerType::Linear)
+        return Mimir::CpuFusion::linearForwardChain(chain,input,output,retain);
+    bool primer=false;
+    for(const auto* layer:chain)primer|=RuntimePrimer::unaryCode(layer->type_enum)>=0;
+    if(!primer){Mimir::CpuFusion::forwardChain(chain,input,output,retain);return true;}
+    std::vector<std::vector<float>> result;
+    Mimir::CpuFusion::forwardChain(chain,input,result,true);
+    for(const auto& edge:result)for(float value:edge)if(!std::isfinite(value))
+        throw std::invalid_argument("Fusion: non-finite intermediate/result");
+    if(!retain){auto last=std::move(result.back());result.clear();result.push_back(std::move(last));}
+    output=std::move(result);return true;
 }
 bool CpuRuntime::pointwiseFusionBackward(const std::vector<const Layer*>& chain,
     const std::vector<const std::vector<float>*>& inputs,const std::vector<float>& grad,std::vector<float>& output) {
     if(chain.size()!=inputs.size() || !runtimeCapabilityIsNative(queryPointwiseFusionCapability(chain,true,true)))return false;
     for(size_t i=0;i<chain.size();++i)
         if(chain[i]->type_enum!=LayerType::Identity && (!inputs[i] || inputs[i]->size()!=grad.size()))return false;
+    for(size_t i=0;i<chain.size();++i)
+        if(chain[i]->type_enum==LayerType::LogAbs || chain[i]->type_enum==LayerType::SqrtAbs)
+            for(float value:*inputs[i])if(value==0.f)return false;
     Mimir::CpuFusion::backwardChain(chain,inputs,grad,output);return true;
+}
+
+bool CpuRuntime::producerFusionForward(const std::vector<const Layer*>& chain,
+    const std::vector<const std::vector<float>*>& inputs,std::vector<std::vector<float>>& output,bool retain,bool training) {
+    if(chain.empty() || !runtimeCapabilityIsNative(queryPointwiseFusionCapability(chain,false,training)))return false;
+    if(!Mimir::FusionOperations::producer(chain.front()->type_enum) || chain.front()->type_enum==LayerType::Linear)
+        return AbstractRuntime::producerFusionForward(chain,inputs,output,retain,training);
+    if(inputs.size()!=(chain.front()->type_enum==LayerType::CrossAttention?2:1))return false;
+    for(auto* input:inputs)if(!input)return false;
+    std::vector<std::vector<float>> staged;std::atomic<bool> finite{true};
+    using Operation=float(*)(float,const Layer&);
+    std::vector<Operation> operations;
+    for(size_t i=1;i<chain.size();++i)Mimir::CpuFusion::visit(chain[i]->type_enum,[&](auto tag){
+        operations.push_back(&Mimir::CpuFusion::forward<decltype(tag)::value>);
+    });
+    CpuOutputEpilogue::Context context;
+    context.initialize=[&](size_t size){
+        staged.resize(retain?chain.size():1);
+        // Retained programs let the producer own its original raw output;
+        // suffixes write their own buffers, without copying that raw tensor.
+        if(retain)for(size_t i=1;i<staged.size();++i)staged[i].resize(size);
+    };
+    context.store=[&](size_t index,float value){
+        if(!std::isfinite(value))finite.store(false,std::memory_order_relaxed);
+        const float original=value;
+        for(size_t i=1;i<chain.size();++i) {
+            value=operations[i-1](value,*chain[i]);
+            if(!std::isfinite(value))finite.store(false,std::memory_order_relaxed);
+            if(retain)staged[i][index]=value;
+        }
+        return retain?original:value;
+    };
+    context.span=[&](size_t offset,float* values,size_t count) {
+        if(!Mimir::RuntimeChecks::allFiniteDispatched(values,count))finite.store(false,std::memory_order_relaxed);
+        const float* source=values;
+        for(size_t stage=1;stage<chain.size();++stage) {
+            float* target=retain?staged[stage].data()+offset:values;
+            const auto& operation=*chain[stage];
+            Mimir::CpuFusion::visit(operation.type_enum,[&](auto tag){
+                constexpr auto type=decltype(tag)::value;
+                #pragma omp simd
+                for(size_t i=0;i<count;++i)target[i]=Mimir::CpuFusion::forward<type>(source[i],operation);
+            });
+            if(!Mimir::RuntimeChecks::allFiniteDispatched(target,count))finite.store(false,std::memory_order_relaxed);
+            source=target;
+        }
+    };
+    std::vector<std::vector<float>> result;
+    {
+        CpuOutputEpilogue::Scope scope(context);
+        if(!forwardLayer(inputs,result,*chain.front(),training))return false;
+    }
+    if(!context.invoked || !finite.load(std::memory_order_relaxed) || result.size()!=1)return false;
+    staged.front()=std::move(result[0]);
+    output=std::move(staged);return true;
 }

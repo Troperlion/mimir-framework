@@ -252,6 +252,8 @@ private:
     std::shared_ptr<std::atomic<bool>> training_paused_ = std::make_shared<std::atomic<bool>>(false);
     std::optional<vizgfx::FloatRect> last_debug_json_button_rect_;
     std::optional<vizgfx::FloatRect> last_pause_button_rect_;
+    std::unordered_set<std::string> expanded_component_usage_;
+    std::vector<std::pair<vizgfx::FloatRect,std::string>> component_usage_hits_;
     std::optional<vizgfx::FloatRect> last_commands_rect_;
     std::optional<vizgfx::FloatRect> last_picker_rect_;
     std::string last_picker_text_;
@@ -304,6 +306,8 @@ private:
     std::atomic<int> runtime_kl_warmup_steps_{0};
     std::atomic<int> runtime_recon_loss_index_{0};
     std::atomic<int> validation_feedback_icon_{0};
+    vizgfx::FloatRect validation_feedback_rect_;
+    std::string validation_feedback_label_;
 
     // État UI live (thread UI uniquement, non atomique).
     bool live_ui_inited_ = false;
@@ -380,7 +384,7 @@ private:
     vizgfx::Font font;
     bool font_loaded = false;
 
-    // Logo framework/programme (chargé depuis ./logo.png)
+    // Framework icon rasterized from assets/viz/mimir.svg.
     vizgfx::Texture logo_texture_;
     vizgfx::Sprite logo_sprite_{logo_texture_};
     bool logo_loaded_ = false;

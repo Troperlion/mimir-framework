@@ -20,7 +20,7 @@ assert "BREAKOUT_TEST_OK" in result.stdout, result.stdout[-8000:]
 help_result = subprocess.run([str(BINARY), "--help"], cwd=ROOT, env=ENV,
                              stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
                              text=True, timeout=10)
-assert help_result.returncode == 0 and "breakout" in help_result.stdout and "F1-F9" in help_result.stdout
+assert help_result.returncode == 0 and "breakout" in help_result.stdout and "F1-F10" in help_result.stdout
 
 with tempfile.TemporaryDirectory(prefix="mimir-breakout-no-pretraining-") as directory:
     output = Path(directory) / "not-created"

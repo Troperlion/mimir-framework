@@ -53,4 +53,3 @@ public:
 ```
 
 Membres directs : 2 méthode(s).
-

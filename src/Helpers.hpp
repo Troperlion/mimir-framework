@@ -1333,7 +1333,7 @@ struct DatasetItem {
                     throw std::runtime_error("Indexed annotation SHA-256 mismatch: " + annotation_file);
                 json document = json::parse(raw.str());
                 auto parsed = parseDatasetAnnotation(document, image_file);
-                loaded = sanitize_utf8(parsed["captions"]["primary"].get<std::string>());
+                loaded = sanitize_utf8(datasetAnnotationCaption(parsed, image_file));
                 annotation_bytes = parsed.dump().size() + sizeof(json);
                 if (!mgr.canAllocate(annotation_bytes + loaded.size())) return false;
                 loaded_annotation = std::move(parsed);
@@ -2083,7 +2083,7 @@ static inline std::vector<DatasetItem> loadDataset(const std::string &root_dir, 
             if (!fs::is_regular_file(sidecar, path_error)) continue;
             try {
                 std::ifstream f(sidecar); json document; f >> document;
-                if (document.is_object() && document.contains("captions")) {
+                if (isDatasetAnnotationDocument(document)) {
                     (void)datasetAnnotationCaption(document, item.image_file);
                     item.annotation_file = sidecar.string();
                     item.text_file = item.annotation_file;
@@ -2280,7 +2280,7 @@ static inline std::vector<DatasetItem> loadDataset(const std::string &root_dir, 
                 std::ifstream f(path);
                 if (!f) throw std::runtime_error("cannot open JSON");
                 json document; f >> document;
-                if (document.is_object() && document.contains("captions")) {
+                if (isDatasetAnnotationDocument(document)) {
                     (void)datasetAnnotationCaption(document, item.image_file);
                     if (item.annotation_file.empty() || path.string() < item.annotation_file) item.annotation_file = path.string();
                 } else if (isBetterText(path, item.text_file)) {

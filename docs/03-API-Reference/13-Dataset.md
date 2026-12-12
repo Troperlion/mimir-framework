@@ -9,7 +9,9 @@ Trouver rapidement le contrat API réel et les paramètres utilisables.
 > Connaître les commandes de base de Mímir.
 
 
-Source : `src/scriptings/Lua/luaScripting/LuaScriptingTokenizerDataset.cpp`.
+Sources : [bridge Lua](../../src/scriptings/Lua/luaScripting/LuaScriptingTokenizerDataset.cpp),
+[chargement des items](../../src/Helpers.hpp) et
+[validation des annotations](../../src/DatasetAnnotation.hpp).
 
 ## Chargement
 
@@ -46,9 +48,34 @@ pour conserver le routage explicite; la limite RAM reste appliquée.
 ### Conventions des annotations Annotor
 
 Pour les annotations d’images, `Dataset.get().annotation` conserve les champs
-structurés, y compris les extensions de métadonnées. `captions.primary` reste
-une chaîne obligatoire dans le JSON et peut être vide ; `item.text` conserve
-cette valeur sans la remplacer par un ancien fichier `.txt`.
+structurés, y compris les extensions de métadonnées. Les annotations partielles
+sont acceptées : `image`, `captions`, `captions.primary`, les identifiants,
+les champs OCR, les liens et les autres sections peuvent être absents.
+Un objet vide ou limité à `image` est également une annotation valide.
+Les valeurs fournies doivent respecter leurs types ; une géométrie complète
+doit respecter ses coordonnées et ses dimensions. Si `image` est renseigné,
+son nom doit correspondre à celui du fichier associé.
+
+`item.text` contient exactement `captions.primary`, ou une chaîne vide quand
+ce champ manque. Une annotation structurée reconnue reste prioritaire sur un
+ancien fichier `.txt`, même sans caption. Les alternatives ne remplacent pas
+la valeur primaire dans `item.text` : elles restent accessibles dans
+`item.annotation.captions.alternatives`. Les JSON historiques sans champ
+d'annotation reconnu restent des modalités texte brutes.
+
+```json
+{
+  "captions": {"alternatives": ["Une forêt au bord d'une rivière"]},
+  "identity": {"work": "Carnet de voyage"}
+}
+```
+
+Cet exemple fournit une description alternative tout en laissant la primaire
+et le nom de personnage inconnus. Aucun texte, identifiant ou masque n'est
+inventé pour compléter les champs absents. Les métadonnées d'un masque ou
+d'un squelette incomplet restent disponibles ; les pondérations spatiales
+n'utilisent que les régions exploitables. De même, une relation dont les
+extrémités n'ont pas de région associée ne crée pas de contrainte spatiale.
 
 Les points du squelette acceptent les natures `point`, `tête`, `support`,
 `saisie`, `articulation majeure` et `détail facial`. Le marquage `marker`
@@ -65,7 +92,9 @@ contexte de conditionnement et reste indépendante de `marker`, des coordonnées
 et de `direction`. Elle ne change pas les pondérations spatiales.
 
 `direction: {from: [x,y], to: [x,y]}` décrit deux positions 2D finies,
-distinctes et comprises entre 0 et 1, associées à un point placé. Pour une
+distinctes et comprises entre 0 et 1. La position du point et les extrémités
+de sa direction peuvent être annotées séparément ; une direction incomplète
+reste une métadonnée, sans segment spatial. Pour une
 main, l’ordre est poignet → doigts ; pour un pied, talon → orteils. Aucune
 origine n’est déduite du parent. Un marquage explicite `point` désactive la
 direction. Les coordonnées concernent l’image entière (x à droite, y vers le
@@ -83,6 +112,27 @@ Ces métadonnées alimentent le conditionnement et les objectifs existants ;
 elles ne constituent pas une tête de prédiction anatomique. Le profil
 multimédia `annotated_media_v1` de l’éditeur reste distinct du profil image
 `annotated_images_v1` et n’est pas pris en charge par ce lecteur d’entraînement.
+
+### Sélection des descriptions pour Lumen
+
+Le chargement conserve les images sans description. C'est l'entraîneur Lumen
+qui applique `--item-type described` : texte primaire ou sidecar texte non
+blanc, ou au moins une alternative non blanche. Une identité, des tags, des
+boîtes ou un masque seuls ne satisfont pas ce filtre. Les modes `all`,
+`annoted` et `no-annoted` restent disponibles, avec leurs règles de sélection.
+
+Lumen choisit une caption primaire ou alternative distincte de façon
+reproductible selon la graine du pas, sans réécrire le sidecar. La sélection
+précède la préparation du tokenizer, la calibration VAE et le holdout ; les
+textes réservés aux splits validation/test ne participent pas au vocabulaire.
+Avec `described`, la validation exige aussi une description. Les autres modes
+conservent la validation sur les items annotés. Voir le
+[guide d'entraînement](../02-User-Guide/04-Training.md#lumen--partitions-et-descriptions).
+
+Les tests [annotations natives](../../Tests/test_dataset_annotations.cpp),
+[supervision Lumen](../../Tests/test_lumen_annotations.cpp) et
+[sélection de descriptions](../../scripts/tests/test_lumen_description_selection.py)
+utilisent des fixtures synthétiques pour vérifier ces contrats.
 
 ```lua
 local ok, n = Mimir.Dataset.load("/chemin/dataset", 64, 64, 1,
@@ -273,3 +323,47 @@ Notes :
 - [Page précédente : API : `Mimir.Tokenizer`](12-Tokenizer.md)
 - [Index de la documentation](../00-INDEX.md)
 - [Page suivante : API : mémoire](14-Memory.md)
+
+## Couverture Annotator dans Lumen
+
+L’entraînement image Lumen utilise les annotations enregistrées dans les sidecars.
+Le champ `item.text` et les fichiers source restent inchangés.
+Les annotations peuvent être volontairement incomplètes, jusqu’à un objet JSON
+vide : absence de légende, de champs d’entité, de traduction, de masque ou de
+métadonnées de qualité. Ces exemples restent dans le dataset. Une légende absente
+donne un texte vide ; aucune information manquante n’est inventée. Le
+conditionnement utilise les champs disponibles et les objectifs spatiaux utilisent
+seulement les régions et liens exploitables. Les valeurs présentes de type incorrect
+ou les coordonnées invalides restent des erreurs.
+
+| Données Annotator | Utilisation dans Lumen |
+|---|---|
+| `captions.primary`, `captions.alternatives` | Une légende non vide, dédupliquée, choisie par graine à chaque pas ; sélection reproductible après reprise. Validation : principale, ou première alternative non vide. |
+| Entités, rôles, boîtes | Conditionnement textuel et pondération des régions sur la grille latente. |
+| Masques polygonaux | Sommets complets dans le contexte ; couverture du polygone dans la pondération spatiale. |
+| Masque image associé par l’index | `item.mask` transmis à la loss ; premier plan non nul pondéré 4:1 par rapport au fond, moyenne de surface vers les latents, poids normalisés et combinés aux régions. |
+| Attributs et relations dirigées | Contexte avec références ; loss relationnelle et pondérations par rôle existantes. |
+| OCR, traduction, langues, tags | Contexte textuel exact, région spatiale du masque OCR. |
+| Identités suivies | ID et nom dans le contexte ; région du masque d’occurrence. |
+| `identity`, `character` | Nom, œuvre, espèce, locomotion et anatomie dans le contexte. |
+| Squelettes, parents, attaches, liens libres | Contexte et régions de loss ; les points non placés ne reçoivent pas de position inventée. |
+| Repères faciaux, mains/pieds, directions, appuis | Conventions et direction ordonnée dans le contexte ; points/segments dans la pondération spatiale existante. Les facettes du visage sont dérivées des repères. |
+| Éclairage et composition | Description, source et cible dans le contexte. |
+| Vérifications de qualité | Compteurs dans l’audit d’entraînement sauvegardé ; ces indicateurs de relecture ne deviennent pas des propriétés de l’image ni une vérité automatiquement validée. |
+| Index, profils et partitions | Train seul pour le vocabulaire, la calibration et les pas d’optimiseur. Partition `validation` explicite prioritaire ; sinon holdout historique. `test` réservé. |
+
+Le checkpoint conserve `training_state.annotation_audit` et la source de validation.
+Le journal indique la longueur effective du contexte, les pixels de masque, les
+régions et les relations utilisées. Avec un encodeur préentraîné, son tokenizer
+reste figé ; avec l’encodeur Transformer neuf, toutes les alternatives et leur
+contexte structuré participent à l’hydratation du vocabulaire train uniquement.
+
+Les couleurs, calques masqués, zoom, curseurs, historique de navigation et
+simulations d’édition sont des aides de l’interface et ne constituent pas des
+cibles d’apprentissage. Les profils texte/audio/vidéo `annotated_media_v1`
+restent refusés par cet entraîneur image : Lumen ne devient pas un générateur
+audio/vidéo en lisant ces métadonnées. Cette supervision ne remplace pas un
+entraînement effectif ni ne garantit à elle seule une pose ou un texte OCR exact.
+
+Vérifications : `FrameworkTest.LumenAnnotations` et
+`python3 scripts/tests/test_lumen_annotator.py`.

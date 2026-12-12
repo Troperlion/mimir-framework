@@ -10,6 +10,7 @@ public:
         int image_w=64, image_h=64, image_c=3;
         int base_channels=16, discriminator_channels=16;
         float content_weight=10.f, discriminator_lr=0.001f;
+        float real_label=0.9f, grad_clip_norm=5.f;
     };
     GanStyleModel();
     void buildFromConfig(const Config& cfg);

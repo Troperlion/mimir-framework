@@ -39,4 +39,3 @@ private:
 ```
 
 Membres directs : 2 donnée(s), 8 méthode(s).
-

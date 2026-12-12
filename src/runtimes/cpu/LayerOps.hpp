@@ -1,4 +1,5 @@
 #pragma once
+#include "OutputEpilogue.hpp"
 #include <limits>
 
 #include <vector>
@@ -637,6 +638,7 @@ inline std::vector<float> groupnorm_forward(
     const float* bias = (weights && layer.use_bias) ?
                         (weights + channels) : nullptr;
     
+    auto* epilogue=CpuOutputEpilogue::prepare(input.size());
     const int workers=HardwareOpt::matmul_workers(batch*num_groups,group_size,4);
     #pragma omp parallel for if(workers>1) num_threads(workers) schedule(static)
     for (int ng = 0; ng < batch * num_groups; ++ng) {
@@ -678,6 +680,7 @@ inline std::vector<float> groupnorm_forward(
                 if(bias)normalized+=beta;
                 output[base+i]=normalized;
             }
+            CpuOutputEpilogue::finishSpan(epilogue,base,output.data()+base,spatial);
         }
     }
     
@@ -1282,13 +1285,16 @@ inline std::vector<float> self_attention_forward(
     // 6. Output projection
     std::vector<float> output(seq_len * embed_dim);
     matmul(attended, out_weight, output, seq_len, embed_dim, embed_dim);
-    if (!out_bias.empty()) {
-        RuntimeParallel::forEach(seq_len, RuntimeParallel::workers(static_cast<long long>(seq_len) * embed_dim), [&](int i) {
-            float* row = &output[static_cast<size_t>(i) * static_cast<size_t>(embed_dim)];
-            #pragma omp simd
-            for (int j = 0; j < embed_dim; ++j) {
-                row[j] += out_bias[static_cast<size_t>(j)];
+    auto* epilogue=CpuOutputEpilogue::prepare(output.size());
+    if(!out_bias.empty() || epilogue) {
+        if(!out_bias.empty() && out_bias.size()!=size_t(embed_dim))throw std::runtime_error("Attention: output bias shape mismatch");
+        RuntimeParallel::forEach(seq_len,RuntimeParallel::workers(output.size()),[&](int row) {
+            for(int column=0;column<embed_dim;++column) {
+                const size_t index=size_t(row)*embed_dim+column;
+                const float value=out_bias.empty()?output[index]:output[index]+out_bias[column];
+                output[index]=value;
             }
+            CpuOutputEpilogue::finishSpan(epilogue,size_t(row)*embed_dim,output.data()+size_t(row)*embed_dim,embed_dim);
         });
     }
 
@@ -1469,18 +1475,19 @@ inline std::vector<float> cross_attention_forward(
     // 3) Output projection
     std::vector<float> output(query_len * embed_dim);
     matmul(attended, out_weight, output, query_len, embed_dim, embed_dim);
-    if (!out_bias.empty()) {
-        if (out_bias.size() != static_cast<size_t>(embed_dim)) {
-            throw std::runtime_error("CrossAttention: out_bias size mismatch");
-        }
-        for (int i = 0; i < query_len; ++i) {
-            float* row = &output[static_cast<size_t>(i) * static_cast<size_t>(embed_dim)];
-            #pragma omp simd
-            for (int j = 0; j < embed_dim; ++j) {
-                row[j] += out_bias[static_cast<size_t>(j)];
+    auto* epilogue=CpuOutputEpilogue::prepare(output.size());
+    if(!out_bias.empty() || epilogue) {
+        if(!out_bias.empty() && out_bias.size()!=size_t(embed_dim))throw std::runtime_error("Attention: output bias shape mismatch");
+        RuntimeParallel::forEach(query_len,RuntimeParallel::workers(output.size()),[&](int row) {
+            for(int column=0;column<embed_dim;++column) {
+                const size_t index=size_t(row)*embed_dim+column;
+                const float value=out_bias.empty()?output[index]:output[index]+out_bias[column];
+                output[index]=value;
             }
-        }
+            CpuOutputEpilogue::finishSpan(epilogue,size_t(row)*embed_dim,output.data()+size_t(row)*embed_dim,embed_dim);
+        });
     }
+
     return output;
 }
 

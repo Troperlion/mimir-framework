@@ -11,9 +11,9 @@
 - [`Mimir::Viz::ModelGraphTree`](#type-l25-modelgraphtree) — ligne 25.
 - [`Mimir::Viz::ModelGraphTree::Edge`](#type-l26-edge) — ligne 26.
 - [`Mimir::Viz::ModelGraphTree::FusionBlock`](#type-l33-fusionblock) — ligne 33.
-- [`Mimir::Viz::ModelGraphCardText`](#type-l83-modelgraphcardtext) — ligne 83.
-- [`Mimir::Viz::ModelGraphExportSections`](#type-l132-modelgraphexportsections) — ligne 132.
-- [`Mimir::Viz::ModelGraphExportSections::Section`](#type-l133-section) — ligne 133.
+- [`Mimir::Viz::ModelGraphCardText`](#type-l86-modelgraphcardtext) — ligne 86.
+- [`Mimir::Viz::ModelGraphExportSections`](#type-l135-modelgraphexportsections) — ligne 135.
+- [`Mimir::Viz::ModelGraphExportSections::Section`](#type-l136-section) — ligne 136.
 
 <a id="type-l15-modelgraphlanes"></a>
 
@@ -145,11 +145,11 @@ public:
 
 Membres directs : 5 donnée(s).
 
-<a id="type-l83-modelgraphcardtext"></a>
+<a id="type-l86-modelgraphcardtext"></a>
 
 ## `Mimir::Viz::ModelGraphCardText`
 
-Source : [src/viz/ModelGraphLanes.hpp, ligne 83](../../../src/viz/ModelGraphLanes.hpp#L83).
+Source : [src/viz/ModelGraphLanes.hpp, ligne 86](../../../src/viz/ModelGraphLanes.hpp#L86).
 
 Ce type regroupe notamment `title`, `badges`. Ses opérations déclarées comprennent `height`.
 
@@ -168,11 +168,11 @@ public:
 
 Membres directs : 2 donnée(s), 1 méthode(s).
 
-<a id="type-l132-modelgraphexportsections"></a>
+<a id="type-l135-modelgraphexportsections"></a>
 
 ## `Mimir::Viz::ModelGraphExportSections`
 
-Source : [src/viz/ModelGraphLanes.hpp, ligne 132](../../../src/viz/ModelGraphLanes.hpp#L132).
+Source : [src/viz/ModelGraphLanes.hpp, ligne 135](../../../src/viz/ModelGraphLanes.hpp#L135).
 
 Ce type regroupe notamment `sections`, `depths_per_section`. Ses opérations déclarées comprennent `ModelGraphExportSections`, `sectionForNode`.
 
@@ -195,11 +195,11 @@ Membres directs : 2 donnée(s), 2 méthode(s), 1 type imbriqué(s).
 
 Les types imbriqués ont leur propre entrée dans cette page lorsqu’ils possèdent une définition.
 
-<a id="type-l133-section"></a>
+<a id="type-l136-section"></a>
 
 ## `Mimir::Viz::ModelGraphExportSections::Section`
 
-Source : [src/viz/ModelGraphLanes.hpp, ligne 133](../../../src/viz/ModelGraphLanes.hpp#L133).
+Source : [src/viz/ModelGraphLanes.hpp, ligne 136](../../../src/viz/ModelGraphLanes.hpp#L136).
 
 Ce type regroupe notamment `left`, `first_depth`.
 
@@ -216,4 +216,3 @@ public:
 ```
 
 Membres directs : 2 donnée(s).
-

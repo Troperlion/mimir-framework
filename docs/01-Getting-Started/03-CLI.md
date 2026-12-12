@@ -1,6 +1,6 @@
 # CLI (binaire `mimir`)
 
-Comprendre les modes --lua et --conf sans ambiguïté.
+Comprendre les modes de scripting, REST et --conf.
 
 **Public concerné :** Débutant à intermédiaire.
 
@@ -44,12 +44,25 @@ Options :
 | Option | Description |
 | --- | --- |
 | `--lua <script.lua>` | Exécute un script Lua standalone |
+| `--js <script.js>` | Exécute JavaScript via Node.js si le bridge est compilé |
+| `--rust <script.rs>` | Compile et exécute Rust si le bridge est compilé |
+| `--csharp <script.csx>` | Compile et exécute C# avec le SDK .NET si le bridge est compilé |
+| `--rest <port>` | Expose l'API native sur `127.0.0.1` ; `0` choisit un port libre |
+| `--rest-max-request-bytes <N>` | Limite REST, en-têtes compris ; défaut 67108864, minimum 256 |
 | `--conf <config.json>` | Charge une config JSON et exécute les scripts Lua spécifiés dans `lua.scripts` |
 | `--config <config.json>` | Mode historique de construction/entraînement direct |
 | `--run <task>` | Sélectionne `tasks.<task>` en mode `--conf` |
 | `--override <path=value>` | Override des valeurs config (répétable, appliqué avant exécution) |
 
 ### Modes de fonctionnement
+
+Les [bridges JS, Rust, C# et REST](../03-API-Reference/27-Bridge-Parity.md)
+utilisent le même registre natif que Lua. Leurs options CMake et prérequis
+sont détaillés dans cette référence. `--conf` accepte leurs sections
+`js`, `rust`, `csharp` ou `rest`, directement ou dans une tâche `--run`.
+Le serveur REST conserve son modèle entre requêtes ; la ligne
+`MIMIR_REST_READY` donne le port et le jeton à transmettre en Bearer pour
+`GET /api`, les appels et l'arrêt.
 
 #### Mode `--lua` (standalone)
 

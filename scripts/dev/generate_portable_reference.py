@@ -52,12 +52,15 @@ __global__ void portable_sequence_constant_backward(const float* source,const fl
 }
 '''
 
-sources['Fusion']=Path('src/runtimes/PointwiseFusionKernels.cuh').read_text()
+fusion_source=Path('src/runtimes/PointwiseFusionKernels.cuh').read_text()
+sources['Fusion'],producer_source=fusion_source.split('// PRODUCER_PREPARATIONS:',1)
+producer_source='// PRODUCER_PREPARATIONS:'+producer_source
 # Append new families so existing kernel IDs remain stable for compiled caches.
 sources['ConvND']=Path('src/runtimes/cuda/CudaConvNDOps.cuh').read_text()
 sources['CausalSequence']=Path('src/runtimes/cuda/CudaCausalSequenceOps.cuh').read_text()
 sources['Primer']=Path('src/runtimes/cuda/CudaPrimerOps.cuh').read_text()
 sources['Hybrid']=Path('src/runtimes/cuda/HybridAttentionKernels.cuh').read_text()
+sources['ProducerFusion']=producer_source
 write_if_changed(Path('src/runtimes/cuda/HybridAttentionKernelList.inc'), ''.join('HY_KERNEL('+f[4]+')\n' for f in funcs(sources['Hybrid']) if f[2]=='global'))
 
 # Scalar GPU geometries have no dynamic containers.
@@ -202,7 +205,7 @@ def transform(body,args,name):
   while (m:=pat.search(body,pos)):
    end=balanced(body,m.end()-1,'[',']');idx=body[m.end():end-1];read='memory['+v+'+('+idx+')]'
    if v in ints:read='floatBitsToInt('+read+')'
-   body=body[:m.start()]+read+body[end:];pos=m.start()+len(read)
+   body=body[:m.start()]+read+body[end:];pos=m.start()
   if v in ints:
    # Only status/count pointers are mutable int scalars in these kernels.
    body=body.replace('*'+v,'floatBitsToInt(memory['+v+'])')
@@ -392,7 +395,7 @@ for i,(name,args) in enumerate(kernels):
 pack+='default:return {};}}\n'
 write_if_changed(OUT/'PortableKernelArguments.hpp',pack)
 fusion_ids={name:i for i,(name,args) in enumerate(kernels)}
-write_if_changed(OUT/'PointwiseFusionIds.hpp','#pragma once\nnamespace Mimir::GpuFusion {\ninline constexpr int forward_kernel_id='+str(fusion_ids['pointwise_fusion_forward'])+';\ninline constexpr int backward_kernel_id='+str(fusion_ids['pointwise_fusion_backward'])+';\n}\n')
+write_if_changed(OUT/'PointwiseFusionIds.hpp','#pragma once\nnamespace Mimir::GpuFusion {\ninline constexpr int forward_kernel_id='+str(fusion_ids['pointwise_fusion_forward'])+';\ninline constexpr int backward_kernel_id='+str(fusion_ids['pointwise_fusion_backward'])+';\n'+''.join('inline constexpr int '+name+'_id='+str(fusion_ids[name])+';\n' for name in ('fusion_norm_statistics','fusion_attention_project','fusion_attention_probabilities','fusion_attention_context'))+'}\n')
 print('generated',len(kernels),'kernels')
 
 from pathlib import Path

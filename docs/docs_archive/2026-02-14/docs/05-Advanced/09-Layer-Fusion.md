@@ -125,9 +125,9 @@ Si vous avez du code utilisant `LayerDesc` :
 
 ## Fichiers modifiés
 
-- `/home/brito/Documents/lab/tensor-2/src/Model.hpp`
-- `/home/brito/Documents/lab/tensor-2/src/Model.cpp`
-- `/home/brito/Documents/lab/tensor-2/tests/test_layer_fusion.cpp` (nouveau)
+- `src/Model.hpp`
+- `src/Model.cpp`
+- `tests/test_layer_fusion.cpp` (nouveau)
 
 ## Date de modification
 25 décembre 2025

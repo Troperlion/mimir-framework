@@ -7,6 +7,149 @@ et ce projet adhère au [Semantic Versioning](https://semver.org/lang/fr/).
 
 ## [Non publié]
 
+État de développement au **2026-12-12**, après la version 3.7.0. Les résultats
+historiques des versions ci-dessous ne constituent pas une revalidation des
+nouveaux chemins matériels. Les commandes et limites actuelles sont regroupées
+dans l'[état du projet](docs/00-PROJECT-STATUS.md).
+
+### Compilation native, statique et firmware
+
+- Sélecteur architecture/destination dans `config.sh`, avec choix interactif,
+  tableau `--print-targets`, options CLI et profils Linux croisés. Les choix
+  d'IDE restent intégrés au parcours natif.
+- Construction du cœur Mímir C++/Lua autonome sur PC x86_64 BIOS/UEFI,
+  ARM64 et RISC-V 64, avec formats de démarrage, runtime embarqué, scripts
+  inclus explicitement et stockage persistant selon le BSP.
+- Profils Raspberry Pi 3/4/5 et matrice des appareils. Les validations QEMU
+  documentées restent distinctes du matériel physique ; Pi 5 reste en
+  compilation seule et les téléphones Huawei/Samsung demandent un BSP précis.
+- Arcade propose aussi une compilation Linux statique et un backend logiciel
+  pour les images de démarrage. Voir les [formats et limites](firmware/README.md)
+  et le [constructeur Arcade autonome](examples/arcade/baremetal/README.md).
+
+### Adaptateurs LoRA et DoRA
+
+- Création, entraînement, inspection, sauvegarde/chargement SafeTensors,
+  fusion et retrait d'adaptateurs via les six méthodes `Mimir.Model.*adapter*`.
+  Les matrices compatibles du modèle de base peuvent rester gelées.
+- Gradients et paramètres des adaptateurs intégrés à l'optimiseur natif ;
+  reprise de l'état, validation des cibles et de la topologie, gestion des
+  matrices renommées par les imports.
+- Exemples Lua et tests de gradients, de fusion, de sérialisation et de reprise
+  dans la [référence LoRA/DoRA](docs/03-API-Reference/26-LoRA-DoRA.md).
+
+### Bridges et aides IDE
+
+- Session native commune à JS, Rust, C# et REST, fondée sur le registre Lua :
+  modèle, optimiseur, tokenizer, dataset et configuration conservés entre appels.
+  Alias, arguments optionnels et retours Lua complets sont exposés aux clients.
+- Transport des entiers signés 64 bits, NaN/infinis/zéro négatif, chaînes UTF-8
+  avec NUL, chaînes binaires, tables mixtes et fonctions natives retournées.
+  Contrôles de session, de profondeur et récupération après requête invalide.
+- SDK Rust sans dépendances externes, SDK C# compilable et façade des méthodes,
+  déclarations JavaScript et stubs Lua régénérés depuis l'API native.
+- Bridge REST effectivement compilable : serveur local `--rest PORT`, jeton
+  Bearer, découverte de l'API, appels et arrêt. OpenAPI et requêtes HTTP IDE
+  générées avec les autres helpers ; voir le [contrat commun](docs/03-API-Reference/27-Bridge-Parity.md).
+- Correction des helpers JSON Lua pour conserver les entiers et les NUL des
+  chaînes et clés ; nettoyage des contextes avant la fermeture du processus.
+
+### Lumen, descriptions et annotations partielles
+
+- Conditionnement CausalLM avec réflexion, option de fine-tuning causal
+  `--text-causal-trainable`, VAE gelé et reprise des composants sauvegardés.
+  Graphes et migrations documentés séparément pour les prédictions `epsilon`
+  et `sample` ; dimensions de sortie issues du décodeur VAE chargé.
+- Sélection `--item-type all|annoted|no-annoted|described`. Le mode `described`
+  exige une description primaire ou alternative non vide, y compris pour la
+  validation. Tokenizer, calibration, ordre d'entraînement et reprise utilisent
+  la sélection correspondante ; les splits validation/test restent réservés.
+- Acceptation des annotations volontairement partielles, des captions primaires
+  vides et des alternatives. Masques, squelettes, suivi, relations, identité et
+  contexte descriptif sont audités sans inventer les champs absents.
+- Options indépendantes pour les supervisions d'annotation, conservées dans les
+  checkpoints. Préparation de tokenizer, choix du conditionnement texte seul,
+  reprise stricte et transfert explicite vers un nouveau dataset.
+- Warmup et décroissance LR natifs, horizon lié au run, feedback de validation
+  avec lissage, patience, récompenses et pénalités sur les pas suivants.
+- Validation par génération depuis du bruit avec annotations et texte seul,
+  métriques de reconstruction et de prédiction distinguées. Les noms historiques
+  des métriques epsilon en mode `sample` sont expliqués dans le
+  [guide d'entraînement](docs/02-User-Guide/04-Training.md).
+- Inférence CLI/Viz : composants déplacés, collage UTF-8, annulation et contrôles
+  des paramètres de génération ; tests natifs sur fixtures synthétiques.
+
+### Registre de diffusion et entraînement GAN
+
+- Registre commun de 17 samplers et 7 schedulers : catalogue, sélection,
+  configuration et calendrier via `Mimir.Sampling`. Routage par les modèles de
+  diffusion, paramètres sauvegardés et surcharges CLI/Viz de génération.
+- Contrats numériques, options des variantes DPM/UniPC et limites de compatibilité
+  dans la [référence Sampling](docs/03-API-Reference/25-Diffusion-Sampling.md).
+  Notices des adaptations [UniPC](docs/licenses/UniPC-MIT.txt) et
+  [k-diffusion](docs/licenses/k-diffusion-MIT.txt) ajoutées.
+- GanStyle moyenne les gradients réel/faux du discriminateur avant une mise à
+  jour ; cibles adoucies, clipping, augmentation et état d'entraînement v2
+  rétrocompatible sont reliés au script et aux tests natifs.
+
+### Runtimes, mémoire et planification
+
+- Fusions producteur/activation étendues aux convolutions, normalisations et
+  attentions, avec conservation des deux entrées CrossAttention. Les programmes
+  TPU/XLA et les fusions pointwise ont des compteurs distincts.
+- Stages backward réutilisables et transactionnels, budgets et réservations
+  inactives ; cache exact des poids/biais Linear F32 pour CUDA/HIP/OpenCL/Vulkan.
+  Les baux actifs survivent à l'éviction sans rendre les paramètres obsolètes.
+- Snapshots legacy limités aux branches utiles et libérés au dernier lecteur ;
+  statistiques de transferts et de trafic mémoire exposées pour les contrôles.
+- GEMM CPU ordonné avec poids partagés entre quatre lignes, gestion des restes
+  FMA et ordre des réductions conservé ; attention hybride par tête et tuile.
+- Suppression du plafond VAE de quatre workers, réutilisation des grands
+  scratchpads et respect de l'affinité CPU héritée dans le lanceur.
+- Routage différé conservant la priorité des backends natifs configurés pendant
+  l'attente de calibration ; diagnostics BF16/F16/INT4 distinguant le backend
+  effectivement exécuté. Ces chemins ne garantissent pas un gain universel.
+
+### Viz, Htop et identité desktop
+
+- Icône commune SVG/PNG, cache embarqué et installation des ressources desktop ;
+  identité de fenêtre cohérente dans les hôtes SFML/Qt/GTK concernés.
+- Vue des composants et métriques d'usage, budgets et exécution dans Viz/Htop,
+  navigation des valeurs complètes, pagination et détails des branches.
+- Optimisation des payloads texte et des rafraîchissements asynchrones ;
+  affichage des nouvelles métriques Lumen et contrôles de validation.
+
+### Annotator et Arcade
+
+- Paramètres d'assistance et préremplissage en lots de l'annotateur, traitements
+  des médias et tests de navigation actualisés ; les sidecars restent la source
+  des annotations partielles documentées dans le [guide Annotator](annotator/README.md).
+- Arcade regroupe dix jeux avec apprentissage natif, modèle partagé, styles
+  de joueurs et parcours de self-play. Règles des jeux de plateau, Reversi,
+  locomotion, vues et tests ont été actualisés ; voir les
+  [modes et commandes](examples/arcade/README.md).
+
+### Benchmarks, inventaires et publication
+
+- Benchmark Colab : neuf optimiseurs et sept pertes, matrice complète de 63
+  paires ou smoke de couverture de 15 paires ; vérification sur huit updates,
+  reset avant mesure, état et provenance conservés. Une qualité échouée ne
+  participe pas au classement des performances ; rapports séparés par paire.
+- Références mathématiques des pertes et adaptateurs d'optimiseur, contrôle des
+  sources embarquées, des politiques CPU, des backends réellement exécutés et
+  de la reprise du benchmark.
+- Catalogue des types C++ régénéré, références des architectures et inventaires
+  actualisés. Fixtures d'interopérabilité, ressources graphiques et shaders
+  versionnés accompagnent les chemins correspondants.
+- Liens de fichiers internes et configurations rendus relatifs au projet,
+  références historiques cassées corrigées, vérification étendue aux Markdown
+  actifs de tout le dépôt, y compris exemples et IDE.
+- Fichier `LICENSE` révisé et notices tierces conservées près des fonctionnalités
+  concernées ; les textes de licence versionnés restent les références.
+- Les tests synthétiques, builds, preuves CPU et éventuels contrôles matériels
+  restent distingués ; aucune nouvelle validation physique GPU/TPU ou carte
+  embarquée n'est déduite d'un simple build.
+
 ## [3.7.0] - 2026-12-03
 
 ### Exemples interactifs et simulation
@@ -538,9 +681,9 @@ Cette version introduit un système de sérialisation complet et retire tout le 
   - `applyParamUpdate()` → utiliser `optimizerStep()`
 
 #### Documentation
-- **[LEGACY_CLEANUP_COMPLETE.md](LEGACY_CLEANUP_COMPLETE.md)** - Détails du cleanup
-- **[docs/SAVE_LOAD.md](docs/SAVE_LOAD.md)** - Guide sérialisation
-- **[TECHNICAL_STATUS.md](TECHNICAL_STATUS.md)** - État technique v2.3
+- **[LEGACY_CLEANUP_COMPLETE.md](docs/docs_archive/2026-02-14/docs/Archives/LEGACY_CLEANUP_COMPLETE.md)** - Détails du cleanup
+- **[docs/SAVE_LOAD.md](docs/docs_archive/2026-02-14/docs/03-API-Reference/SAVE_LOAD.md)** - Guide sérialisation
+- **[TECHNICAL_STATUS.md](docs/docs_archive/2026-02-14/docs/04-Architecture-Internals/TECHNICAL_STATUS.md)** - État technique v2.3
 
 ### 🔀 Multi-Input / Branch Support
 
@@ -919,5 +1062,5 @@ Version initiale du framework avec fonctionnalités de base.
 ## Liens
 
 - [Repository](https://github.com/brit45/mimir-framework)
-- [Documentation](docs/README.md)
+- [Documentation](docs/00-INDEX.md)
 - [Issues](https://github.com/brit45/mimir-framework/issues)

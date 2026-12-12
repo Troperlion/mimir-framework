@@ -75,9 +75,12 @@ inline std::string modelGraphSummary(const nlohmann::json& graph) {
     if(graph.contains("fusion_groups"))for(const auto& group:graph.at("fusion_groups")) {
         ++groups;kernels+=group.value("kernel_fused",false)?1:0;
     }
+    kernels=graph.value("kernel_fusion_count",kernels);
     return std::to_string(graph.at("edges").size())+" liens | "+std::to_string(parameters)+
         " param. | "+std::to_string(groups)+" fusions ("+std::to_string(kernels)+
-        " kernel) | "+std::to_string(skipped)+" couches ignorees par le plan";
+        " kernel"+(graph.value("compiled_program_fusion_count",size_t(0))?
+            ", "+std::to_string(graph.value("compiled_program_fusion_count",size_t(0)))+" programmes XLA":"")+
+        ") | "+std::to_string(skipped)+" couches ignorees par le plan";
 }
 
 struct ModelGraphCardText {

@@ -6,16 +6,42 @@
 
 ## Types de ce fichier
 
-- [`Mimir::Planning::FusionCalibration::Candidate`](#type-l10-candidate) — ligne 10.
-- [`Mimir::Planning::FusionCalibration::Request`](#type-l15-request) — ligne 15.
-- [`Mimir::Planning::FusionCalibration::Alternative`](#type-l24-alternative) — ligne 24.
-- [`Mimir::Planning::FusionCalibration::Decision`](#type-l25-decision) — ligne 25.
+- [`Mimir::Planning::FusionCalibration::NativeSelectionScope`](#type-l13-nativeselectionscope) — ligne 13.
+- [`Mimir::Planning::FusionCalibration::Candidate`](#type-l21-candidate) — ligne 21.
+- [`Mimir::Planning::FusionCalibration::Request`](#type-l26-request) — ligne 26.
+- [`Mimir::Planning::FusionCalibration::Alternative`](#type-l36-alternative) — ligne 36.
+- [`Mimir::Planning::FusionCalibration::Decision`](#type-l37-decision) — ligne 37.
 
-<a id="type-l10-candidate"></a>
+<a id="type-l13-nativeselectionscope"></a>
+
+## `Mimir::Planning::FusionCalibration::NativeSelectionScope`
+
+Source : [src/Planning/FusionCalibration.hpp, ligne 13](../../../src/Planning/FusionCalibration.hpp#L13).
+
+Ce type regroupe notamment `previous_`. Ses opérations déclarées comprennent `NativeSelectionScope`, `~NativeSelectionScope`.
+
+Nature : `class`, définition nommée.
+
+Prototype de définition et membres directs ; corps des méthodes et initialisations complexes élidés :
+
+```cpp
+class NativeSelectionScope {
+private:
+    bool previous_;
+public:
+    NativeSelectionScope();
+    ~NativeSelectionScope();
+    NativeSelectionScope(const NativeSelectionScope&)=delete;
+};
+```
+
+Membres directs : 1 donnée(s), 3 méthode(s).
+
+<a id="type-l21-candidate"></a>
 
 ## `Mimir::Planning::FusionCalibration::Candidate`
 
-Source : [src/Planning/FusionCalibration.hpp, ligne 10](../../../src/Planning/FusionCalibration.hpp#L10).
+Source : [src/Planning/FusionCalibration.hpp, ligne 21](../../../src/Planning/FusionCalibration.hpp#L21).
 
 Ce type regroupe notamment `runtime`, `execute`, `cpu_workers`.
 
@@ -34,13 +60,13 @@ public:
 
 Membres directs : 3 donnée(s).
 
-<a id="type-l15-request"></a>
+<a id="type-l26-request"></a>
 
 ## `Mimir::Planning::FusionCalibration::Request`
 
-Source : [src/Planning/FusionCalibration.hpp, ligne 15](../../../src/Planning/FusionCalibration.hpp#L15).
+Source : [src/Planning/FusionCalibration.hpp, ligne 26](../../../src/Planning/FusionCalibration.hpp#L26).
 
-Ce type regroupe notamment `layers`, `input`, `snapshots`, `available`, `generation`, `backward`, `dtype`.
+Ce type regroupe notamment `layers`, `input`, `snapshots`, `producer_inputs`, `available`, `generation`, `backward`.
 
 Nature : `struct`, définition nommée.
 
@@ -52,6 +78,7 @@ public:
     std::vector<const Layer*> layers;
     const std::vector<float>* input=nullptr;
     std::vector<const std::vector<float>*> snapshots;
+    std::vector<const std::vector<float>*> producer_inputs;
     std::vector<AbstractRuntime*> available;
     uint64_t generation=0;
     bool backward=false,training=false,retain=false;
@@ -59,13 +86,13 @@ public:
 };
 ```
 
-Membres directs : 7 donnée(s).
+Membres directs : 8 donnée(s).
 
-<a id="type-l24-alternative"></a>
+<a id="type-l36-alternative"></a>
 
 ## `Mimir::Planning::FusionCalibration::Alternative`
 
-Source : [src/Planning/FusionCalibration.hpp, ligne 24](../../../src/Planning/FusionCalibration.hpp#L24).
+Source : [src/Planning/FusionCalibration.hpp, ligne 36](../../../src/Planning/FusionCalibration.hpp#L36).
 
 Ce type regroupe notamment `runtime`, `seconds`, `exact`, `cpu_workers`.
 
@@ -85,11 +112,11 @@ public:
 
 Membres directs : 4 donnée(s).
 
-<a id="type-l25-decision"></a>
+<a id="type-l37-decision"></a>
 
 ## `Mimir::Planning::FusionCalibration::Decision`
 
-Source : [src/Planning/FusionCalibration.hpp, ligne 25](../../../src/Planning/FusionCalibration.hpp#L25).
+Source : [src/Planning/FusionCalibration.hpp, ligne 37](../../../src/Planning/FusionCalibration.hpp#L37).
 
 Ce type regroupe notamment `key`, `measured`, `runtime`, `cpu_workers`, `unfused_seconds`, `selected_runtime`, `alternatives`.
 
@@ -111,4 +138,3 @@ public:
 ```
 
 Membres directs : 7 donnée(s).
-

@@ -2774,6 +2774,9 @@ int LuaScripting::lua_vizSetValidation(lua_State* L) {
     const float recon = getNumField("recon", 0.0f);
     const float kl = getNumField("kl", 0.0f);
     const float align = getNumField("align", 0.0f);
+    lua_getfield(L, 1, "feedback");
+    const std::string feedback = lua_type(L, -1) == LUA_TSTRING ? lua_tostring(L, -1) : "";
+    lua_pop(L, 1);
 
     lua_getfield(L, 1, "enabled");
     if (lua_isboolean(L, -1)) {
@@ -2781,7 +2784,29 @@ int LuaScripting::lua_vizSetValidation(lua_State* L) {
     }
     lua_pop(L, 1);
 
-    ctx.asyncMonitor->updateValidation(in_progress, step, done, total, has, ok, recon, kl, align);
+    ctx.asyncMonitor->updateValidation(in_progress, step, done, total, has, ok, recon, kl, align, feedback);
+
+    // Keep aggregate validation diagnostics distinct from the latest training
+    // sample and retain them while subsequent samples update the main panel.
+    std::map<std::string, double> model_metrics;
+    lua_getfield(L, 1, "model_metrics");
+    if (lua_istable(L, -1)) {
+        lua_pushnil(L);
+        while (lua_next(L, -2) != 0) {
+            if (lua_type(L, -2) == LUA_TSTRING && lua_type(L, -1) == LUA_TNUMBER) {
+                const float value = static_cast<float>(lua_tonumber(L, -1));
+                if (std::isfinite(value)) model_metrics[lua_tostring(L, -2)] = value;
+            }
+            lua_pop(L, 1);
+        }
+    }
+    lua_pop(L, 1);
+    if (!model_metrics.empty()) {
+        ctx.asyncMonitor->updateModelMetrics(model_metrics, {});
+        if (ctx.currentModel)
+            for (const auto& metric : model_metrics)
+                ctx.currentModel->modelConfig["lumen_last_validation_metrics"][metric.first] = metric.second;
+    }
 
     lua_pushboolean(L, true);
     return 1;

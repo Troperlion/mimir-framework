@@ -125,7 +125,7 @@ struct SnakeSession {
             const float value=t.reward+(t.terminal?0.f:.97f*expected[i*3+a]);const size_t p=i*3+t.action;float d=predicted[p]-value;
             loss+=(std::abs(d)<1?.5f*d*d:std::abs(d)-.5f)/batch;gradient[p]=std::clamp(d,-1.f,1.f)/batch;
         }
-        require(std::isfinite(loss),"Perte Snake non finie");online.model->backwardPass(gradient);online.model->optimizerStep(online.optimizer,.0007f);
+        require(std::isfinite(loss),"Perte Snake non finie");arcadeBackward(*online.model,SharedTask::Action,gradient);arcadeStep(*online.model,online.optimizer,Game::Snake,SharedTask::Action,.0007f);
         if(++updates%50==0)target.copyFrom(online);
         emaLoss=updates==1?loss:emaLoss*.95f+loss*.05f;
         losses.push_back(emaLoss);if(losses.size()>100)losses.pop_front();
@@ -149,7 +149,7 @@ struct SnakeSession {
         if(world.done){if(!human){retryWait+=dt;if(retryWait>=.6f*std::min(1.f,12.f/rate))retry();}return;}
         accumulator+=dt;int budget=0;while(accumulator>=1/rate && !world.done && budget++<8){accumulator-=1/rate;step();}
     }
-    json report()const {return {{"reflection",reflection.toJson()},{"game","SNAKE"},{"method","trial_and_error_Double_DQN"},{"attempts",attempts},{"completed",completed},
+    json report()const {return {{"reflection",reflection.toJson()},{"game","SNAKE"},{"method",sharedArcade?"shared_multigame_bootstrap_Q":"trial_and_error_Double_DQN"},{"attempts",attempts},{"completed",completed},
         {"steps",totalSteps},{"updates",updates},{"best",best},{"human_best",humanBest},{"ai_best",aiBest},{"score",world.score},{"epsilon",epsilon()},{"loss",loss},{"paused",paused},
         {"human",human},{"human_choices",style.observations},{"initial_fingerprint",initialFingerprint},{"fingerprint",online.fingerprint()},{"loaded",loaded}};}
     void save(const fs::path& root) {

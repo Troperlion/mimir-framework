@@ -17,6 +17,9 @@ Entraînement: --source-root DIR --style-root DIR [--epochs 20] [--size 64]
   --dataset-index / --dataset-profile désignent aussi le domaine source (split train).
   --channels 16 --d-channels 16 --lr 0.0002 --d-lr 0.001
   --dtype float32|float16|bfloat16 --content-weight 10 --seed 42 --out-dir checkpoint/gan_style --cpu
+  --real-label 0.9 : cible réelle adoucie du discriminateur (]0,1])
+  --grad-clip-norm 5 : borne L2 des gradients G/D (0 désactive)
+  --flip-probability 0.5 : retournement horizontal aléatoire des deux domaines
   --steps-per-epoch N : limite optionnelle (défaut: max des tailles des datasets)
   --resume DIR : checkpoint epoch_XXXX, --epochs = nombre total d'époques
 Inférence: --checkpoint DIR (--input IMAGE --output result.ppm |
@@ -73,6 +76,9 @@ local steps = opts['steps-per-epoch'] and num('steps-per-epoch',1,1,true)
 local lr = num('lr',0.0002,1e-12)
 local dlr = num('d-lr',0.001,1e-12)
 local content = num('content-weight',10,0)
+local real_label = num('real-label',0.9,1e-12)
+local grad_clip = num('grad-clip-norm',5,0)
+local flip_probability = num('flip-probability',0.5,0)
 local channels = num('channels',16,1,true)
 local hidden = num('d-channels',16,1,true)
 local outdir = opts['out-dir'] or 'checkpoint/gan_style'
@@ -95,15 +101,30 @@ local checkpoint = inference and opts.checkpoint or opts.resume
 local completed = 0
 if checkpoint then
   local file=assert(io.open(checkpoint..'/gan_state.txt','r'))
-  local version=file:read('*l'); assert(version=='mimir_native_gan_style_v1','checkpoint GAN incompatible')
+  local version=file:read('*l'); assert(version=='mimir_native_gan_style_v1' or version=='mimir_native_gan_style_v2','checkpoint GAN incompatible')
   local values={}
   for token in file:read('*a'):gmatch('%S+') do values[#values+1]=assert(tonumber(token),'état GAN invalide') end
   file:close()
   local function take() local value=table.remove(values,1); assert(value,'état GAN tronqué'); return finite(value) end
   side,channels,hidden,completed,seed=math.floor(take()),math.floor(take()),math.floor(take()),math.floor(take()),math.floor(take())
   lr,dlr,content=take(),take(),take()
+  if version=='mimir_native_gan_style_v2' then real_label,grad_clip,flip_probability=take(),take(),take()
+  else real_label,grad_clip,flip_probability=1,0,0 end
   assert(side>=3 and channels>=1 and hidden>=1 and completed>=0,'dimensions GAN invalides')
   assert(#values==0, 'état GAN incompatible')
+end
+-- Explicit stabilization overrides remain available when resuming older runs.
+real_label=num('real-label',real_label,1e-12)
+grad_clip=num('grad-clip-norm',grad_clip,0)
+flip_probability=num('flip-probability',flip_probability,0)
+assert(real_label<=1 and flip_probability<=1,'real-label et flip-probability doivent être <= 1')
+local function augment(image)
+  if math.random()>=flip_probability then return image end
+  for c=0,2 do for y=0,side-1 do for x=0,math.floor(side/2)-1 do
+    local a,b=c*side*side+y*side+x+1,c*side*side+y*side+side-x
+    image[a],image[b]=image[b],image[a]
+  end end end
+  return image
 end
 if not inference then
   sources,styles=paths(source_selection),paths(style_selection)
@@ -112,7 +133,7 @@ if not inference then
 end
 assert(Mimir.Model.create('Gan_Style', {image_w=side,image_h=side,image_c=3,
   base_channels=channels,discriminator_channels=hidden,
-  content_weight=content,discriminator_lr=dlr}))
+  content_weight=content,discriminator_lr=dlr,real_label=real_label,grad_clip_norm=grad_clip}))
 if opts.dtype then assert(Mimir.Model.dtype(opts.dtype)) end
 assert(Mimir.Model.allocate_params())
 if checkpoint then
@@ -157,22 +178,24 @@ for epoch=completed+1,epochs do
   local source_order,style_order=shuffle(#sources),shuffle(#styles)
   local sum=0
   for step=1,steps do
-    local x=read(sources[source_order[(step-1)%#sources+1]])
-    local real=read(styles[style_order[(step-1)%#styles+1]])
-    local stats=assert(Mimir.Model.vision_train_step(x,real,{learning_rate=lr,optimizer='adam'}))
+    if step>1 and (step-1)%#sources==0 then source_order=shuffle(#sources) end
+    if step>1 and (step-1)%#styles==0 then style_order=shuffle(#styles) end
+    local x=augment(read(sources[source_order[(step-1)%#sources+1]]))
+    local real=augment(read(styles[style_order[(step-1)%#styles+1]]))
+    local stats=assert(Mimir.Model.vision_train_step(x,real,{learning_rate=lr,optimizer='adam',real_label=real_label,grad_clip_norm=grad_clip}))
     local dr,df,ga,l1=stats.d_real,stats.d_fake,stats.g_adv,stats.content_l1
     finite(stats.loss)
     sum=sum+stats.loss
     csv:write(string.format('%d,%d,%.9g,%.9g,%.9g,%.9g\n',epoch,step,dr,df,ga,l1)); csv:flush()
-    if step==1 or step%10==0 then print(string.format('epoch=%d step=%d D=%.5f G_adv=%.5f L1=%.5f',epoch,step,dr+df,ga,l1)) end
+    if step==1 or step%10==0 then print(string.format('epoch=%d step=%d D=%.5f G_adv=%.5f L1=%.5f grad_G=%.5f grad_D=%.5f',epoch,step,stats.d_loss or (dr+df)*0.5,ga,l1,stats.grad_norm or 0,stats.d_grad_norm or 0)) end
   end
   local destination=string.format('%s/epoch_%04d',outdir,epoch)
   assert(not FS.file_exists(destination..'/gan_state.txt'),'checkpoint existant: '..destination)
   assert(Mimir.Serialization.save(destination,'raw_folder',{save_optimizer=true}))
   local state=assert(io.open(destination..'/gan_state.txt','w'))
-  state:write('mimir_native_gan_style_v1\n')
+  state:write('mimir_native_gan_style_v2\n')
   local function write(value) state:write(string.format('%.17g\n',finite(value))) end
-  for _,value in ipairs({side,channels,hidden,epoch,seed,lr,dlr,content}) do write(value) end
+  for _,value in ipairs({side,channels,hidden,epoch,seed,lr,dlr,content,real_label,grad_clip,flip_probability}) do write(value) end
   assert(state:close())
   local preview=assert(Mimir.Model.forward(read(sources[1]),false))
   assert(PPM.write(destination..'/preview.ppm',hwc(preview,side),side,side))

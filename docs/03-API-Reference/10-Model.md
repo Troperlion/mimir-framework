@@ -18,7 +18,8 @@ bindings bas niveau de manipulation de couches servent aux tests et aux imports.
 
 > **Note :** Mímir ne gère qu'un seul modèle actif à la fois par contexte. Toutes les fonctions de ce module opèrent sur ce modèle global.
 
-Source C++ : `src/scriptings/Lua/luaScripting/LuaScripting.cpp` — liaisons Lua → C++.
+Sources C++ : [enregistrement des fonctions](../../src/scriptings/Lua/luaScripting/LuaScripting.cpp)
+et [implémentation des appels](../../src/scriptings/Lua/luaScripting/LuaScriptingModelAndRegistry.cpp).
 
 ---
 
@@ -30,6 +31,7 @@ Source C++ : `src/scriptings/Lua/luaScripting/LuaScripting.cpp` — liaisons Lua
 - [Exécution (forward / backward)](#exécution-forward--backward)
 - [Entraînement haut-niveau](#entraînement-haut-niveau)
 - [API native du modèle causal](#api-native-du-modèle-causal)
+- [API native Lumen et entraînement vision](#api-native-lumen-et-entraînement-vision)
 - [Recon-Loss supportées (état actuel)](#recon-loss-supportées-état-actuel)
 - [DType (précision des poids)](#dtype-précision-des-poids)
 - [AMP et calcul distribué](#amp-et-calcul-distribué)
@@ -498,6 +500,141 @@ token dans les moniteurs. La validation se configure notamment avec
 officiel qui reconstruit la topologie du checkpoint, charge tokenizer et état
 optimiseur puis conserve son compteur global ; un simple rechargement des poids
 ne restaure pas à lui seul la boucle Lua.
+
+## API native Lumen et entraînement vision
+
+Les appels `lumen_*` ci-dessous exigent un modèle courant `lumen_diffusion`
+construit, alloué et initialisé ou rechargé. Ils n'exécutent pas la boucle Lua
+complète : sélection des données, tokenizer, calibration, ordre des exemples,
+validation, feedback et sauvegardes restent gérés par
+[`train_lumen_diffusion.lua`](../../scripts/training/train_lumen_diffusion.lua).
+Le [guide Lumen](../02-User-Guide/04-Training.md#lumen--partitions-et-descriptions)
+décrit ce parcours et ses règles de reprise.
+
+| Appel | Retour |
+| --- | --- |
+| `lumen_train_step(image, prompt, seed, learning_rate, optimizer?, options?)` | `stats` ou `(nil, err)` ; une mise à jour native. |
+| `lumen_validate_step(image, prompt, seed, options?)` | `stats` ou `(nil, err)` ; évaluation sans mise à jour des poids. |
+| `lumen_text2img(prompt, seed?, steps?, guidance?, sampling?)` | `(pixels, width, height, channels)` ou `(nil, err)`. |
+| `conditioning_prompt(caption, annotation?)` | Contexte texte ou `(nil, err)` ; aucun modèle courant nécessaire. |
+| `vision_train_step(input, target, options?)` | `stats` ou `(nil, err)` ; contrat `trainStep` du modèle de vision courant. |
+
+### Images et pas d'entraînement Lumen
+
+`image` est un tableau Lua contigu de valeurs finies dans `[0,255]`, arrondies
+en octets par le binding, de taille `image_w * image_h * image_c`. La disposition
+est HWC, avec la géométrie effective du VAE. Le binding n'effectue ni
+redimensionnement ni conversion des canaux. `Dataset.get().image` fournit du
+RGB : pour un décodeur à un ou quatre canaux, le script d'entraînement adapte
+explicitement les données avant l'appel. `prompt` est une chaîne obligatoire,
+éventuellement vide ; `seed` et `learning_rate` sont également requis.
+
+`optimizer` est une chaîne, par défaut `"adamw"`. Pour fournir le sixième
+argument en conservant ce défaut, passer explicitement `nil` en cinquième
+position. La table d'options ne remplace pas l'argument optimiseur :
+
+```lua
+local stats, err = Mimir.Model.lumen_train_step(
+    image, item.text or "", 42, 1e-4, nil, {
+      annotation = item.annotation,
+      mask = item.mask,
+      text_only = true,
+      lr_warmup_steps = 100,
+      lr_decay_strategy = "none",
+    })
+assert(stats, err)
+print(stats.loss, stats.learning_rate)
+```
+
+| Options du sixième argument | Effet |
+| --- | --- |
+| `annotation` | Métadonnées structurées conservées par le chargeur. |
+| `mask` | Tableau d'octets en niveaux de gris, de taille `image_w * image_h`, pour la pondération spatiale. |
+| `bbox_loss_weight` | Intensité des pondérations des régions et relations ; le texte de contexte reste indépendant de cette valeur. |
+| `text_only` | Utilise uniquement la caption primaire ou alternative retenue si elle est non blanche ; les objectifs spatiaux restent actifs. |
+| `drop_conditioning` | Utilise le contexte texte vide pour ce pas. |
+| `lr_warmup_steps`, `lr_decay_strategy` | Configure le warmup et la décroissance appliqués par l'optimiseur natif. |
+| `lr_base`, `lr_min`, `lr_total_steps`, `lr_decay_rate`, `lr_decay_steps` | Paramètres du calendrier LR, également conservés dans la configuration du modèle. |
+| `epoch`, `total_epochs`, `batch`, `total_batches`, `completed_steps`, `loss_sum_before` | Informations de progression destinées au moniteur. |
+
+Les captions alternatives sont sélectionnées de façon reproductible selon
+la graine, sans modifier le texte source. Les statistiques comprennent `loss`,
+`mse`, `mse_unweighted`, `epsilon_zero_mse`, `epsilon_rms`, `epsilon_cosine`,
+`context_tokens`, `bbox_count`, `mask_pixels`, `skeleton_region_count`,
+`relation_count`, `relation_loss`, `grad_norm`, `grad_max_abs`, `timestep`,
+`text_only_conditioning` et `stop_requested`. Le pas d'entraînement ajoute
+`learning_rate` (valeur réellement appliquée) et `requested_learning_rate`
+(avant scheduling natif, après une éventuelle surcharge LIVE).
+`loss` suit `prediction_type` : bruit en mode epsilon, latent propre calibré
+en mode sample. Voir les [objectifs et conditionneurs](11-Architectures.md#lumen_diffusion-avec-causallm-préentraîné).
+
+La calibration manuelle du VAE utilise `lumen_begin_vae_calibration()`
+(`true` ou `(false, err)`), puis `lumen_add_vae_calibration_image(image)` pour
+chaque image et `lumen_finish_vae_calibration()` (`stats` ou `(nil, err)`).
+L'entraîneur officiel effectue ces étapes sur sa partition train.
+
+### Validation, génération et contexte
+
+`lumen_validate_step` accepte `annotation`, `mask` et `bbox_loss_weight`, ainsi
+que `sample_steps`, `guidance`, `sampler` et `scheduler`. Ces quatre réglages
+de génération sont enregistrés dans `modelConfig.validation_*` et réutilisés
+par les validations suivantes. Les défauts natifs sans configuration sont
+`min(30, diffusion_steps)` pas et une guidance de `1` ; le script officiel
+fournit ses propres valeurs explicites.
+
+La validation mesure à la fois le débruitage et une génération complète depuis
+du bruit indépendant. Elle fournit `reconstruction_mae` et
+`reconstruction_mse` pour le contexte annoté. Lorsqu'une description existe,
+`has_text_description=true` et `text_reconstruction_mae` /
+`text_reconstruction_mse` mesurent également la caption seule, avec la même
+graine. Les statistiques de gradients et les champs de reconstruction exposés
+par la table commune ne doivent pas être interprétés comme des mesures faites
+à chaque pas d'entraînement : ils appartiennent aux chemins qui les calculent.
+
+Pour `lumen_text2img`, les défauts positionnels sont `seed=1337`, `steps=30` et
+`guidance=5`. Le cinquième argument surcharge le sampler, le scheduler et leurs
+paramètres numériques pour cet appel, en héritant du modèle pour les champs
+absents. Les valeurs positionnelles de graine et de pas, y compris leurs
+défauts, sont prioritaires sur `sampling.seed` et `sampling.steps`. Un `nil`
+permet de conserver une valeur positionnelle par défaut sans déplacer la table :
+
+```lua
+local pixels, width, height, channels = Mimir.Model.lumen_text2img(
+    "une forêt au bord d'une rivière", nil, 30, nil,
+    {sampler="dpmpp_2m_sde", scheduler="karras"})
+assert(pixels, width) -- width contient le message en cas d'échec.
+```
+
+`pixels` contient les octets entrelacés HWC de l'image générée. Les quatre
+valeurs de succès sont distinctes : les bridges doivent conserver tous les
+résultats pour lire la géométrie. Voir les
+[options et contraintes de sampling](25-Diffusion-Sampling.md).
+
+`conditioning_prompt(caption, annotation)` construit le contexte natif à partir
+du texte fourni et des champs structurés disponibles : entités, régions,
+squelettes, relations, attributs, identité, OCR, éclairage et composition.
+Il ne tokenise pas et n'invente pas de description pour les champs manquants.
+L'annotation peut être omise ou valoir `nil`, auquel cas la caption est
+renvoyée telle quelle. La sélection des alternatives est effectuée par le pas
+Lumen, pas par ce helper. Voir les [annotations de dataset](13-Dataset.md).
+
+### Pas de vision générique
+
+`vision_train_step(input, target, options?)` prend deux tableaux de flottants
+déjà préparés selon les conventions du modèle. `options.learning_rate` vaut
+`1e-4` par défaut, `options.optimizer` vaut `"adamw"`. La table accepte aussi
+`annotation`, `loss_weights` et `text_ids` lorsque le contrat du modèle les
+prend en charge. La table de retour fournit `loss`, `grad_norm`,
+`grad_max_abs` et les métriques propres au modèle. Une architecture dépourvue
+de contrat compatible produit une erreur.
+
+Pour `Gan_Style`, les entrées sont les images source et style en CHW RGB,
+normalisées par le script dans `[-1,1]`. Les options supplémentaires
+`real_label` et `grad_clip_norm` actualisent les réglages du modèle. Les
+pondérations spatiales génériques ne sont pas prises en charge par ce GAN.
+Les [contrats GAN](11-Architectures.md#gan-et-discriminateurs) décrivent
+l'alternance G/D et ses statistiques ; les valeurs d'entrée ne sont pas
+interchangeables avec les octets HWC des appels Lumen.
 
 ## Recon-Loss supportées (état actuel)
 

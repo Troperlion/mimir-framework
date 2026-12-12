@@ -2,6 +2,7 @@
 #define __VULKAN_COMPUTE_HPP__
 
 #include <vulkan/vulkan.h>
+#include "runtimes/ExactParameterCache.hpp"
 #include <vector>
 #include <string>
 #include <cstring>
@@ -203,12 +204,23 @@ private:
         size_t capacity = 0;
     };
 
+    struct ParameterBuffer {
+        VkDevice device=VK_NULL_HANDLE;
+        VkBuffer buffer=VK_NULL_HANDLE;
+        VkDeviceMemory memory=VK_NULL_HANDLE;
+        ~ParameterBuffer(){
+            if(buffer!=VK_NULL_HANDLE)vkDestroyBuffer(device,buffer,nullptr);
+            if(memory!=VK_NULL_HANDLE)vkFreeMemory(device,memory,nullptr);
+        }
+    };
+    Mimir::GpuMemory::ExactParameterCache<ParameterBuffer> parameter_cache_;
+    std::vector<float> zero_bias_;
     ReusableBuffer conv_input_buffer_;
     ReusableBuffer conv_weights_buffer_;
     ReusableBuffer conv_bias_buffer_;
     ReusableBuffer conv_output_buffer_;
 
-    std::recursive_mutex linear_mutex_;
+    mutable std::recursive_mutex linear_mutex_;
     std::shared_ptr<PortableStaging::Device> portable_device_;
     
 public:
@@ -325,6 +337,7 @@ public:
     
     void cleanup() {
         portable_device_.reset();
+        parameter_cache_.clear();
         releaseReusableBuffer(conv_input_buffer_);
         releaseReusableBuffer(conv_weights_buffer_);
         releaseReusableBuffer(conv_bias_buffer_);
@@ -386,6 +399,9 @@ public:
         uint32_t use_bias;
     };
 
+    Mimir::GpuMemory::ParameterTransferStatistics parameterTransferStatistics() const {
+        std::lock_guard<std::recursive_mutex> lock(linear_mutex_);return parameter_cache_.statistics();
+    }
     bool linearForward(const float* input, const float* weights, const float* bias_or_null,
                        float* output, int batch, int in_f, int out_f) {
         std::lock_guard<std::recursive_mutex> lk(linear_mutex_);
@@ -420,19 +436,22 @@ public:
             ai.sType = VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_INFO;
             ai.allocationSize = req.size;
             ai.memoryTypeIndex = mt;
-            if (vkAllocateMemory(device, &ai, nullptr, &mem) != VK_SUCCESS) return false;
+            if(vkAllocateMemory(device,&ai,nullptr,&mem)!=VK_SUCCESS) {
+                parameter_cache_.clear();
+                if(vkAllocateMemory(device,&ai,nullptr,&mem)!=VK_SUCCESS)return false;
+            }
             if (vkBindBufferMemory(device, buf, mem, 0) != VK_SUCCESS) return false;
             return true;
         };
 
+        VkBuffer resident_weight_handle=VK_NULL_HANDLE,resident_bias_handle=VK_NULL_HANDLE;
         auto destroy_buf = [&](VkBuffer& b, VkDeviceMemory& m) {
+            if(b!=VK_NULL_HANDLE && (b==resident_weight_handle || b==resident_bias_handle)){b=VK_NULL_HANDLE;m=VK_NULL_HANDLE;return;}
             if (b != VK_NULL_HANDLE) { vkDestroyBuffer(device, b, nullptr); b = VK_NULL_HANDLE; }
             if (m != VK_NULL_HANDLE) { vkFreeMemory(device, m, nullptr); m = VK_NULL_HANDLE; }
         };
 
         if (!make_buffer(bytes_in, VK_BUFFER_USAGE_STORAGE_BUFFER_BIT, buf_in, mem_in)) { destroy_buf(buf_in, mem_in); return false; }
-        if (!make_buffer(bytes_w,  VK_BUFFER_USAGE_STORAGE_BUFFER_BIT, buf_w,  mem_w))  { destroy_buf(buf_in, mem_in); destroy_buf(buf_w, mem_w); return false; }
-        if (!make_buffer(bytes_b,  VK_BUFFER_USAGE_STORAGE_BUFFER_BIT, buf_b,  mem_b))  { destroy_buf(buf_in, mem_in); destroy_buf(buf_w, mem_w); destroy_buf(buf_b, mem_b); return false; }
         if (!make_buffer(bytes_o,  VK_BUFFER_USAGE_STORAGE_BUFFER_BIT, buf_o,  mem_o))  { destroy_buf(buf_in, mem_in); destroy_buf(buf_w, mem_w); destroy_buf(buf_b, mem_b); destroy_buf(buf_o, mem_o); return false; }
 
         auto upload = [&](VkDeviceMemory mem, const void* src, size_t sz) -> bool {
@@ -443,13 +462,29 @@ public:
             return true;
         };
 
-        if (!upload(mem_in, input, bytes_in)) { destroy_buf(buf_in, mem_in); destroy_buf(buf_w, mem_w); destroy_buf(buf_b, mem_b); destroy_buf(buf_o, mem_o); return false; }
-        if (!upload(mem_w,  weights, bytes_w)) { destroy_buf(buf_in, mem_in); destroy_buf(buf_w, mem_w); destroy_buf(buf_b, mem_b); destroy_buf(buf_o, mem_o); return false; }
-        if (bias_or_null) {
-            if (!upload(mem_b, bias_or_null, bytes_b)) { destroy_buf(buf_in, mem_in); destroy_buf(buf_w, mem_w); destroy_buf(buf_b, mem_b); destroy_buf(buf_o, mem_o); return false; }
-        } else {
-            std::vector<float> z(static_cast<size_t>(out_f), 0.0f);
-            if (!upload(mem_b, z.data(), bytes_b)) { destroy_buf(buf_in, mem_in); destroy_buf(buf_w, mem_w); destroy_buf(buf_b, mem_b); destroy_buf(buf_o, mem_o); return false; }
+        auto parameter=[&](const float* host,size_t bytes) {
+            return parameter_cache_.acquire(host,bytes,
+                [&](size_t count){
+                    auto buffer=std::make_unique<ParameterBuffer>();buffer->device=device;
+                    if(!make_buffer(count,VK_BUFFER_USAGE_STORAGE_BUFFER_BIT,buffer->buffer,buffer->memory))return std::unique_ptr<ParameterBuffer>{};
+                    return buffer;
+                },
+                [&](ParameterBuffer& buffer,const void* source,size_t count){return upload(buffer.memory,source,count);});
+        };
+        auto resident_weights=parameter(weights,bytes_w);
+        if(resident_weights){buf_w=resident_weight_handle=resident_weights->buffer;mem_w=resident_weights->memory;}
+        else if(!make_buffer(bytes_w,VK_BUFFER_USAGE_STORAGE_BUFFER_BIT,buf_w,mem_w) || !upload(mem_w,weights,bytes_w)) {
+            destroy_buf(buf_in,mem_in);destroy_buf(buf_w,mem_w);destroy_buf(buf_o,mem_o);return false;
+        } else parameter_cache_.noteUpload(bytes_w);
+        if(!bias_or_null && zero_bias_.size()!=static_cast<size_t>(out_f))zero_bias_.assign(static_cast<size_t>(out_f),0.f);
+        const float* bias=bias_or_null?bias_or_null:zero_bias_.data();
+        auto resident_bias=parameter(bias,bytes_b);
+        if(resident_bias){buf_b=resident_bias_handle=resident_bias->buffer;mem_b=resident_bias->memory;}
+        else if(!make_buffer(bytes_b,VK_BUFFER_USAGE_STORAGE_BUFFER_BIT,buf_b,mem_b) || !upload(mem_b,bias,bytes_b)) {
+            destroy_buf(buf_in,mem_in);destroy_buf(buf_w,mem_w);destroy_buf(buf_b,mem_b);destroy_buf(buf_o,mem_o);return false;
+        } else parameter_cache_.noteUpload(bytes_b);
+        if(!upload(mem_in,input,bytes_in)) {
+            destroy_buf(buf_in,mem_in);destroy_buf(buf_w,mem_w);destroy_buf(buf_b,mem_b);destroy_buf(buf_o,mem_o);return false;
         }
 
         // Descriptor set

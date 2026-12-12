@@ -2,9 +2,11 @@
 #include "articulated.hpp"
 namespace arcade {
 struct LocomotionPolicy {
-    std::unique_ptr<Model> model;
-    Optimizer optimizer;
-    explicit LocomotionPolicy(unsigned seed){model=std::make_unique<Model>();model->setName("annotor_locomotion_dqn_v3");
+    std::shared_ptr<Model> model;
+    Optimizer localOptimizer;
+    Optimizer& optimizer;
+    explicit LocomotionPolicy(unsigned seed):optimizer(sharedArcade?sharedArcade->optimizer:localOptimizer){
+        if(sharedArcade){model=sharedArcade->model;return;}model=std::make_unique<Model>();model->setName("annotor_locomotion_dqn_v3");
         model->modelConfig={{"type","articulated_locomotion_dqn"},{"input_dim",LocomotionWorld::inputs},{"output_dim",LocomotionWorld::actions},{"locomotion_contract","annotor448_actions121_v3"},{"grad_clip_norm",5.f}};
         int widths[]={LocomotionWorld::inputs,64,32,LocomotionWorld::actions};std::string previous="__input__";
         for(int i=1;i<4;++i){std::string stem="locomotion/fc"+std::to_string(i);model->push(stem,"Linear",widths[i-1]*widths[i]+widths[i]);auto& l=model->getMutableLayers().back();
@@ -12,10 +14,10 @@ struct LocomotionPolicy {
             if(i<3){model->push(stem+"/relu","ReLU",0);auto& a=model->getMutableLayers().back();a.inputs={previous};a.output=stem+"/hidden";previous=a.output;}}
         model->allocateParams();model->initializeWeights("xavier",seed);optimizer.type=OptimizerType::ADAM;optimizer.decay_strategy=LRDecayStrategy::NONE;
     }
-    std::vector<float> forward(const std::vector<float>& x,bool training=false){require(!x.empty() && x.size()%LocomotionWorld::inputs==0,"Observation Locomotion invalide");auto y=model->forwardPass(x,training);
+    std::vector<float> forward(const std::vector<float>& x,bool training=false){require(!x.empty() && x.size()%LocomotionWorld::inputs==0,"Observation Locomotion invalide");auto y=arcadeForward(*model,Game::Biped,SharedTask::Action,x,LocomotionWorld::inputs,LocomotionWorld::actions,training);
         require(y.size()==x.size()/LocomotionWorld::inputs*LocomotionWorld::actions,"Sortie Locomotion invalide");for(float v:y)require(std::isfinite(v),"Q Locomotion non fini");return y;}
     uint64_t fingerprint()const{return boardFingerprint(*model);}
-    void copyFrom(const LocomotionPolicy& other){auto& dst=model->getMutableLayers();const auto& src=other.model->getLayers();for(size_t i=0;i<dst.size();++i)if(dst[i].getWeightsSize())std::copy_n(src[i].getWeights(),src[i].getWeightsSize(),dst[i].getWeights());}
+    void copyFrom(const LocomotionPolicy& other){if(isSharedModel(*model))return;auto& dst=model->getMutableLayers();const auto& src=other.model->getLayers();for(size_t i=0;i<dst.size();++i)if(dst[i].getWeightsSize())std::copy_n(src[i].getWeights(),src[i].getWeightsSize(),dst[i].getWeights());}
 };
 struct LocomotionExperience {std::vector<float> before,after;int action=0;float reward=0;bool done=false;};
 inline void to_json(json& j,const LocomotionExperience& e){j=json::array({e.before,e.after,e.action,e.reward,e.done});}
@@ -44,7 +46,7 @@ struct LocomotionSession {
         const auto choose=online.forward(next),expected=target.forward(next);online.model->zeroGradients();const auto predicted=online.forward(x,true);std::vector<float> gradient(predicted.size(),0);loss=0;
         for(size_t i=0;i<batch;++i){auto start=choose.begin()+i*n;int a=int(std::max_element(start,start+world.validActions())-start);const auto& e=*samples[i];
             float value=e.reward+(e.done?0:.97f*expected[i*n+a]);size_t p=i*n+e.action;float d=predicted[p]-value;gradient[p]=std::clamp(d,-1.f,1.f)/batch;loss+=(std::abs(d)<1?.5f*d*d:std::abs(d)-.5f)/batch;}
-        require(std::isfinite(loss),"Perte locomotion non finie");online.model->backwardPass(gradient);online.model->optimizerStep(online.optimizer,.0007f);
+        require(std::isfinite(loss),"Perte locomotion non finie");arcadeBackward(*online.model,SharedTask::Action,gradient);arcadeStep(*online.model,online.optimizer,Game::Biped,SharedTask::Action,.0007f);
         if(++updates%50==0)target.copyFrom(online);
         losses.push_back(loss);if(losses.size()>100)losses.pop_front();
     }
@@ -59,7 +61,7 @@ struct LocomotionSession {
         accumulator+=dt;int budget=0;while(accumulator>=1/rate && !world.done && budget++<8){accumulator-=1/rate;step();}}
     json report()const{return {{"game","LOCOMOTION"},{"morphology",morphSlug(world.kind)},{"legs",world.legCount()},{"joints",world.joints.size()},{"motor_count",world.motorJoints.size()},{"physical_nodes",world.position.size()},{"source_annotor",world.fromAnnotor()},{"skeleton_signature",world.skeletonFingerprint()},{"bone_error",world.boneError()},{"joint_limit_error",world.limitError()},{"steps",totalSteps},{"updates",updates},{"attempts",attempts},{"completed",completed},{"wins",wins},{"world",world.state()},
         {"paused",paused},{"loaded",loaded},{"loss",loss},{"epsilon",epsilon()},{"best_distance",bestDistance},
-        {"initial_fingerprint",initialFingerprint},{"fingerprint",online.fingerprint()},{"agent_only",true},{"policy","native_DoubleDQN_joint_torques"},{"reflection_depth",0},{"reflection_nodes",nodes},{"last_action",lastAction}};}
+        {"initial_fingerprint",initialFingerprint},{"fingerprint",online.fingerprint()},{"agent_only",true},{"policy",sharedArcade?"shared_multigame_joint_torques":"native_DoubleDQN_joint_torques"},{"reflection_depth",0},{"reflection_nodes",nodes},{"last_action",lastAction}};}
     void save(const fs::path& root){const auto name="generation_"+std::to_string(std::chrono::steady_clock::now().time_since_epoch().count());const auto path=root/"snapshots"/name;
         savePersonalNetwork(*online.model,online.optimizer,path/"online");savePersonalNetwork(*target.model,target.optimizer,path/"target");std::ostringstream random;random<<rng;
         writeJson(path/"locomotion.json",{{"contract","annotor_locomotion_v3"},{"morphology",morphSlug(world.kind)},{"online_fingerprint",online.fingerprint()},{"target_fingerprint",target.fingerprint()},

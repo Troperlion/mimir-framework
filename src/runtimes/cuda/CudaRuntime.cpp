@@ -1,3 +1,4 @@
+#include "runtimes/ExactParameterCache.hpp"
 #include "runtimes/cuda/CudaHybridAttentionOps.cuh"
 #include "runtimes/GpuPointwiseFusion.hpp"
 #include "runtimes/optimizers/OptimizerDispatch.hpp"
@@ -97,6 +98,7 @@ struct CudaRuntime::Impl {
     // parameters are uploaded every time, including external in-place updates.
     std::array<DeviceBuf, 6> linear_scratch;
     std::mutex linear_scratch_mutex;
+    Mimir::GpuMemory::ExactParameterCache<DeviceBuf> parameter_cache;
     std::array<DeviceBuf, 2> training_scratch;
     std::mutex training_scratch_mutex;
     size_t ones_ready_count = 0;
@@ -903,11 +905,20 @@ bool CudaRuntime::linearForward(
     auto& d_out = impl_->linear_scratch[2];
 
     if (!d_in.alloc(bytes_in)) return false;
-    if (!d_w.alloc(bytes_w)) return false;
     if (!d_out.alloc(bytes_out)) return false;
 
     if (!d_in.copyFromHost(input, bytes_in)) return false;
-    if (!d_w.copyFromHost(weights, bytes_w)) return false;
+    auto cachedParameter=[&](const void* host,size_t bytes) {
+        return impl_->parameter_cache.acquire(host,bytes,
+            [](size_t count){auto buffer=std::make_unique<Impl::DeviceBuf>();if(!buffer->alloc(count))return std::unique_ptr<Impl::DeviceBuf>{};return buffer;},
+            [](Impl::DeviceBuf& buffer,const void* source,size_t count){return buffer.copyFromHost(source,count);});
+    };
+    auto resident_weights=cachedParameter(weights,bytes_w);
+    Impl::DeviceBuf* weight_buffer=resident_weights.get();
+    if(!weight_buffer) {
+        if(!d_w.alloc(bytes_w) || !d_w.copyFromHost(weights,bytes_w))return false;
+        impl_->parameter_cache.noteUpload(bytes_w);weight_buffer=&d_w;
+    }
 
     // GEMM 1: output = input * weights^T
     // cublas column-major: C(out_f x batch) = A^T(out_f x in_f) * B(in_f x batch)
@@ -922,7 +933,7 @@ bool CudaRuntime::linearForward(
             batch,
             in_f,
             &alpha,
-            reinterpret_cast<const float*>(d_w.ptr),
+            reinterpret_cast<const float*>(weight_buffer->ptr),
             in_f,
             reinterpret_cast<const float*>(d_in.ptr),
             in_f,
@@ -935,8 +946,13 @@ bool CudaRuntime::linearForward(
 
     if (bias_or_null) {
         // output += bias[:,1] * ones[1,batch]
-        if (!impl_->device_bias.ensure(static_cast<size_t>(out_f))) return false;
-        if (!impl_->device_bias.buf.copyFromHost(bias_or_null, static_cast<size_t>(out_f) * sizeof(float))) return false;
+        auto resident_bias=cachedParameter(bias_or_null,static_cast<size_t>(out_f)*sizeof(float));
+        Impl::DeviceBuf* bias_buffer=resident_bias.get();
+        if(!bias_buffer) {
+            if(!impl_->device_bias.ensure(static_cast<size_t>(out_f)) ||
+               !impl_->device_bias.buf.copyFromHost(bias_or_null,static_cast<size_t>(out_f)*sizeof(float)))return false;
+            impl_->parameter_cache.noteUpload(static_cast<size_t>(out_f)*sizeof(float));bias_buffer=&impl_->device_bias.buf;
+        }
 
         // A failed growth may have released the old allocation. Invalidate the
         // upload marker before ensure(), so a later smaller call reinitializes it.
@@ -961,7 +977,7 @@ bool CudaRuntime::linearForward(
                 batch,
                 k,
                 &alpha,
-                reinterpret_cast<const float*>(impl_->device_bias.buf.ptr),
+                reinterpret_cast<const float*>(bias_buffer->ptr),
                 out_f,
                 reinterpret_cast<const float*>(impl_->device_ones.buf.ptr),
                 1,
@@ -1817,27 +1833,43 @@ bool CudaRuntime::reconstructionLoss(const RuntimeLossGrad::Request& r,RuntimeLo
 }
 
 RuntimeCapabilityLevel CudaRuntime::queryPointwiseFusionCapability(
-    const std::vector<const Layer*>& chain,bool,bool) const {
+    const std::vector<const Layer*>& chain,bool backward,bool) const {
 #if defined(ENABLE_CUDA) && defined(__CUDACC__)
-    if(isInitialized() && !config_.disabled && config_.linear_enabled && Mimir::GpuFusion::supported(chain))
+    if(isInitialized() && !config_.disabled && config_.linear_enabled && Mimir::GpuFusion::supported(chain,backward))
         return RuntimeCapabilityLevel::NativeOptimized;
 #endif
-    (void)chain;return RuntimeCapabilityLevel::Unsupported;
+    (void)chain;(void)backward;return RuntimeCapabilityLevel::Unsupported;
 }
 
 bool CudaRuntime::pointwiseFusionForward(const std::vector<const Layer*>& chain,const std::vector<float>& input,
     std::vector<std::vector<float>>& output,bool retain,bool training) {
+    return producerFusionForward(chain,{&input},output,retain,training);
+}
+bool CudaRuntime::producerFusionForward(const std::vector<const Layer*>& chain,
+    const std::vector<const std::vector<float>*>& inputs,std::vector<std::vector<float>>& output,bool retain,bool training) {
+    if(inputs.empty() || !inputs[0] || inputs.size()>2 || (inputs.size()==2 && !inputs[1]))return false;
+    const auto& input=*inputs[0];const auto* kv=inputs.size()==2?inputs[1]:nullptr;
+
 #if defined(ENABLE_CUDA) && defined(__CUDACC__)
     if(!runtimeCapabilityIsNative(queryPointwiseFusionCapability(chain,false,training)) ||
        !Mimir::Planning::ExecutionPolicy::runtimeWorkAllowed(input.size(),config_.linear_min_ops))return false;
     Mimir::GpuFusion::Program program;
-    if(!program.prepare(chain,input,retain))return false;
+    if(!program.prepare(chain,input,retain,nullptr,kv,training))return false;
     if(program.n) {
         std::lock_guard<std::mutex> lock(impl_->linear_scratch_mutex);
         auto& buffer=impl_->linear_scratch[0];
         const size_t bytes=program.memory.size()*sizeof(float);
         if(!buffer.alloc(bytes) || !buffer.copyFromHost(program.memory.data(),size_t(program.output)*sizeof(float)))return false;
         auto* data=static_cast<float*>(buffer.ptr);
+        for(size_t stage=0;stage<program.preparations.size();++stage) {
+            const auto preparation=program.preparations[stage];
+            const int count=preparation.first,work=preparation.second;
+            const int blocks=(count+255)/256;
+            if(program.producer_kind==22) fusion_norm_statistics<<<blocks,256>>>(data+program.input,data+program.operations,program.stages,count,work);
+            else if(stage==0) fusion_attention_project<<<blocks,256>>>(data+program.input,data+program.operations,program.stages,count,work);
+            else if(stage==1) fusion_attention_probabilities<<<blocks,256>>>(data+program.input,data+program.operations,program.stages,count,work);
+            else fusion_attention_context<<<blocks,256>>>(data+program.input,data+program.operations,program.stages,count,work);
+        }
         const int blocks=(program.n+255)/256;
         pointwise_fusion_forward<<<blocks,256>>>(data+program.input,data+program.operations,data+program.output,program.n,program.stages,program.retain);
         if(cudaGetLastError()!=cudaSuccess || cudaMemcpy(program.memory.data()+program.output,data+program.output,program.output_count*sizeof(float),cudaMemcpyDeviceToHost)!=cudaSuccess)return false;
@@ -1869,4 +1901,11 @@ bool CudaRuntime::pointwiseFusionBackward(const std::vector<const Layer*>& chain
 #else
     (void)chain;(void)input;(void)output;(void)inputs;return false;
 #endif
+}
+
+Mimir::GpuMemory::ParameterTransferStatistics CudaRuntime::parameterTransferStatistics() const {
+#ifdef ENABLE_CUDA
+    if(impl_){std::lock_guard<std::mutex> lock(impl_->linear_scratch_mutex);return impl_->parameter_cache.statistics();}
+#endif
+    return {};
 }

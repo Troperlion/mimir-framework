@@ -63,10 +63,10 @@ struct Trainer {
             lastLoss+=(std::abs(error)<1 ? .5f*error*error : std::abs(error)-.5f)/batch;
         }
         require(std::isfinite(lastLoss),"Perte DQN non finie");
-        online.model->backwardPass(gradient);
+        arcadeBackward(*online.model,SharedTask::Action,gradient);
         for(const auto& layer:online.model->getLayers())
             for(float g:layer.grad_weights) require(std::isfinite(g),"Gradient DQN non fini");
-        online.model->optimizerStep(online.optimizer,.0007f);
+        arcadeStep(*online.model,online.optimizer,online.game,SharedTask::Action,.0007f);
         if(++updates%targetPeriod==0) target.copyFrom(online);
     }
     void advance() {
@@ -160,5 +160,17 @@ inline json train(const fs::path& root,size_t totalSteps,unsigned seed,bool resu
     writeJson(root/"evaluation.json",report);
     std::cout<<"ARCADE_TRAINING_COMPLETE "<<report.dump()<<std::endl;
     return report;
+}
+// Offline Catch/Rally updates use the same persistent model as every live game.
+inline void trainShared(const fs::path& output,const fs::path& commonRoot,size_t totalSteps,unsigned seed,bool resume,Game game){
+    require(sharedArcade!=nullptr && totalSteps>=512,"Entrainement commun : au moins 512 pas requis");
+    const auto root=output/"shared-training";
+    require(resume || !fs::exists(root/"latest.json"),"Run commun existant : utiliser --resume");
+    Trainer trainer(seed,game);if(resume)trainer.load(root);
+    require(totalSteps>trainer.step,"--steps doit depasser le checkpoint commun");
+    while(trainer.step<totalSteps){trainer.advance();
+        if(trainer.step%10000==0 || trainer.step==totalSteps){trainer.save(root);sharedArcade->save(commonRoot);}}
+    std::cout<<"ARCADE_TRAINING_COMPLETE "<<json{{"game",gameTitle(game)},{"environment_steps",trainer.step},
+        {"optimizer_updates",trainer.updates},{"loss",trainer.lastLoss},{"shared_model",sharedArcade->report()}}.dump()<<std::endl;
 }
 } // namespace arcade

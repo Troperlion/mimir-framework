@@ -597,7 +597,7 @@ def render(records_by_file, macros, scanned):
         page += [""]
         for record in records:
             page += record_markdown(record)
-        files[page_name(path)] = "\n".join(page) + "\n"
+        files[page_name(path)] = "\n".join(page).rstrip() + "\n"
     files["fichiers.md"] = "\n".join(by_file) + "\n"
     index += ["", "## Régénérer et vérifier", "", "Depuis la racine du dépôt :", "", "```bash",
               "python3 scripts/tools/generate_doctypes.py --self-test",

@@ -68,7 +68,10 @@ def key(window,symbol):
     assert code, "Unmapped key"
     for kind,mask in ((2,1),(3,2)):
         event = Event()
-        event.input = Input(kind,0,1,display,window,root,0,0,10,10,10,10,0,code,1)
+        # Distinct timestamps prevent SFML from mistaking two queued synthetic
+        # presses for an X11 autorepeat release/press pair during long searches.
+        stamp = int(time.monotonic() * 1000) & 0xffffffff
+        event.input = Input(kind,0,1,display,window,root,0,stamp,10,10,10,10,0,code,1)
         assert lib.XSendEvent(display,window,0,mask,C.byref(event))
     lib.XFlush(display)
     time.sleep(.12)

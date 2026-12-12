@@ -20,6 +20,7 @@ class SourceSnapshot(unittest.TestCase):
             files = {
                 '.gitignore': 'CMakeFiles/\nTests/PortableNativeOps\n',
                 'CMakeLists.txt': 'project(fixture)\n',
+                'cmake/MimirConfig.cmake.in': '@PACKAGE_INIT@\n',
                 'src/tracked.hpp': 'old\n',
                 'src/new.hpp': 'new\n',
                 'ide/rust/src/lib.rs': '// SDK build input\n',
@@ -31,6 +32,11 @@ class SourceSnapshot(unittest.TestCase):
                 'Tests/Makefile': '# generated\n',
                 'shaders/conv2d.comp': '// GLSL\n',
                 'shaders/conv2d.comp.spv': 'binary',
+                'assets/viz/mimir.svg': '<svg/>',
+                'appimage/mimir.desktop': '[Desktop Entry]\n',
+                'LICENSE': 'Fixture license\n',
+                'docs/licenses/UniPC-MIT.txt': 'Fixture attribution\n',
+                'dataset/private.txt': 'not a build input',
                 'outputs/result.json': '{}',
             }
             for name, text in files.items():
@@ -41,8 +47,11 @@ class SourceSnapshot(unittest.TestCase):
             (root / 'src/tracked.hpp').write_text('local change\n')
             with patch.object(embed, 'ROOT', root):
                 names = {str(path.relative_to(root)) for path in embed.source_files()}
-            self.assertEqual(names, {'CMakeLists.txt', 'src/tracked.hpp', 'src/new.hpp',
-                                    'ide/rust/src/lib.rs', 'Tests/test_case.cpp', 'shaders/conv2d.comp'})
+            self.assertEqual(names, {'CMakeLists.txt', 'cmake/MimirConfig.cmake.in',
+                                    'src/tracked.hpp', 'src/new.hpp',
+                                    'ide/rust/src/lib.rs', 'Tests/test_case.cpp', 'shaders/conv2d.comp',
+                                    'assets/viz/mimir.svg', 'appimage/mimir.desktop', 'LICENSE',
+                                    'docs/licenses/UniPC-MIT.txt'})
 
     def test_source_symlink_is_rejected(self):
         with tempfile.TemporaryDirectory() as directory:

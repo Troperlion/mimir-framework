@@ -34,11 +34,18 @@ for(const tab of editorTabs) {
 selectEditorTab('description');
 function selectWorkspacePage(page) {
   const annotationPage=page==='annotation' && Boolean(dataset?.images.length);
-  $('filesystem-page').hidden=annotationPage;
+  const configPage=page==='config';
+  $('workspace').hidden=!configPage && !dataset;
+  $('configuration-page').hidden=!configPage;
+  $('filesystem-page').hidden=annotationPage || configPage;
   $('annotation-page').hidden=!annotationPage;
-  $('page-files').setAttribute('aria-selected',String(!annotationPage));
+  $('page-files').setAttribute('aria-selected',String(!annotationPage && !configPage));
+  $('page-config').setAttribute('aria-selected',String(configPage));
+  if(configPage)loadAgentSettings().catch(e=>{ $('agent-status').textContent=e.message; });
   $('page-annotation').setAttribute('aria-selected',String(annotationPage));
+  updatePageTitle();
 }
+$('page-config').onclick=()=>selectWorkspacePage('config');
 $('page-files').onclick=()=>selectWorkspacePage('files');
 $('page-annotation').onclick=()=>selectWorkspacePage('annotation');
 function overlayVisible(kind){return $('overlay-all').checked && $('overlay-'+kind).checked;}
@@ -89,7 +96,7 @@ function skeletonVisionCrop(bbox) {
   const bottom=Math.min(height,Math.ceil(y2*height+(y2-y1)*height*.2));
   const cropWidth=right-left,cropHeight=bottom-top;
   if(cropWidth<1 || cropHeight<1)throw new Error('Boîte du personnage trop petite pour être analysée.');
-  const scale=Math.min(1,768/Math.max(cropWidth,cropHeight));
+  const scale=Math.min(1,1024/cropWidth,(dataset?.vision_resize_height ?? 1024)/cropHeight);
   const preview=document.createElement('canvas');
   preview.width=Math.max(1,Math.round(cropWidth*scale));preview.height=Math.max(1,Math.round(cropHeight*scale));
   const context=preview.getContext('2d');
@@ -104,7 +111,7 @@ function skeletonVisionCrop(bbox) {
 function visionDetectionPreview() {
   const width=img.naturalWidth,height=img.naturalHeight;
   if(!img.complete || !width || !height)throw new Error('Image indisponible pour l’analyse visuelle.');
-  const scale=Math.min(1,768/Math.max(width,height));
+  const scale=Math.min(1,1024/width,(dataset?.vision_resize_height ?? 1024)/height);
   const preview=document.createElement('canvas');
   preview.width=Math.max(1,Math.round(width*scale));preview.height=Math.max(1,Math.round(height*scale));
   const context=preview.getContext('2d');
@@ -121,6 +128,7 @@ async function ollamaApi(name,data,labelText) {
   const controller=new AbortController();activeOllamaRequest=controller;
   message('');
   $('ollama-progress-label').textContent=labelText;$('ollama-progress').hidden=false;$('cancel-ollama').disabled=false;
+  $('image-analysis-overlay').hidden=false;$('stage').setAttribute('aria-busy','true');
   try{
     const result=await api(name,data,{signal:controller.signal});
     if(controller.signal.aborted)throw new DOMException('Requête annulée.','AbortError');
@@ -129,6 +137,7 @@ async function ollamaApi(name,data,labelText) {
   finally{
     if(activeOllamaRequest===controller){
       activeOllamaRequest=null;$('ollama-progress').hidden=true;$('cancel-ollama').disabled=false;
+      $('image-analysis-overlay').hidden=true;$('stage').removeAttribute('aria-busy');
     }
   }
 }
@@ -161,7 +170,10 @@ function restoreAnnotationHistory(undo) {
   renderForm();renderSegments();draw();updateHistoryButtons();
 }
 function updatePageTitle(resource=null) {
-  const title=`MIMIR / DATASET${dataset?` / FILESYSTEM / ${resource || 'Index'}`:''}`;
+  const item=resource ?? dataset?.images[index];
+  const title=$('page-config').getAttribute('aria-selected')==='true' ? 'MIMIR / CONFIGURATION'
+    : $('page-annotation').getAttribute('aria-selected')==='true' && item ? `MIMIR / DATASET / ${item}`
+    : 'MIMIR / FILESYSTEM';
   $('page-breadcrumb').textContent=title;document.title=title;
 }
 function setDatasetSetupVisible(visible) {
@@ -259,7 +271,7 @@ async function prepareMaskBoxes(next) {
   }
   importedMasks=found;
 }
-async function run(fn) { if (busy) return; busy = true; updateCanvasCursor(); updatePngButton(); updateHistoryButtons(); document.body.setAttribute('aria-busy','true'); document.querySelector('.editor').inert = true; document.querySelector('.viewer').inert = true; $('page-navigation').inert = true; $('workspace-navigation').inert = true; $('open').inert = true; $('create-form').inert = true; try { await fn(); } catch (e) { message(e.name==='AbortError'?'Requête Ollama annulée.':e.message,e.name!=='AbortError'); } finally { busy = false; document.body.removeAttribute('aria-busy'); document.querySelector('.editor').inert = false; document.querySelector('.viewer').inert = false; $('page-navigation').inert = false; $('workspace-navigation').inert = false; $('open').inert = false; $('create-form').inert = false; updateCanvasCursor(); updatePngButton(); updateHistoryButtons(); } }
+async function run(fn) { if (busy) return; busy = true; updateCanvasCursor(); updatePngButton(); updateHistoryButtons(); document.body.setAttribute('aria-busy','true'); document.querySelectorAll('.editor-fields').forEach(fields=>{ fields.disabled=true; }); $('configuration-page').inert=true; document.querySelector('.viewer').inert = true; $('page-navigation').inert = true; $('workspace-navigation').inert = true; $('open').inert = true; $('create-form').inert = true; try { await fn(); } catch (e) { message(e.name==='AbortError'?'Requête Ollama annulée.':e.message,e.name!=='AbortError'); } finally { busy = false; document.body.removeAttribute('aria-busy'); document.querySelectorAll('.editor-fields').forEach(fields=>{ fields.disabled=false; }); $('configuration-page').inert=false; document.querySelector('.viewer').inert = false; $('page-navigation').inert = false; $('workspace-navigation').inert = false; $('open').inert = false; $('create-form').inert = false; updateCanvasCursor(); updatePngButton(); updateHistoryButtons(); } }
 function input(value, onInput, placeholder = '') { const el = document.createElement('input'); el.value = value; el.placeholder = placeholder; el.setAttribute('aria-label', placeholder); el.oninput = () => { onInput(el.value); changed(); }; return el; }
 function button(text, action) { const el = document.createElement('button'); el.type = 'button'; el.textContent = text; el.onclick = event => { event.stopPropagation(); action(); }; return el; }
 function select(value, values, onChange, label, optionLabels={}) {
@@ -527,7 +539,7 @@ for (const [id, [group, key]] of Object.entries(fields)) $(id).addEventListener(
 function updateRecognizedIdentity() {
   if(!annotation || busy)return;
   const name=$('identity-name').value.trim(),work=$('identity-work').value.trim(),before=JSON.stringify(annotation.identity ?? null);
-  if(name)annotation.identity={name,...(work?{work}:{})};
+  if(name || work)annotation.identity={name,...(work?{work}:{})};
   else delete annotation.identity;
   if(before!==JSON.stringify(annotation.identity ?? null))changed();
 }
@@ -1318,19 +1330,27 @@ function sameDetectedEntity(existing,candidate) {
 }
 $('detect-media').onclick=()=>run(async()=>{
   if(!annotation)return;
-  const result=await ollamaApi('detect',{image:dataset.images[index],image_data:visionDetectionPreview()},'Analyse de l’image avec Ollama…');
+  const result=await ollamaApi('detect',{image:dataset.images[index],image_data:visionDetectionPreview(),context:structuredClone(annotation)},'Analyse de l’image avec Ollama…');
+  if(result.annotation.detection_failed) {
+    throw new Error('Préremplissage impossible : '+(result.annotation.detection_warning || 'analyse visuelle refusée.'));
+  }
   let modified=false;
-  const filename=dataset.images[index].split('/').pop().replace(/\.[^.]+$/,'').replace(/[_-]+/g,' ').trim();
-  if(result.annotation.captions.primary?.trim() &&
-     (!annotation.captions.primary.trim() || (annotation.prefill_source==='filename' && annotation.captions.primary===filename))) {
+  let captionRewritten=false,identificationFilled=0;
+  if(!result.annotation.detection_vision_skipped && result.annotation.captions.primary?.trim()) {
     annotation.captions.primary=result.annotation.captions.primary;
     annotation.prefill_source=result.annotation.prefill_source;
+    annotation.quality.caption_verified=false;
+    captionRewritten=true;
     modified=true;
   }
   const identity=result.annotation.identity;
-  if(typeof identity?.name==='string' && identity.name.trim() && !annotation.identity?.name?.trim()) {
-    annotation.identity={name:identity.name.trim(),...(typeof identity.work==='string'&&identity.work.trim()?{work:identity.work.trim()}:{})};
-    modified=true;
+  for(const key of ['name','work']) {
+    if(typeof identity?.[key]==='string' && identity[key].trim() && !annotation.identity?.[key]?.trim()) {
+      annotation.identity ||= {name:''};
+      annotation.identity[key]=identity[key].trim();
+      identificationFilled++;
+      modified=true;
+    }
   }
   const character=result.annotation.character;
   if(character) {
@@ -1338,6 +1358,7 @@ $('detect-media').onclick=()=>run(async()=>{
     for(const [sourceKey,limit] of [['species',300],['locomotion_category',300],['anatomy',1000]]) {
       if(!annotation.character[sourceKey]?.trim() && typeof character[sourceKey]==='string' && character[sourceKey].trim()) {
         annotation.character[sourceKey]=character[sourceKey].trim().slice(0,limit);
+        identificationFilled++;
         modified=true;
       }
     }
@@ -1350,16 +1371,35 @@ $('detect-media').onclick=()=>run(async()=>{
   if(!annotation.composition.description.trim() && result.annotation.composition.description?.trim()) {
     annotation.composition.description=result.annotation.composition.description;modified=true;
   }
-  let added=0;
+  let added=0,attributesAdded=0,relationsAdded=0;
+  const entityMap=new Map();
   for(const candidate of result.annotation.entities) {
-    if(annotation.entities.some(e=>sameDetectedEntity(e,candidate)))continue;
-    let n=1;while(annotation.entities.some(e=>e.id===`detected_${n}`))n++;candidate.id=`detected_${n}`;annotation.entities.push(candidate);added++;
+    const existing=annotation.entities.find(e=>sameDetectedEntity(e,candidate));
+    if(existing){entityMap.set(candidate.id,existing.id);continue;}
+    let n=1;while(annotation.entities.some(e=>e.id===`detected_${n}`))n++;
+    const entity={...candidate,id:`detected_${n}`};
+    entityMap.set(candidate.id,entity.id);annotation.entities.push(entity);added++;
   }
-  modified ||= added>0;
+  for(const [kind,fields,references] of [
+    ['attributes',['entity','property','value'],['entity']],
+    ['relations',['subject','predicate','object'],['subject','object']]
+  ]) {
+    annotation[kind] ||= [];
+    for(const candidate of result.annotation[kind] || []) {
+      if(!fields.every(key=>typeof candidate[key]==='string' && candidate[key].trim()))continue;
+      const record=Object.fromEntries(fields.map(key=>[key,references.includes(key)?entityMap.get(candidate[key].trim()):candidate[key].trim()]));
+      if(references.some(key=>!record[key]))continue;
+      if(annotation[kind].some(existing=>fields.every(key=>existing[key]===record[key])))continue;
+      annotation[kind].push(record);
+      if(kind==='attributes')attributesAdded++;else relationsAdded++;
+    }
+  }
+  if(relationsAdded)annotation.quality.relations_verified=false;
+  modified ||= added>0 || attributesAdded>0 || relationsAdded>0;
   if(modified)changed();
   renderForm();draw();
-  const summary=modified?`${added} entité(s) ajoutée(s)${annotation.identity?.name?` · identité suggérée : ${annotation.identity.name}${annotation.identity.work?` (${annotation.identity.work})`:''}`:''} ; les champs renseignés ont été conservés. Vérifiez les suggestions avant sauvegarde.`
-    :'Aucun champ vide ni nouvel élément à compléter : les annotations existantes ont été conservées.';
+  const summary=modified?`${captionRewritten?'Description principale réécrite · ':''}${identificationFilled} champ(s) d’identification complété(s) · ${added} entité(s), ${attributesAdded} attribut(s) et ${relationsAdded} relation(s) ajouté(s). Vérifiez les suggestions avant sauvegarde.`
+    :'Aucune nouvelle suggestion à appliquer.';
   message([summary,result.annotation.detection_warning].filter(Boolean).join('\n'));
 });
 
@@ -1377,3 +1417,106 @@ $('dataset-type').onchange=()=>{
   const extensions={image:'.jpg,.jpeg,.png,.webp,.bmp,.gif,.tif,.tiff,.avif,.heic,.heif,.ppm,.pgm,.pnm,.tga,.ico',text:'.txt,.md,.csv',video:'.mp4,.webm,.mov,.mkv',audio:'.wav,.mp3,.ogg,.flac,.m4a',mixed:'.jpg,.jpeg,.png,.webp,.bmp,.gif,.tif,.tiff,.avif,.heic,.heif,.ppm,.pgm,.pnm,.tga,.ico,.txt,.md,.csv,.mp4,.webm,.mov,.mkv,.wav,.mp3,.ogg,.flac,.m4a'};
   for(const id of ['import-files','import-folder'])$(id).accept=(extensions[kind] || extensions.mixed)+',.json,.mimir-meta';
 };
+
+const agentFields={vision_enabled:'agent-vision',ocr_enabled:'agent-ocr',pose_enabled:'agent-pose',url:'agent-url',model:'agent-model',resize_height:'agent-resize-height',context:'agent-context',timeout:'agent-timeout',temperature:'agent-temperature',system_prompt:'agent-system-prompt'};
+function renderAgentModels(result, selected) {
+  const names=result.models || [];
+  const options=names.map(name=>new Option(name,name));
+  if(selected && !names.includes(selected))options.unshift(new Option(selected+' (réglage actuel, non listé)',selected));
+  if(!options.length)options.push(new Option('Aucun modèle disponible',''));
+  $('agent-model').replaceChildren(...options);
+  $('agent-model').value=selected || names[0] || '';
+  $('agent-model-status').textContent=result.models_warning || (names.length ? `${names.length} modèle(s) disponible(s) dans Ollama.` : 'Aucun modèle installé dans Ollama.');
+}
+async function loadAgentSettings() {
+  const result=await api('agents',{list_models:true});
+  renderAgentModels(result,result.settings.model);
+  if(dataset)dataset.vision_resize_height=result.settings.resize_height;
+  for(const [key,id] of Object.entries(agentFields)) {
+    if($(id).type==='checkbox')$(id).checked=result.settings[key];else $(id).value=result.settings[key];
+  }
+  $('agent-status').textContent='Réglages chargés.';
+}
+$('agent-model-refresh').onclick=()=>run(async()=>{
+  const result=await api('agents',{list_models:true,url:$('agent-url').value});
+  renderAgentModels(result,$('agent-model').value);
+});
+$('agent-url').onchange=()=>{ $('agent-model-status').textContent='Actualisez les modèles pour cette adresse Ollama.'; };
+$('agent-save').onclick=()=>run(async()=>{
+  const settings={};
+  for(const [key,id] of Object.entries(agentFields)) {
+    const field=$(id);
+    if(!field.checkValidity())throw new Error('Valeur invalide : '+field.previousElementSibling.textContent);
+    settings[key]=field.type==='checkbox'?field.checked:field.type==='number'?Number(field.value):field.value;
+  }
+  const result=await api('agents',{settings});
+  if(dataset)dataset.vision_resize_height=result.settings.resize_height;
+  $('agent-status').textContent=result.persisted ? 'Réglages appliqués et enregistrés dans dataset.index.json.' : 'Réglages appliqués en session. Ouvrez un dataset puis appliquez-les pour les conserver dans son index.';
+});
+$('agent-reload').onclick=()=>run(loadAgentSettings);
+
+
+let batchStopped=false;
+function renderBatchList() {
+  const pending=dataset.images.filter(path=>!dataset.annotated.includes(path));
+  const images=pending.filter(path=>dataset.media[path]?.kind==='image');
+  $('batch-panel').hidden=false;
+  $('batch-summary').textContent=`${pending.length} élément(s) non annoté(s), dont ${images.length} image(s) éligible(s).`;
+  $('batch-items').replaceChildren(...pending.map(path=>{
+    const item=document.createElement('li');item.textContent=path+(images.includes(path)?'':' · exclu : média non visuel');return item;
+  }));
+  $('batch-start').disabled=!images.length;
+  return images;
+}
+$('batch-list').onclick=()=>run(async()=>{
+  if(!dataset)throw new Error('Ouvrez un dataset avant de lister ses éléments.');
+  const refreshed=await api('scan',{root:dataset.root,refresh_index:false});
+  dataset.annotated=refreshed.annotated;dataset.media=refreshed.media;
+  renderBatchList();renderDatasetBrowser();progress();
+});
+$('batch-stop').onclick=()=>{batchStopped=true;$('batch-stop').disabled=true;};
+$('batch-start').onclick=()=>run(async()=>{
+  if(!dataset)return;
+  const limit=Number($('batch-limit').value);
+  if(!Number.isSafeInteger(limit) || limit<1)throw new Error('Choisissez un nombre entier positif d’images par lancement.');
+  const queue=renderBatchList().slice(0,limit);
+  if(!queue.length)return;
+  // Preserve unsaved edits and the current editor while working on other files.
+  const current=dataset.images[index];
+  const files=queue.filter(path=>!(dirty && path===current));
+  batchStopped=false;
+  $('batch-start').disabled=true;$('batch-list').disabled=true;$('batch-limit').disabled=true;
+  $('batch-stop').hidden=false;$('batch-stop').disabled=false;
+  $('batch-progress').max=Math.max(1,files.length);$('batch-progress').value=0;
+  let saved=0,failed=0,skipped=queue.length-files.length,processed=0;
+  const errors=[];const savedPaths=new Set();
+  try {
+    for(const image of files) {
+      if(batchStopped)break;
+      $('batch-status').textContent=`${processed+1} / ${files.length} : ${image}`;
+      try {
+        const loaded=await api('load',{image});
+        if(loaded.exists){skipped++;continue;}
+        const result=await ollamaApi('detect',{image,context:loaded.annotation},`Ollama ${processed+1} / ${files.length} : ${image}`);
+        if(result.annotation.detection_failed || result.annotation.detection_vision_skipped || result.annotation.prefill_source!=='ollama_vision')
+          throw new Error(result.annotation.detection_warning || 'Préremplissage Ollama indisponible : vérifiez la configuration vision.');
+        const savedResult=await api('save',{image,annotation:result.annotation,revision:loaded.revision});
+        saved++;savedPaths.add(image);
+        if(!dataset.annotated.includes(image))dataset.annotated.push(image);
+        if(savedResult.state)dataset.state=savedResult.state;
+        if(savedResult.warning)errors.push(image+' : '+savedResult.warning);
+      } catch(error) {
+        if(error.name==='AbortError'){batchStopped=true;break;}
+        failed++;errors.push(image+' : '+error.message);
+      } finally {processed++;$('batch-progress').value=processed;}
+    }
+    if(savedPaths.has(current) && !dirty)await load(index);
+  } finally {
+    $('batch-list').disabled=false;$('batch-limit').disabled=false;$('batch-stop').hidden=true;
+    renderBatchList();renderDatasetBrowser();progress();
+    const summary=`${batchStopped?'Série arrêtée':'Série terminée'} : ${saved} préremplie(s), ${failed} échec(s), ${skipped} ignorée(s) (JSON existant ou modifications en cours).`;
+    $('batch-status').textContent=summary;
+    for(const error of errors){const item=document.createElement('li');item.textContent=error;$('batch-items').append(item);}
+    message(summary,failed>0);
+  }
+});

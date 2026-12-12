@@ -17,6 +17,8 @@ public:
         int time_dim = 128;
         int hidden_dim = 2048;
         float dropout = 0.0f;
+        std::string sampler = "ddim";
+        std::string scheduler = "normal";
     };
 
     DiffusionModel();

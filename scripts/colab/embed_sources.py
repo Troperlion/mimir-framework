@@ -24,8 +24,9 @@ END = '# END MIMIR EMBEDDED SOURCES'
 def source_files():
     # Respect build-directory ignores even after an in-source CMake build.
     # Keep new, untracked source inputs, but never package native test binaries.
-    roots = ('CMakeLists.txt', 'VERSION', 'run_mimir.sh', 'src', 'Tests',
-             'scripts', 'configs', 'shaders', 'fpga', 'ide')
+    roots = ('CMakeLists.txt', 'VERSION', 'LICENSE', 'run_mimir.sh', 'src', 'Tests',
+             'cmake', 'scripts', 'configs', 'shaders', 'fpga', 'ide',
+             'assets/viz', 'appimage/mimir.desktop', 'docs/licenses')
     names = subprocess.check_output(
         ['git', 'ls-files', '-z', '--cached', '--others', '--exclude-standard', '--', *roots],
         cwd=ROOT).decode().split('\0')

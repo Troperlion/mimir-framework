@@ -1,0 +1,7 @@
+{
+  "runtime.version": "Lua 5.3",
+  "workspace.library": [
+    "ide/lua"
+  ],
+  "workspace.checkThirdParty": false
+}

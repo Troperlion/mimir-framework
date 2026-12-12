@@ -64,6 +64,13 @@ inline std::string facialFeature(const json& point) {
         if(name==prefix+pair.second)return pair.first;
     return {};
 }
+inline bool hasDirection(const json& point) {
+    return point.contains("direction") && point["direction"].is_object() &&
+           point["direction"].contains("from") && point["direction"].contains("to");
+}
+inline bool hasEdgeEndpoints(const json& edge) {
+    return edge.contains("from") && edge.contains("to");
+}
 inline bool list(const json& v, bool strict) {
     return v.is_array() || (!strict && v.is_object() && v.empty());
 }
@@ -73,16 +80,19 @@ inline void validate(const json& a, bool strict = false) {
     if (!list(entities,strict)) throw std::runtime_error("Dataset skeleton: entities must be a list");
     auto check=[](bool ok,const char* message) {if(!ok)throw std::runtime_error(std::string("Dataset skeleton: ")+message);};
     auto nonempty=[](const json& v){return v.is_string() && v.get<std::string>().find_first_not_of(" \t\r\n")!=std::string::npos;};
-    std::unordered_set<std::string> ids;
-    for(const auto& e:entities) if(e.is_object() && e.contains("id") && e["id"].is_string()) ids.insert(e["id"].get<std::string>());
     for(const auto& e:entities) {
         if(!e.is_object() || !e.contains("skeleton"))continue;
-        check(e.contains("id") && nonempty(e["id"]),"skeleton entity requires a non-empty string id");
+        check(!e.contains("id") || e["id"].is_string(),"invalid skeleton entity id");
         const auto& s=e["skeleton"];
-        check(s.is_object() && s.contains("name") && nonempty(s["name"]) && s.contains("points") && list(s["points"],strict),"invalid name or points");
+        check(s.is_object(),"skeleton must be an object");
+        check(!s.contains("name") || s["name"].is_string(),"invalid name");
+        if(!s.contains("points"))continue;
+        check(list(s["points"],strict),"invalid points");
         std::unordered_set<std::string> names;
         for(const auto& p:s["points"]) {
-            check(p.is_object() && p.contains("name") && nonempty(p["name"]),"invalid point name");
+            check(p.is_object(),"point must be an object");
+            if(!p.contains("name"))continue;
+            check(nonempty(p["name"]),"invalid point name");
             check(names.insert(p["name"].get<std::string>()).second,"duplicate point name");
             check(!strict || p.contains("position"),"missing point position");
             if(p.contains("position") && !p["position"].is_null()) {
@@ -101,30 +111,33 @@ inline void validate(const json& a, bool strict = false) {
             choice("stance",{"digitigrade","plantigrade","unguligrade"});
             choice("facial_feature",{"eye_left","eye_right","nose","mouth","ear_left","ear_right"});
             if(p.contains("direction")) {
-                check(p.contains("position") && !p["position"].is_null(),"direction requires a placed point");
+                // Direction and position may be annotated independently.
                 const auto& d=p["direction"];check(d.is_object(),"direction must be an object");
                 for(const auto* key:{"from","to"}) {
-                    check(d.contains(key) && d[key].is_array() && d[key].size()==2,"direction endpoints must be [x,y]");
+                    if(!d.contains(key))continue;
+                    check(d[key].is_array() && d[key].size()==2,"direction endpoints must be [x,y]");
                     for(const auto& value:d[key]) {
                         check(value.is_number(),"non-numeric direction endpoint");const double v=value.get<double>();
                         check(std::isfinite(v) && v>=0 && v<=1,"direction endpoint outside [0,1]");
                     }
                 }
-                check(d["from"]!=d["to"],"direction endpoints must be distinct");
+                if(hasDirection(p))check(d["from"]!=d["to"],"direction endpoints must be distinct");
             }
             if(p.contains("entities")) {
                 check(list(p["entities"],strict),"linked entities must be a list");std::unordered_set<std::string> linked;
-                for(const auto& id:p["entities"]) {check(id.is_string(),"invalid linked entity");const auto key=id.get<std::string>();check(ids.count(key) && linked.insert(key).second,"unknown or duplicate linked entity");}
+                for(const auto& id:p["entities"]) {check(id.is_string(),"invalid linked entity");const auto key=id.get<std::string>();check(linked.insert(key).second,"duplicate linked entity");}
             }
         }
-        for(const auto& p:s["points"]) if(p.contains("parent") && !p["parent"].is_null()) {
-            check(p["parent"].is_string(),"invalid parent");const auto parent=p["parent"].get<std::string>();check(names.count(parent) && parent!=p["name"].get<std::string>(),"unknown or self parent");
+        for(const auto& p:s["points"]) if(p.contains("name") && p.contains("parent") && !p["parent"].is_null()) {
+            check(p["parent"].is_string(),"invalid parent");const auto parent=p["parent"].get<std::string>();check(parent!=p["name"].get<std::string>(),"self parent");
         }
         if(s.contains("edges")) {
             check(list(s["edges"],strict),"edges must be a list");
             for(const auto& edge:s["edges"]) {
-                check(edge.is_object() && edge.contains("from") && edge["from"].is_string() && edge.contains("to") && edge["to"].is_string(),"invalid edge");
-                const auto from=edge["from"].get<std::string>(),to=edge["to"].get<std::string>();check(names.count(from) && names.count(to) && from!=to,"unknown or self edge");
+                check(edge.is_object(),"invalid edge");
+                for(const char* key:{"from","to"})if(edge.contains(key))check(edge[key].is_string(),"invalid edge endpoint");
+                if(!hasEdgeEndpoints(edge))continue;
+                const auto from=edge["from"].get<std::string>(),to=edge["to"].get<std::string>();check(from!=to,"self edge");
                 check(!edge.contains("label") || edge["label"].is_string(),"invalid edge label");
             }
         }
@@ -145,15 +158,16 @@ inline std::vector<std::array<double,4>> regions(const json& a) {
         for(int i=0;i<=steps;++i)patch(x+dx*i/steps,y+dy*i/steps);
     };
     for(const auto& e:entities) {
-        if(!e.contains("skeleton"))continue;
+        if(!e.contains("skeleton") || !e["skeleton"].contains("points"))continue;
         const auto& s=e["skeleton"];std::unordered_map<std::string,json> placed;
-        for(const auto& p:s["points"]) if(p.contains("position") && !p["position"].is_null()) {placed[p["name"].get<std::string>()]=p["position"];patch(p["position"][0].get<double>(),p["position"][1].get<double>());}
+        for(const auto& p:s["points"]) if(p.contains("name") && p.contains("position") && !p["position"].is_null()) {placed[p["name"].get<std::string>()]=p["position"];patch(p["position"][0].get<double>(),p["position"][1].get<double>());}
         auto connect=[&](const std::string& from,const std::string& to){if(placed.count(from) && placed.count(to))segment(placed.at(from),placed.at(to));};
         for(const auto& p:s["points"]) {
+            if(!p.contains("name"))continue;
             const auto name=p["name"].get<std::string>();
             // The arrow origin is explicitly annotated, independent of the
             // point and its parent. Do not infer a wrist/heel from either.
-            if(placed.count(name) && p.contains("direction") && markerKind(p)!="point")
+            if(placed.count(name) && hasDirection(p) && markerKind(p)!="point")
                 segment(p["direction"]["from"],p["direction"]["to"]);
             if(p.contains("parent") && p["parent"].is_string())connect(name,p["parent"].get<std::string>());
             if(placed.count(name) && p.contains("entities")) for(const auto& id:p["entities"]) for(const auto& target:entities) {
@@ -162,7 +176,7 @@ inline std::vector<std::array<double,4>> regions(const json& a) {
                 if(b.is_array() && b.size()==4)segment(placed.at(name),json::array({(b[0].get<double>()+b[2].get<double>())*.5,(b[1].get<double>()+b[3].get<double>())*.5}));
             }
         }
-        if(s.contains("edges"))for(const auto& edge:s["edges"])connect(edge["from"].get<std::string>(),edge["to"].get<std::string>());
+        if(s.contains("edges"))for(const auto& edge:s["edges"])if(hasEdgeEndpoints(edge))connect(edge["from"].get<std::string>(),edge["to"].get<std::string>());
     }
     return result;
 }
@@ -174,13 +188,15 @@ inline std::string prompt(const json& a) {
     }
     std::ostringstream out;out<<std::fixed<<std::setprecision(3);
     for(const auto& e:a["entities"]) {
-        if(!e.contains("skeleton"))continue;
-        const auto& s=e["skeleton"];out<<"entity "<<e["id"].get<std::string>()<<" "<<phrases[e["id"].get<std::string>()]<<" skeleton "<<s["name"].get<std::string>();
+        if(!e.contains("skeleton") || !e["skeleton"].contains("points"))continue;
+        const auto& s=e["skeleton"];const auto id=e.value("id",std::string());
+        out<<"entity "<<id<<" "<<phrases[id]<<" skeleton "<<s.value("name",std::string());
         out<<" pose2d normalized_image x_right y_down";
-        if(s["name"]=="humain" || s["name"]=="human" || std::any_of(s["points"].begin(),s["points"].end(),[](const json& p){return !facialFeature(p).empty();}))
+        if(s.value("name",std::string())=="humain" || s.value("name",std::string())=="human" || std::any_of(s["points"].begin(),s["points"].end(),[](const json& p){return !facialFeature(p).empty();}))
             out<<" anatomical_sides character_left_right";
         out<<": ";
         for(const auto& p:s["points"]) {
+            if(!p.contains("name"))continue;
             out<<p["name"].get<std::string>();
             if(p.contains("position") && !p["position"].is_null())out<<" at "<<p["position"][0].get<double>()<<","<<p["position"][1].get<double>();
             if(p.contains("parent") && p["parent"].is_string())out<<" connected to "<<p["parent"].get<std::string>();
@@ -189,7 +205,7 @@ inline std::string prompt(const json& a) {
             if(p.contains("role") || nature!="point")out<<" role "<<nature;
             if(p.contains("marker") || marker!="point")out<<" marker "<<marker;
             if(!feature.empty())out<<" facial_feature "<<feature;
-            if(p.contains("direction") && marker!="point") {
+            if(hasDirection(p) && marker!="point") {
                 const auto& d=p["direction"];
                 // JSON coordinates retain precision, including arrows shorter
                 // than the legacy 3-decimal formatting of point positions.
@@ -200,7 +216,7 @@ inline std::string prompt(const json& a) {
             if(p.contains("stance"))out<<" stance "<<p["stance"].get<std::string>();
             out<<". ";
         }
-        if(s.contains("edges"))for(const auto& edge:s["edges"])out<<edge["from"].get<std::string>()<<" "<<edge.value("label",std::string())<<" connected to "<<edge["to"].get<std::string>()<<". ";
+        if(s.contains("edges"))for(const auto& edge:s["edges"])if(hasEdgeEndpoints(edge))out<<edge["from"].get<std::string>()<<" "<<edge.value("label",std::string())<<" connected to "<<edge["to"].get<std::string>()<<". ";
     }
     return out.str();
 }

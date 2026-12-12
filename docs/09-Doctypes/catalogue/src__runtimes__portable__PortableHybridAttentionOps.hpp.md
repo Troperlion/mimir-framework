@@ -31,4 +31,3 @@ public:
 ```
 
 Membres directs : 1 alias(s), 3 méthode(s).
-

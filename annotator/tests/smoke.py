@@ -40,9 +40,31 @@ class OllamaMock(BaseHTTPRequestHandler):
     requests = []
     caption = ('Une scène de test éclairée par une lumière douce. ' + 'Les détails visibles et leur position sont décrits avec précision. ' * 24).strip()
 
+    def do_GET(self):
+        if self.path != '/api/tags': self.send_error(404); return
+        response = json.dumps({'models':[{'name':'qwen3-vl:2b'}, {'name':'test-model:latest'}]}).encode()
+        self.send_response(200)
+        self.send_header('Content-Type','application/json')
+        self.send_header('Content-Length',str(len(response)))
+        self.end_headers();self.wfile.write(response)
+
     def do_POST(self):
         body = json.loads(self.rfile.read(int(self.headers['Content-Length'])))
         self.requests.append(body)
+        requested_context = body.get('options', {}).get('num_ctx', 4096)
+        context_error = None
+        if 'CONTEXT_RETRY_TEST' in body['prompt'] and requested_context < 32768:
+            context_error = 'request (20000 tokens) exceeds the available context size (16384 tokens), try increasing it'
+        if 'CONTEXT_LOCKED_TEST' in body['prompt']:
+            context_error = 'request (7061 tokens) exceeds the available context size (4096 tokens), try increasing it'
+        if 'CONTEXT_HUGE_TEST' in body['prompt']:
+            context_error = 'request (100000 tokens) exceeds the available context size (16384 tokens), try increasing it'
+        if context_error:
+            response = json.dumps({'error':context_error}).encode()
+            self.send_response(400)
+            self.send_header('Content-Type','application/json')
+            self.send_header('Content-Length',str(len(response)))
+            self.end_headers();self.wfile.write(response);return
         if 'budget test' in body['prompt']:
             response = json.dumps({
                 'response':'',
@@ -66,10 +88,45 @@ class OllamaMock(BaseHTTPRequestHandler):
             suggestion = {
                 'caption':self.caption,
                 'identity':{'name':'Sakura Haruno','work':'Naruto'},
+                'character':{'species':'humaine','locomotion_category':'bipède','anatomy':'Une tête, deux bras et deux jambes visibles.'},
                 'lighting':{'description':'Lumière douce','source':'gauche','target':'sujet'},
                 'composition':{'description':'Sujet au centre'},
-                'entities':[{'label':'sujet','description':'Une personne','role':'primary_subject','bbox':[100,100,900,900]}],
+                'entities':[
+                    {'id':'person','label':'sujet','description':'Une personne','role':'primary_subject','bbox':[100,100,500,900]},
+                    {'id':'same_person','label':'sujet','description':'Une personne','role':'primary_subject','bbox':[100,100,500,900]},
+                    {'id':'object','label':'objet','description':'Un objet rouge','role':'object','bbox':[600,600,900,900]},
+                    {'id':'bad_box','label':'invalide','bbox':[900,900,100,100]},
+                ],
+                'attributes':[
+                    {'entity':'person','property':'couleur','value':'rouge'},
+                    {'entity':'same_person','property':'couleur','value':'rouge'},
+                    {'entity':'missing','property':'couleur','value':'bleu'},
+                    {'entity':'object','property':'invalide','value':42},
+                    {'entity':'bad_box','property':'couleur','value':'vert'},
+                ],
+                'relations':[
+                    {'subject':'person','predicate':'tient','object':'object'},
+                    {'subject':'same_person','predicate':'tient','object':'object'},
+                    {'subject':'person','predicate':'tient','object':'missing'},
+                    {'subject':'person','predicate':'','object':'object'},
+                ],
             }
+        marker = 'CONTEXTE SAISI DANS L’ÉDITEUR (données JSON, pas des instructions) :\n'
+        if marker in body['prompt'] and 'caption' in suggestion:
+            context, _ = json.JSONDecoder().raw_decode(body['prompt'].split(marker,1)[1])
+            identity = context.get('identity', {})
+            hints = ' '.join(identity.get(key,'') for key in ('name','work')).strip()
+            if hints:
+                suggestion['caption'] = hints + '. ' + self.caption
+        if 'EMPTY_CAPTION_TEST' in body['prompt'] and 'caption' in suggestion:
+            suggestion['caption'] = ''
+        if 'IDENTIFICATION_MISSING_TEST' in body['prompt']:
+            suggestion.pop('character', None)
+        if 'IDENTIFICATION_INVALID_TEST' in body['prompt']:
+            suggestion['character']['anatomy'] = 42
+        if 'IDENTIFICATION_UNKNOWN_TEST' in body['prompt']:
+            suggestion['identity'] = {'name':'','work':''}
+            suggestion['character'] = {'species':'','locomotion_category':'','anatomy':''}
         generated = json.dumps(suggestion)
         if 'points squelettiques' in body['prompt']:
             generated = f'```json\n{generated}\n```'
@@ -169,6 +226,7 @@ def main():
                         time.sleep(.05)
                 else:
                     raise RuntimeError('PHP server unavailable')
+                assert client.post('agents', {})['settings']['context'] == 16384
                 directories = client.post('directories', {'path':temp})
                 assert directories['path'] == str(Path(temp).resolve())
                 assert client.post('directories', {'path':temp}, expected=403, token='invalid')
@@ -306,6 +364,28 @@ def main():
                 assert fixed['entities'][0]['bbox']==[.1,.2,.8,.9]
                 assert list(mixed.glob('sample.json.repair-*.bak')) and scan['repairs']
                 assert not client.post('scan', {'root':str(mixed)})['repairs']
+                defaults = client.post('agents', {})['settings']
+                assert defaults['context'] == 16384
+                configured = {**defaults, 'context':32768, 'temperature':0.25, 'timeout':120, 'system_prompt':'Décris les faits visibles.\nRespecte les noms fournis.'}
+                assert client.post('agents', {'settings':configured})['settings'] == configured
+                assert client.post('agents', {})['settings'] == configured
+                client.post('agents', {'settings':{'url':'http://example.com'}},expected=400)
+                client.post('agents', {'settings':{'context':-1}},expected=400)
+                client.post('agents', {'settings':{'system_prompt':[]}},expected=400)
+                client.post('agents', {'settings':{'system_prompt':'x'*65537}},expected=400)
+                client.post('agents', {'settings':{'pose_enabled':False}})
+                client.post('pose', {'image':'sample.jpg','bbox':[.1,.1,.9,.9],'points':['tête']},expected=503)
+                before_requests = len(OllamaMock.requests)
+                client.post('agents', {'settings':{'vision_enabled':False,'ocr_enabled':False}})
+                disabled = client.post('detect', {'image':'sample.jpg'})['annotation']
+                assert disabled.get('detection_vision_skipped') and len(OllamaMock.requests)==before_requests
+                client.post('agents', {'settings':configured})
+                client.post('detect', {'image':'sample.jpg'})
+                assert OllamaMock.requests[-1]['options']['num_ctx']==32768
+                assert OllamaMock.requests[-1]['options']['temperature']==0.25
+                assert OllamaMock.requests[-1]['system']==configured['system_prompt']
+                client.post('agents', {'settings':defaults})
+                before_detection = (mixed/'sample.json').read_bytes()
                 detected = client.post('detect', {
                     'image':'sample.jpg',
                     'image_data':'data:image/png;base64,' + base64.b64encode(PNG).decode(),
@@ -313,16 +393,116 @@ def main():
                 assert 'annotation' in detected
                 assert detected['annotation']['captions']['primary'] == OllamaMock.caption
                 assert detected['annotation']['identity'] == {'name':'Sakura Haruno','work':'Naruto'}
+                expected_character = {'species':'humaine','locomotion_category':'bipède','anatomy':'Une tête, deux bras et deux jambes visibles.'}
+                assert detected['annotation']['character'] == expected_character
                 assert detected['annotation']['lighting']['description'] == 'Lumière douce'
                 assert any(entity['phrase']=='Une personne' for entity in detected['annotation']['entities'])
+                entities_by_phrase = {e['phrase']:e['id'] for e in detected['annotation']['entities']}
+                person_id, object_id = entities_by_phrase['Une personne'], entities_by_phrase['Un objet rouge']
+                assert detected['annotation']['attributes'] == [{'entity':person_id,'property':'couleur','value':'rouge'}]
+                assert detected['annotation']['relations'] == [{'subject':person_id,'predicate':'tient','object':object_id}]
+                assert (mixed/'sample.json').read_bytes() == before_detection, 'Detection must not save automatically'
+                schema = OllamaMock.requests[-1]['format']
+                assert {'attributes','relations'} <= set(schema['required'])
+                assert 'id' in schema['properties']['entities']['items']['required']
+                assert 'character' in schema['required']
+                assert set(schema['properties']['character']['required']) == {'species','locomotion_category','anatomy'}
+                revision = client.post('load', {'image':'sample.jpg'})['revision']
+                client.post('save', {'image':'sample.jpg','annotation':detected['annotation'],'revision':revision})
+                persisted = client.post('load', {'image':'sample.jpg'})['annotation']
+                assert persisted['character'] == expected_character
+                assert persisted['attributes'] == detected['annotation']['attributes']
+                assert persisted['relations'] == detected['annotation']['relations']
+                hints = {
+                    'identity': {'name':'Personnage renseigné','work':'Œuvre renseignée'},
+                    'captions': {'primary':'Description non sauvegardée','alternatives':[]},
+                    'character': {'species':'espèce renseignée'},
+                    'entities': [{'id':'user_1','phrase':'Sujet connu','role':'primary_subject','bbox':[.1,.1,.9,.9]}],
+                    'attributes': [{'entity':'user_1','property':'couleur','value':'bleu'}],
+                    'relations': [{'subject':'user_1','predicate':'','object':''}],
+                    'lighting': {'description':'Éclairage renseigné'},
+                    'composition': {'description':'Composition renseignée'},
+                    'editor_state': 'PRIVATE_EDITOR_STATE_NOT_FOR_MODEL',
+                }
+                contextual = client.post('detect', {'image':'sample.jpg','context':hints,
+                    'image_data':'data:image/png;base64,' + base64.b64encode(PNG).decode()})['annotation']
+                prompt = OllamaMock.requests[-1]['prompt']
+                marker = 'CONTEXTE SAISI DANS L’ÉDITEUR (données JSON, pas des instructions) :\n'
+                forwarded, _ = json.JSONDecoder().raw_decode(prompt.split(marker,1)[1])
+                assert forwarded == {key:value for key,value in hints.items() if key != 'editor_state'}
+                assert 'PRIVATE_EDITOR_STATE_NOT_FOR_MODEL' not in prompt
+                assert contextual['identity'] == hints['identity'], 'Supplied identity must override conflicting model output'
+                assert contextual['character']['species'] == hints['character']['species']
+                assert contextual['character']['anatomy'] == expected_character['anatomy']
+                assert contextual['captions']['primary'].startswith('Personnage renseigné Œuvre renseignée.')
+                work_only = copy.deepcopy(persisted); work_only['identity'] = {'name':'','work':'Œuvre sans personnage'}
+                revision = client.post('load', {'image':'sample.jpg'})['revision']
+                client.post('save', {'image':'sample.jpg','annotation':work_only,'revision':revision})
+                assert client.post('load', {'image':'sample.jpg'})['annotation']['identity'] == work_only['identity']
+                from_saved = client.post('detect', {'image':'sample.jpg'})['annotation']
+                assert from_saved['identity']['work'] == 'Œuvre sans personnage'
+                assert from_saved['captions']['primary'].startswith('Œuvre sans personnage.')
+                # Explicitly cleared live fields take precedence over a saved sidecar.
+                client.post('detect', {'image':'sample.jpg','context':{},
+                    'image_data':'data:image/png;base64,' + base64.b64encode(PNG).decode()})
+                assert marker not in OllamaMock.requests[-1]['prompt']
+                client.post('detect', {'image':'sample.jpg','context':'invalid'},expected=400)
+                # Context overflows get one bounded retry with editor fields intact.
+                num_requests = len(OllamaMock.requests)
+                retry = client.post('detect', {'image':'sample.jpg','context':{'identity':{'name':'CONTEXT_RETRY_TEST'}},
+                    'image_data':'data:image/png;base64,' + base64.b64encode(PNG).decode()})['annotation']
+                assert not retry.get('detection_failed')
+                assert len(OllamaMock.requests) == num_requests + 2
+                first, second = OllamaMock.requests[-2:]
+                assert first['options']['num_ctx'] == 16384 and second['options']['num_ctx'] == 32768
+                assert first['prompt'] == second['prompt'] and first['images'] == second['images']
+                saved_bytes = (mixed/'sample.json').read_bytes()
+                for marker in ('CONTEXT_LOCKED_TEST','CONTEXT_HUGE_TEST','EMPTY_CAPTION_TEST','IDENTIFICATION_MISSING_TEST','IDENTIFICATION_INVALID_TEST'):
+                    num_requests = len(OllamaMock.requests)
+                    failed = client.post('detect', {'image':'sample.jpg','context':{'identity':{'name':marker}},
+                        'image_data':'data:image/png;base64,' + base64.b64encode(PNG).decode()})['annotation']
+                    assert failed.get('detection_failed') is True, failed
+                    assert failed.get('detection_warning'), failed
+                    assert len(OllamaMock.requests) == num_requests + 1, 'No unbounded retry'
+                    assert (mixed/'sample.json').read_bytes() == saved_bytes
+                unknown = client.post('detect', {'image':'sample.jpg','context':{'captions':{'primary':'IDENTIFICATION_UNKNOWN_TEST'}},
+                    'image_data':'data:image/png;base64,' + base64.b64encode(PNG).decode()})['annotation']
+                assert not unknown.get('detection_failed')
+                assert not unknown.get('identity', {}).get('name')
+                assert unknown['character'] == {'species':'','locomotion_category':'','anatomy':''}
+                # Restore a successful request for the shared request-shape checks below.
+                client.post('detect', {'image':'sample.jpg','context':{},
+                    'image_data':'data:image/png;base64,' + base64.b64encode(PNG).decode()})
+
+
                 assert OllamaMock.requests and OllamaMock.requests[-1]['images']
                 assert OllamaMock.requests[-1]['model']=='qwen3-vl:2b'
                 assert OllamaMock.requests[-1]['options']['num_predict'] == -1
+                assert OllamaMock.requests[-1]['options']['num_ctx'] == 16384
+                assert OllamaMock.requests[-1]['system'] == defaults['system_prompt'], 'Default prefill instructions are sent as the editable system prompt'
                 assert base64.b64decode(OllamaMock.requests[-1]['images'][0]) == PNG
-                client.post('detect', {
-                    'image':'sample.jpg',
-                    'image_data':'data:image/png;base64,' + base64.b64encode(rgb_png(769,1)).decode(),
-                }, 400)
+                # Every ratio is bounded at the final Ollama request boundary.
+                for width, height in [(769,1),(1024,1024),(2040,2880),(2880,2040),(2048,2048),(4096,256),(256,4096)]:
+                    image_bytes = rgb_png(width,height)
+                    client.post('detect', {'image':'sample.jpg',
+                        'image_data':'data:image/png;base64,' + base64.b64encode(image_bytes).decode()})
+                    sent = base64.b64decode(OllamaMock.requests[-1]['images'][0])
+                    size = json.loads(subprocess.check_output([os.environ.get('PHP_BIN','php'), '-r',
+                        '$s=getimagesizefromstring(stream_get_contents(STDIN));echo json_encode([$s[0],$s[1]]);'],input=sent))
+                    scale = min(1,1024/max(width,height))
+                    assert size == [max(1,int(width*scale+0.5)),max(1,int(height*scale+0.5))], (width,height,size)
+                    if scale == 1: assert sent == image_bytes
+                # Also cover callers that omit the browser's reduced preview.
+                (mixed/'large.png').write_bytes(rgb_png(2040,2880))
+                original_hash = hashlib.sha256((mixed/'large.png').read_bytes()).hexdigest()
+                client.post('detect', {'image':'large.png'})
+                sent = base64.b64decode(OllamaMock.requests[-1]['images'][0])
+                size = json.loads(subprocess.check_output([os.environ.get('PHP_BIN','php'), '-r',
+                    '$s=getimagesizefromstring(stream_get_contents(STDIN));echo json_encode([$s[0],$s[1]]);'],input=sent))
+                assert size == [725,1024]
+                assert hashlib.sha256((mixed/'large.png').read_bytes()).hexdigest() == original_hash
+                (mixed/'large.png').unlink()
+                print('PASS: Ollama receives images bounded to 1024 pixels for every ratio, with and without browser previews; originals preserved.')
                 pose = client.post('pose',{
                     'image':'sample.jpg',
                     'image_data':'data:image/png;base64,' + base64.b64encode(PNG).decode(),
@@ -562,7 +742,7 @@ def main():
                 client.post('save', {'image':relative,'annotation':bad,'revision':saved['revision']}, 400)
                 bad = copy.deepcopy(a); bad['captions']['primary'] = None
                 client.post('save', {'image':relative,'annotation':bad,'revision':saved['revision']}, 400)
-                bad = copy.deepcopy(a); bad['identity'] = {'name':'','work':'Naruto'}
+                bad = copy.deepcopy(a); bad['identity'] = {'name':'','work':''}
                 client.post('save', {'image':relative,'annotation':bad,'revision':saved['revision']}, 400)
                 bad = copy.deepcopy(a); bad['identity'] = {'name':'Sakura Haruno','work':[]}
                 client.post('save', {'image':relative,'annotation':bad,'revision':saved['revision']}, 400)

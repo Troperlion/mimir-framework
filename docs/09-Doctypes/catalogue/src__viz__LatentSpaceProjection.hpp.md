@@ -365,4 +365,3 @@ private:
 Membres directs : 1 alias(s), 29 donnée(s), 26 méthode(s), 1 type imbriqué(s).
 
 Les types imbriqués ont leur propre entrée dans cette page lorsqu’ils possèdent une définition.
-

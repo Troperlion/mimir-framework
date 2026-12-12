@@ -96,7 +96,7 @@ int main() {
     TASSERT_TRUE(model->modelConfig["patch_size"].get<int>() == 4);
     TASSERT_TRUE(model->modelConfig.contains("architecture_version"));
     TASSERT_TRUE(model->modelConfig["architecture_version"].is_number_integer());
-    TASSERT_TRUE(model->modelConfig["architecture_version"].get<int>() == 5);
+    TASSERT_TRUE(model->modelConfig["architecture_version"].get<int>() == 7);
     TASSERT_TRUE(model->modelConfig.contains("kl_beta"));
     TASSERT_TRUE(model->modelConfig["kl_beta"].is_number());
     TASSERT_TRUE(model->modelConfig["kl_beta"].get<float>() == 0.0f);
@@ -118,6 +118,8 @@ int main() {
     TASSERT_TRUE(model->getLayerByName("lumen/dit/block1/cross_attention") != nullptr);
     TASSERT_TRUE(model->getLayerByName("lumen/dit/unpatchify") != nullptr);
     TASSERT_TRUE(lumen->InitVizTips());
+    TASSERT_TRUE(Mimir::Viz::lumenTipSection("lumen_diffusion/blocks/lumen/text_vae/vae_text/mu/Linear") == "Text / Cond");
+    TASSERT_TRUE(Mimir::Viz::lumenTipSection("lumen_diffusion/blocks/lumen/t5/t5/encoder/final_norm/RMSNorm") == "Text / Cond");
 
     TestableLumenModel tips_model;
     LumenLatentDiffusionModel::Config tips_cfg;
@@ -205,7 +207,7 @@ int main() {
     TASSERT_TRUE(comparison_triptych[1].label ==
                  "diffusion/compare/B_noisy_baseline | timestep=50");
     TASSERT_TRUE(comparison_triptych[2].label ==
-                 "diffusion/compare/C_model_decode_z0_pred | timestep=50");
+                 "diffusion/compare/C_model_decode_z0_pred | from_noise | steps=30");
     TASSERT_TRUE(comparison_triptych[0].pixels[0] == 0);
     TASSERT_TRUE(comparison_triptych[1].pixels[0] == 128);
     TASSERT_TRUE(comparison_triptych[2].pixels[0] == 255);
@@ -297,6 +299,16 @@ int main() {
     TASSERT_TRUE(validation_stats.reconstruction_mse>=0 && validation_stats.reconstruction_mse<=1);
     TASSERT_TRUE(validation_stats.reconstruction_mae*validation_stats.reconstruction_mae<=validation_stats.reconstruction_mse+1e-6f);
 
+    // The target image must never leak into annotation-conditioned generation.
+    direct_model.modelConfig["validation_sample_steps"] = 2;
+    nlohmann::json validation_annotation={{"identity",{{"name","test"}}}};
+    (void)direct_model.validateDiffusionStep(train_image,"test",123U,&validation_annotation);
+    const auto annotation_output=direct_model.getTensor("z");
+    (void)direct_model.validateDiffusionStep(
+        std::vector<unsigned char>(train_image.size(),0),"test",123U,&validation_annotation);
+    TASSERT_TRUE(annotation_output==direct_model.getTensor("z"));
+    TASSERT_TRUE(direct_model.modelConfig["lumen_validation_conditioning"]=="annotations_to_image");
+
     // Weighted epsilon prediction keeps the same objective and supports gradient
     // accumulation without advancing the optimizer or updating its parameters.
     std::vector<float> timestep_values(8,0.f),noise_target(direct_chw.size()),spatial_weights(direct_chw.size(),2.f);
@@ -325,6 +337,21 @@ int main() {
     TASSERT_NEAR(weighted->metrics.at("relation_loss"),expected_weighted.relation_loss,1e-5);
     TASSERT_NEAR(weighted->metrics.at("mse_unweighted"),expected_unweighted.loss,1e-5);
     TASSERT_TRUE(weighted->metrics.at("relation_count")==1);
+
+    // Caption-only examples keep spatial supervision but remove metadata from
+    // the actual cross-attention context consumed by the denoiser.
+    validation_annotation["entities"]=json::array({{{"id","subject"},{"phrase","test"},{"bbox",{0.,0.,1.,1.}}}});
+    const auto text_stats=direct_model.trainDiffusionStep(
+        train_image,"test",123U,train_optimizer,1e-4f,&validation_annotation,1.f,false,nullptr,true);
+    TASSERT_TRUE(text_stats.text_only_conditioning && text_stats.bbox_count==1);
+    const auto caption_ids=direct_model.getTensorInt("text_ids");
+    const auto annotated_stats=direct_model.trainDiffusionStep(
+        train_image,"test",123U,train_optimizer,1e-4f,&validation_annotation,1.f,false,nullptr,false);
+    TASSERT_TRUE(!annotated_stats.text_only_conditioning && annotated_stats.context_tokens>text_stats.context_tokens);
+    TASSERT_TRUE(caption_ids!=direct_model.getTensorInt("text_ids"));
+    const auto text_validation=direct_model.validateDiffusionStep(train_image,"test",123U,&validation_annotation);
+    TASSERT_TRUE(text_validation.has_text_description);
+    TASSERT_TRUE(std::isfinite(text_validation.text_reconstruction_mae));
 
     // Packed projection keeps distinct parameters and gradients for every block.
     TestableLumenModel packed_model;
@@ -365,7 +392,7 @@ int main() {
     for (size_t layer = 0; layer < captured_layers.size(); ++layer)
         for (size_t i = 0; i < captured_layers[layer].getWeightsSize(); ++i)
             TASSERT_NEAR(captured_layers[layer].getWeights()[i], headless_layers[layer].getWeights()[i], 1e-7f);
-    const auto& all_times = packed_model.getTensor("lumen/time/blocks_packed");
+    const auto& all_times = packed_model.getTensor("lumen/time/blocks_normalized");
     for (int block = 0; block < 3; ++block) {
         const auto& block_time = packed_model.getTensor("lumen/time/blocks_" + std::to_string(block));
         TASSERT_TRUE(block_time.size() == 8);
@@ -381,11 +408,14 @@ int main() {
         TASSERT_TRUE(gradient_energy > 0);
     }
     int transformer_tips = 0;
+    bool time_per_block_tip=false, clean_latent_tip=false;
     for (const auto& frame : packed_model.consumeVizTaps()) {
         TASSERT_TRUE(frame.label.find("diffusion/compare/") != 0);
         TASSERT_TRUE(frame.label != "diffusion_out");
         if (frame.label.find("/blocks/") != std::string::npos) {
             ++transformer_tips;
+            time_per_block_tip|=frame.label.find("/lumen/time/block_projection/")!=std::string::npos;
+            clean_latent_tip|=frame.label.find("/lumen/reconstruction/clean_latent/")!=std::string::npos;
             TASSERT_TRUE(frame.label.find("/mlp_fc1/") == std::string::npos);
             TASSERT_TRUE(frame.label.find("/norm1/") == std::string::npos);
         }
@@ -409,7 +439,8 @@ int main() {
             TASSERT_NEAR(frame.tensor_values[i], image[frame.tensor_indices[i]], 1e-7f);
     }
     TASSERT_TRUE(z_tip);
-    TASSERT_TRUE(transformer_tips == 7 + 3 * packed_cfg.depth);
+    TASSERT_TRUE(transformer_tips == 9 + 3 * packed_cfg.depth);
+    TASSERT_TRUE(time_per_block_tip && clean_latent_tip);
     packed_model.trainDiffusionStep(train_image, "test", 124U, packed_optimizer, 1e-4f);
     TASSERT_TRUE(packed_model.denoiser_forwards == 2);
     TASSERT_TRUE(packed_model.inference_forwards == 0);
@@ -418,9 +449,10 @@ int main() {
         TASSERT_TRUE(frame.label != "diffusion_out");
     }
     const auto validation_step = packed_optimizer.step;
-    const auto validation_preview = packed_model.validateDiffusionStep(train_image, "test", 125U);
-    TASSERT_TRUE(packed_model.denoiser_forwards == 3);
-    TASSERT_TRUE(packed_model.inference_forwards == 1);
+    packed_model.modelConfig["validation_sample_steps"] = 1;
+    (void)packed_model.validateDiffusionStep(train_image, "test", 125U);
+    TASSERT_TRUE(packed_model.denoiser_forwards == 4);
+    TASSERT_TRUE(packed_model.inference_forwards == 2);
     TASSERT_TRUE(packed_optimizer.step == validation_step);
     bool decoded_validation = false;
     for (const auto& frame : packed_model.consumeVizTaps()) {
@@ -428,7 +460,8 @@ int main() {
             decoded_validation = true;
             TASSERT_TRUE(frame.w == 4 && frame.h == 2);
             TASSERT_TRUE(frame.tensor_values.size() == size_t(4 * 2 * 3));
-            TASSERT_TRUE(frame.label.find("timestep=" + std::to_string(validation_preview.timestep)) != std::string::npos);
+            TASSERT_TRUE(frame.label.find("from_noise | steps=1") != std::string::npos);
+            TASSERT_TRUE(frame.label.find("timestep=") == std::string::npos);
         }
         if (frame.label.find("/lumen/dit/block2/cross_attention/") != std::string::npos) {
             const auto& raw = packed_model.getTensor("lumen/dit/block2/cross_out");
@@ -441,8 +474,8 @@ int main() {
     TASSERT_TRUE(decoded_validation);
     packed_model.clearVizTaps();
     packed_model.trainDiffusionStep(train_image, "test", 126U, packed_optimizer, 1e-4f);
-    TASSERT_TRUE(packed_model.denoiser_forwards == 4);
-    TASSERT_TRUE(packed_model.inference_forwards == 1);
+    TASSERT_TRUE(packed_model.denoiser_forwards == 5);
+    TASSERT_TRUE(packed_model.inference_forwards == 2);
     for (const auto& frame : packed_model.consumeVizTaps()) {
         TASSERT_TRUE(frame.label.find("diffusion/compare/") != 0);
         TASSERT_TRUE(frame.label != "diffusion_out");
@@ -655,6 +688,53 @@ int main() {
         if (frame.label == "diffusion_out") decoded_vae_preview = true;
     }
     TASSERT_TRUE(decoded_vae_preview);
+    // A clean-latent head must feed the exact frozen VAE decoder at both
+    // training-preview and sampled-generation boundaries. No target encoder
+    // or target image is available to this constant-head sampling oracle.
+    {
+        auto sample_cfg=adaptive_lumen_cfg;
+        sample_cfg.prediction_type="sample";
+        sample_cfg.vae_scale=.5f;sample_cfg.vae_shift=.125f;
+        sample_cfg.vae_base_channels=999;
+        sample_cfg.vae_dec_norm="layernorm";
+        TestableLumenModel sampled;
+        sampled.buildFromConfig(sample_cfg);sampled.allocateParams();sampled.initializeWeights("xavier",42);
+        TASSERT_TRUE(sampled.modelConfig["vae_base_channels"]==adaptive_vae_cfg.base_channels);
+        TASSERT_TRUE(sampled.modelConfig["vae_dec_norm"]==adaptive_vae_cfg.dec_norm);
+        std::vector<float> latent{-.4f,.1f,.6f,-.2f,.5f,-.3f,.25f,.7f};
+        auto* head=sampled.getLayerByName("lumen/dit/patch_output");
+        std::fill_n(head->getWeights(),head->getWeightsSize(),0.f);
+        const size_t bias=size_t(head->in_features)*head->out_features;
+        TASSERT_TRUE(size_t(head->out_features)==latent.size());
+        std::copy(latent.begin(),latent.end(),head->getWeights()+bias);
+        const auto expected=sampled.decodeTestImage(latent);
+        for(float guidance:{1.f,2.f}) {
+            sampled.generate("test",321,8,guidance);
+            TASSERT_TRUE(sampled.getTensor("lumen/sampled_latent")==latent);
+            const auto& pixels=sampled.getTensor("z");
+            for(size_t i=0;i<expected.size();++i)TASSERT_NEAR(pixels[i],expected[i],1e-6f);
+        }
+        const auto sample_checkpoint=std::filesystem::temp_directory_path()/"mimir-lumen-sample-roundtrip";
+        std::filesystem::remove_all(sample_checkpoint);
+        Mimir::Serialization::SaveOptions sample_save;
+        sample_save.format=Mimir::Serialization::CheckpointFormat::RawFolder;
+        sample_save.save_encoder=false;sample_save.save_tokenizer=false;
+        TASSERT_TRUE(Mimir::Serialization::save_checkpoint(sampled,sample_checkpoint.string(),sample_save,&save_error));
+        TestableLumenModel restored;
+        restored.buildFromConfig(sample_cfg);restored.allocateParams();
+        Mimir::Serialization::LoadOptions sample_load;
+        sample_load.format=Mimir::Serialization::CheckpointFormat::RawFolder;
+        sample_load.load_encoder=false;sample_load.load_tokenizer=false;
+        TASSERT_TRUE(Mimir::Serialization::load_checkpoint(restored,sample_checkpoint.string(),sample_load,&save_error));
+        // Old Lumen metadata could claim a different frozen codec. Reconcile
+        // it to the actual imported VAE before publishing the next snapshot.
+        restored.modelConfig["vae_base_channels"]=999;
+        restored.modelConfig["vae_dec_norm"]="none";
+        restored.generate("test",322,8,1.f);
+        TASSERT_TRUE(restored.modelConfig["vae_base_channels"]==adaptive_vae_cfg.base_channels);
+        for(size_t i=0;i<expected.size();++i)TASSERT_NEAR(restored.getTensor("z")[i],expected[i],1e-6f);
+        std::filesystem::remove_all(sample_checkpoint);
+    }
     std::filesystem::remove(vae_checkpoint);
 
     const auto raw_vae_checkpoint = std::filesystem::temp_directory_path() /

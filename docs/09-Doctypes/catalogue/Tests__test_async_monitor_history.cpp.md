@@ -14,7 +14,7 @@
 
 Source : [Tests/test_async_monitor_history.cpp, ligne 9](../../../Tests/test_async_monitor_history.cpp#L9).
 
-Ses opérations déclarées comprennent `run`.
+Ses opérations déclarées comprennent `failedVizWorkerRetry`, `run`.
 
 Nature : `struct`, définition nommée.
 
@@ -23,9 +23,9 @@ Prototype de définition et membres directs ; corps des méthodes et initialisat
 ```cpp
 struct AsyncMonitorPreviewTestAccess {
 public:
+    static int failedVizWorkerRetry();
     static int run();
 };
 ```
 
-Membres directs : 1 méthode(s).
-
+Membres directs : 2 méthode(s).

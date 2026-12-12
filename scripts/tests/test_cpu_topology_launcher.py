@@ -4,6 +4,7 @@ import json
 import os
 from pathlib import Path
 import subprocess
+import shutil
 import tempfile
 import unittest
 ROOT = Path(__file__).resolve().parents[2]
@@ -43,13 +44,44 @@ class TopologyTest(unittest.TestCase):
 
     def test_defaults_are_consistent_and_passive(self):
         result=self.launcher(OMP_NUM_THREADS='6')
-        self.assertEqual(result['OMP_PROC_BIND'],'close')
+        self.assertEqual(result['OMP_PROC_BIND'],'false')
         self.assertTrue(result['OMP_PLACES'])
         self.assertNotIn('GOMP_CPU_AFFINITY',result)
         self.assertEqual(result['OMP_WAIT_POLICY'],'passive')
         self.assertEqual(result['OMP_NUM_THREADS'],'6')
 
+    @unittest.skipUnless(shutil.which('c++') and hasattr(os, 'sched_getaffinity'),
+                         'requires C++/OpenMP and Linux affinity')
+    def test_native_workers_inherit_full_cpuset(self):
+        allowed = len(os.sched_getaffinity(0))
+        with tempfile.TemporaryDirectory() as name:
+            source = Path(name)/'probe.cpp'
+            executable = Path(name)/'probe'
+            source.write_text(r'''#include <omp.h>
+#include <sched.h>
+#include <thread>
+#include <iostream>
+int count(){cpu_set_t s; CPU_ZERO(&s); sched_getaffinity(0,sizeof(s),&s); return CPU_COUNT(&s);}
+int main(){int child=0,team=0; std::thread t([&]{child=count();}); t.join();
+#pragma omp parallel
+{
+#pragma omp single
+team=omp_get_num_threads();
+}
+std::cout << count() << " " << child << " " << team << "\n";
+}
+''')
+            subprocess.run(['c++','-std=c++17','-fopenmp','-pthread',str(source),'-o',str(executable)],check=True)
+            environment={k:v for k,v in os.environ.items() if not k.startswith(
+                ('OMP_','GOMP_','MIMIR_CPU_','OMPI_','PMI','MV2_','SLURM_'))}
+            environment['MIMIR_EXECUTABLE']=str(executable)
+            result=subprocess.run(['bash',str(ROOT/'run_mimir.sh')],env=environment,
+                                  text=True,capture_output=True,check=True)
+            self.assertEqual(list(map(int,result.stdout.splitlines()[-1].split())),
+                             [allowed,allowed,allowed])
+
     def test_user_affinity_and_wait_are_authoritative(self):
+        self.assertEqual(self.launcher(OMP_PROC_BIND='close')['OMP_PROC_BIND'], 'close')
         result=self.launcher(OMP_NUM_THREADS='3',OMP_PROC_BIND='false',OMP_PLACES='{0}',OMP_WAIT_POLICY='active',GOMP_CPU_AFFINITY='0')
         self.assertEqual(result['OMP_PROC_BIND'],'false')
         self.assertEqual(result['OMP_PLACES'],'{0}')

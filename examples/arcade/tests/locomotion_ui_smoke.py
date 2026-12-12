@@ -6,6 +6,11 @@ try:
         profiles=Path(directory)/"players"
         morphs=(("biped",2),("quadruped",4),("apode",0),("hexapod",6),("octopod",8),("decapod",10),("myriapod",20))
         selected=os.environ.get("MIMIR_LOCOMOTION_ONLY")
+        # Enter through the game selector too: a missing default skeleton used
+        # to terminate the entire arcade as soon as F8 was pressed.
+        switched=launch_board_window(["--game","catch","--player-profile",str(profiles),"--frames","120"],
+            lambda window:key(window,0xffc5))["locomotion"]
+        assert switched["source_annotor"] and switched["physical_nodes"]==20 and switched["steps"]>0,switched
         for morph,legs in morphs:
             if selected and morph!=selected:continue
             base=["--morph",morph,"--player-profile",str(profiles)]

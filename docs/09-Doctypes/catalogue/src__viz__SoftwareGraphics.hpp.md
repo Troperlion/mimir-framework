@@ -859,4 +859,3 @@ public:
 ```
 
 Membres directs : 3 donnée(s).
-

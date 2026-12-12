@@ -1,6 +1,8 @@
+#include "viz/ComponentUsageTree.hpp"
 #include "viz/ModelMetricsTable.hpp"
 #include "LuaScripting.hpp"
 #include "Models/Registry/ModelArchitectures.hpp"
+#include "Sampling/Registry.hpp"
 #include "Models/Diffusion/LumenLatentDiffusionModel.hpp"
 #include "Models/NLP/CausalLMModel.hpp"
 #include "Models/NLP/VAETextModel.hpp"
@@ -170,8 +172,13 @@ static void _mimir_push_lumen_train_stats(
     };
     number("loss", stats.loss);
     number("mse", stats.mse);
+    number("epsilon_zero_mse", stats.epsilon_zero_mse);
+    number("epsilon_rms", stats.epsilon_rms);
+    number("epsilon_cosine", stats.epsilon_cosine);
     number("mse_unweighted", stats.mse_unweighted);
     number("bbox_count", stats.bbox_count);
+    number("context_tokens", stats.context_tokens);
+    number("mask_pixels", stats.mask_pixels);
     number("skeleton_region_count", stats.skeleton_region_count);
     number("relation_count", stats.relation_count);
     number("relation_loss", stats.relation_loss);
@@ -180,6 +187,10 @@ static void _mimir_push_lumen_train_stats(
     number("kl_beta_effective", stats.kl_beta_effective);
     number("grad_norm", stats.grad_norm);
     number("grad_max_abs", stats.grad_max_abs);
+    lua_pushboolean(L,stats.text_only_conditioning);lua_setfield(L,-2,"text_only_conditioning");
+    lua_pushboolean(L,stats.has_text_description);lua_setfield(L,-2,"has_text_description");
+    number("text_reconstruction_mae", stats.text_reconstruction_mae);
+    number("text_reconstruction_mse", stats.text_reconstruction_mse);
     number("reconstruction_mae", stats.reconstruction_mae);
     number("reconstruction_mse", stats.reconstruction_mse);
     number("wasserstein", stats.wasserstein);
@@ -191,6 +202,31 @@ static void _mimir_push_lumen_train_stats(
     lua_setfield(L, -2, "timestep");
     lua_pushboolean(L, stop_requested);
     lua_setfield(L, -2, "stop_requested");
+}
+
+static std::map<std::string, double> _mimir_lumen_model_metrics(
+    const LumenLatentDiffusionModel::TrainStats& stats, bool validation = false
+) {
+    std::map<std::string, double> values{
+        {"diffusion_loss", stats.loss}, {"mse_unweighted", stats.mse_unweighted},
+        {"epsilon_zero_mse", stats.epsilon_zero_mse},
+        {"epsilon_rms", stats.epsilon_rms}, {"epsilon_cosine", stats.epsilon_cosine},
+        {"context_tokens", static_cast<double>(stats.context_tokens)},
+        {"mask_pixels", static_cast<double>(stats.mask_pixels)},
+        {"bbox_count", static_cast<double>(stats.bbox_count)},
+        {"skeleton_region_count", static_cast<double>(stats.skeleton_region_count)},
+        {"relation_count", static_cast<double>(stats.relation_count)},
+        {"relation_loss", stats.relation_loss}, {"bbox_loss_weight", stats.bbox_loss_weight},
+        {"diffusion_timestep", stats.timestep},
+    };
+    if (!validation) return values;
+    values["text_reconstruction_mae"] = stats.text_reconstruction_mae;
+    values["text_reconstruction_mse"] = stats.text_reconstruction_mse;
+    values["reconstruction_mae"] = stats.reconstruction_mae;
+    values["reconstruction_mse"] = stats.reconstruction_mse;
+    std::map<std::string, double> prefixed;
+    for (const auto& entry : values) prefixed["last_validation_" + entry.first] = entry.second;
+    return prefixed;
 }
 
 static void _mimir_push_lumen_calibration_stats(
@@ -225,12 +261,51 @@ static Optimizer& _mimir_lumen_optimizer(
     }
     Optimizer* optimizer = model.getMutableSerializedOptimizer();
     if (!optimizer) throw std::runtime_error("état optimiseur Lumen indisponible");
+    // Lumen's caller supplies a base LR (possibly scaled by validation feedback).
+    // Native scheduling owns warmup and decay, including after loading an older
+    // optimizer whose default cosine horizon used to be just 1000 updates.
+    const auto& config = model.modelConfig;
+    std::string strategy = config.value("lr_decay_strategy",
+        config.value("decay_strategy", std::string("none")));
+    std::transform(strategy.begin(), strategy.end(), strategy.begin(), [](unsigned char value) {
+        return static_cast<char>(std::tolower(value));
+    });
+    if (strategy == "none") optimizer->decay_strategy = LRDecayStrategy::NONE;
+    else if (strategy == "cosine") optimizer->decay_strategy = LRDecayStrategy::COSINE;
+    else if (strategy == "linear") optimizer->decay_strategy = LRDecayStrategy::LINEAR;
+    else if (strategy == "step") optimizer->decay_strategy = LRDecayStrategy::STEP;
+    else if (strategy == "exponential") optimizer->decay_strategy = LRDecayStrategy::EXPONENTIAL;
+    else throw std::invalid_argument("Lumen: lr_decay_strategy invalide: " + strategy);
+    optimizer->total_steps = config.value("lr_total_steps", 0);
+    if ((optimizer->decay_strategy == LRDecayStrategy::COSINE ||
+         optimizer->decay_strategy == LRDecayStrategy::LINEAR) && optimizer->total_steps <= 0)
+        throw std::invalid_argument("Lumen: cosine/linear LR decay requires explicit lr_total_steps");
+    optimizer->decay_steps = config.value("lr_decay_steps", config.value("decay_steps", 100));
+    optimizer->decay_rate = config.value("lr_decay_rate", config.value("decay_rate", .95f));
+    const float canonical_base = config.value("lr_base", learning_rate);
+    const float minimum = config.value("lr_min", config.value("min_lr", canonical_base * .1f));
+    if (!std::isfinite(learning_rate) || learning_rate <= 0.f ||
+        !std::isfinite(canonical_base) || canonical_base <= 0.f ||
+        !std::isfinite(minimum) || minimum < 0.f || minimum > canonical_base ||
+        optimizer->decay_steps <= 0 || !std::isfinite(optimizer->decay_rate) ||
+        optimizer->decay_rate <= 0.f || optimizer->decay_rate > 1.f)
+        throw std::invalid_argument("Lumen: invalid learning-rate schedule parameters");
     optimizer->initial_lr = learning_rate;
+    // Scale the complete curve, including its floor, with feedback/live LR.
+    optimizer->min_lr = minimum * (learning_rate / canonical_base);
+    model.modelConfig["lumen_lr_schedule_version"] = 2;
+    model.modelConfig["lr_decay_strategy"] = strategy;
     return *optimizer;
 }
 
-static void _mimir_publish_viz_taps(ScriptingContext& ctx, bool validation) {
+static void _mimir_publish_viz_taps(ScriptingContext& ctx, bool validation, bool publish_usage = true) {
     if (!ctx.currentModel || !ctx.asyncMonitor || !ctx.asyncMonitor->getViz()) return;
+    if (publish_usage) {
+        auto metrics=MimirViz::componentUsageMetrics(ctx.currentModel->componentUsage());
+        const auto details=MimirViz::componentDetailMetrics(ctx.currentModel->componentUsageDetails());
+        metrics.insert(details.begin(),details.end());
+        ctx.asyncMonitor->updateModelMetrics(metrics,{},"component_usage");
+    }
 
     // Graph intermediates belong to Blocks, never to the validation gallery.
     if (validation) return;
@@ -305,7 +380,7 @@ static void _mimir_publish_lumen_viz(
         }
     }
     // Commit validation tips to Blocks too; the gallery only receives decoded images.
-    _mimir_publish_viz_taps(ctx, false);
+    _mimir_publish_viz_taps(ctx, false, false);
 }
 
 static size_t _mimir_process_resident_memory_mb() {
@@ -930,6 +1005,7 @@ int LuaScripting::lua_modelAutocast(lua_State* L) {
 }
 
 int LuaScripting::lua_lumenText2Img(lua_State* L) {
+    auto& ctx=LuaContext::getInstance();
     const char* prompt = luaL_checkstring(L, 1);
     const int seed = static_cast<int>(luaL_optinteger(L, 2, 1337));
     const int steps = static_cast<int>(luaL_optinteger(L, 3, 30));
@@ -938,7 +1014,20 @@ int LuaScripting::lua_lumenText2Img(lua_State* L) {
         if (steps < 1 || !std::isfinite(guidance) || guidance < 0.0f) {
             throw std::invalid_argument("Lumen: steps must be positive and guidance finite and non-negative");
         }
-        const auto image = _mimir_current_lumen_model().generate(prompt, seed, steps, guidance);
+        Mimir::Sampling::Options sampling;
+        const Mimir::Sampling::Options* selected=nullptr;
+        if(lua_istable(L,5)) {
+            sampling=Mimir::Sampling::Registry::resolve(_mimir_current_lumen_model().modelConfig,luaTableToJson(L,5));
+            selected=&sampling;
+        }
+        const auto image = _mimir_current_lumen_model().generate(prompt, seed, steps, guidance, {}, selected);
+        if(ctx.asyncMonitor && ctx.asyncMonitor->getViz())
+        {
+            auto metrics=MimirViz::componentUsageMetrics(ctx.currentModel->componentUsage());
+            const auto details=MimirViz::componentDetailMetrics(ctx.currentModel->componentUsageDetails());
+            metrics.insert(details.begin(),details.end());
+            ctx.asyncMonitor->updateModelMetrics(metrics,{},"component_usage");
+        }
         lua_createtable(L, static_cast<int>(image.pixels.size()), 0);
         for (size_t index = 0; index < image.pixels.size(); ++index) {
             lua_pushinteger(L, image.pixels[index]);
@@ -1016,6 +1105,21 @@ int LuaScripting::lua_lumenTrainStep(lua_State* L) {
             lua_getfield(L, 6, "lr_warmup_steps");
             lr_warmup_steps = std::max(0, static_cast<int>(lua_tointeger(L, -1)));
             lua_pop(L, 1);
+            // Explicit script options also override checkpoint metadata. This
+            // changes schedule policy without discarding restored moments.
+            for (const char* key : {"lr_base", "lr_min", "lr_decay_rate"}) {
+                lua_getfield(L, 6, key);
+                if (!lua_isnil(L, -1)) lumen.modelConfig[key] = static_cast<float>(luaL_checknumber(L, -1));
+                lua_pop(L, 1);
+            }
+            for (const char* key : {"lr_total_steps", "lr_decay_steps"}) {
+                lua_getfield(L, 6, key);
+                if (!lua_isnil(L, -1)) lumen.modelConfig[key] = static_cast<int>(luaL_checkinteger(L, -1));
+                lua_pop(L, 1);
+            }
+            lua_getfield(L, 6, "lr_decay_strategy");
+            if (!lua_isnil(L, -1)) lumen.modelConfig["lr_decay_strategy"] = std::string(luaL_checkstring(L, -1));
+            lua_pop(L, 1);
         }
         if (ctx.asyncMonitor) {
             ctx.asyncMonitor->updateRuntimeTrainParams(
@@ -1030,15 +1134,26 @@ int LuaScripting::lua_lumenTrainStep(lua_State* L) {
         Optimizer& optimizer = _mimir_lumen_optimizer(
             *ctx.currentModel, optimizer_name, learning_rate);
         optimizer.warmup_steps = lr_warmup_steps;
+        if ((optimizer.decay_strategy == LRDecayStrategy::COSINE ||
+             optimizer.decay_strategy == LRDecayStrategy::LINEAR) &&
+            optimizer.total_steps <= optimizer.warmup_steps)
+            throw std::invalid_argument("Lumen: lr_total_steps must exceed lr_warmup_steps");
         const bool viz_active = ctx.asyncMonitor && ctx.asyncMonitor->getViz();
         if (viz_active && !ctx.currentModel->isVizTapsEnabled()) {
             ctx.currentModel->setVizTapsEnabled(true);
         }
         json annotation;
+        std::vector<unsigned char> mask;
         bool drop_conditioning = false;
+        bool text_only = false;
         ctx.currentModel->applyRuntimeConfiguration();
         float bbox_loss_weight=ctx.currentModel->modelConfig.value("bbox_loss_weight",1.0f);
         if (lua_istable(L,6)) {
+            lua_getfield(L,6,"mask");
+            if (!lua_isnil(L,-1)) mask=_mimir_lua_u8_array(L,lua_gettop(L));
+            lua_pop(L,1);
+            lua_getfield(L,6,"text_only");
+            text_only=lua_toboolean(L,-1);lua_pop(L,1);
             lua_getfield(L,6,"drop_conditioning");
             drop_conditioning = lua_toboolean(L,-1);
             lua_pop(L,1);
@@ -1050,7 +1165,8 @@ int LuaScripting::lua_lumenTrainStep(lua_State* L) {
             lua_pop(L,1);
         }
         const auto stats = lumen.trainDiffusionStep(
-            image, prompt, seed, optimizer, learning_rate,annotation.is_null()?nullptr:&annotation,bbox_loss_weight,drop_conditioning);
+            image, prompt, seed, optimizer, learning_rate,annotation.is_null()?nullptr:&annotation,bbox_loss_weight,drop_conditioning,mask.empty()?nullptr:&mask,text_only);
+        const float applied_learning_rate = lumen.getLastAppliedLearningRate();
         const auto step_finished_at = std::chrono::steady_clock::now();
 
         bool stop_requested = false;
@@ -1058,7 +1174,7 @@ int LuaScripting::lua_lumenTrainStep(lua_State* L) {
             AsyncMonitor::Metrics metrics;
             metrics.loss = stats.loss;
             metrics.avg_loss = stats.loss;
-            metrics.lr = learning_rate;
+            metrics.lr = applied_learning_rate;
             metrics.mse = stats.mse;
             metrics.kl = stats.kl;
             metrics.kl_beta_effective = stats.kl_beta_effective;
@@ -1072,6 +1188,28 @@ int LuaScripting::lua_lumenTrainStep(lua_State* L) {
             metrics.grad_max = stats.grad_max_abs;
             metrics.params = ctx.currentModel->totalParamCount();
             metrics.recon_loss_type = "MSE";
+            metrics.model_metrics = _mimir_lumen_model_metrics(stats);
+            auto component_metrics=MimirViz::componentUsageMetrics(lumen.componentUsage());
+            const auto component_details=MimirViz::componentDetailMetrics(lumen.componentUsageDetails());
+            component_metrics.insert(component_details.begin(),component_details.end());
+            metrics.model_metrics.insert(component_metrics.begin(),component_metrics.end());
+            metrics.model_metrics["conditioning_dropped"] = drop_conditioning ? 1.0 : 0.0;
+            metrics.model_metrics["requested_learning_rate"] = learning_rate;
+            metrics.model_metrics["epsilon_zero_mse"] = stats.epsilon_zero_mse;
+            metrics.model_metrics["epsilon_rms"] = stats.epsilon_rms;
+            metrics.model_metrics["epsilon_cosine"] = stats.epsilon_cosine;
+            metrics.model_metrics["diffusion_steps"] = lumen.getConfig().diffusion_steps;
+            if (!lumen.getConfig().vae_checkpoint.empty()) {
+                metrics.model_metrics["vae_scale"] = lumen.modelConfig.value("vae_scale", lumen.getConfig().vae_scale);
+                metrics.model_metrics["vae_shift"] = lumen.modelConfig.value("vae_shift", lumen.getConfig().vae_shift);
+            }
+            if (lumen.modelConfig.contains("lumen_last_validation_metrics")) {
+                const auto& saved = lumen.modelConfig["lumen_last_validation_metrics"];
+                if (saved.is_object()) for (auto it=saved.begin(); it!=saved.end(); ++it)
+                    if (it.value().is_number()) metrics.model_metrics[it.key()] = it.value().get<double>();
+            }
+            metrics.model_metric_text = MimirViz::modelMetricText(lumen.modelConfig);
+            metrics.model_metric_text["Mesure des composants"]="Entrainement (meme passage que PERF)";
             const auto elapsed_ms = std::chrono::duration_cast<std::chrono::milliseconds>(
                 step_finished_at - step_started_at).count();
             metrics.batch_time_ms = static_cast<int>(std::max<int64_t>(1, elapsed_ms));
@@ -1111,8 +1249,10 @@ int LuaScripting::lua_lumenTrainStep(lua_State* L) {
             stop_requested = ctx.asyncMonitor->consumeStopTrainingRequested();
         }
         _mimir_push_lumen_train_stats(L, stats, stop_requested);
-        lua_pushnumber(L, learning_rate);
+        lua_pushnumber(L, applied_learning_rate);
         lua_setfield(L, -2, "learning_rate");
+        lua_pushnumber(L, learning_rate);
+        lua_setfield(L, -2, "requested_learning_rate");
         return 1;
     } catch (const std::exception& error) {
         lua_pushnil(L);
@@ -1133,9 +1273,37 @@ int LuaScripting::lua_lumenValidateStep(lua_State* L) {
         }
         ctx.currentModel->clearVizTaps();
         json annotation;
+        std::vector<unsigned char> mask;
         ctx.currentModel->applyRuntimeConfiguration();
         float bbox_loss_weight=ctx.currentModel->modelConfig.value("bbox_loss_weight",1.0f);
         if (lua_istable(L,4)) {
+            for(const auto* key:{"sampler","scheduler"}) {
+                lua_getfield(L,4,key);
+                if(!lua_isnil(L,-1)) {
+                    const std::string value=luaL_checkstring(L,-1);
+                    if(std::string(key)=="sampler") (void)Mimir::Sampling::parseSampler(value);
+                    else (void)Mimir::Sampling::parseScheduler(value);
+                    lumen.modelConfig[std::string("validation_")+key]=value;
+                }
+                lua_pop(L,1);
+            }
+            lua_getfield(L,4,"sample_steps");
+            if (!lua_isnil(L,-1)) {
+                const auto steps=luaL_checkinteger(L,-1);
+                if (steps<1 || steps>std::numeric_limits<int>::max()) throw std::invalid_argument("validation sample_steps must be a positive int32");
+                lumen.modelConfig["validation_sample_steps"]=static_cast<int>(steps);
+            }
+            lua_pop(L,1);
+            lua_getfield(L,4,"guidance");
+            if (!lua_isnil(L,-1)) {
+                const float guidance=static_cast<float>(luaL_checknumber(L,-1));
+                if (!std::isfinite(guidance) || guidance<0) throw std::invalid_argument("validation guidance must be finite and non-negative");
+                lumen.modelConfig["validation_guidance"]=guidance;
+            }
+            lua_pop(L,1);
+            lua_getfield(L,4,"mask");
+            if (!lua_isnil(L,-1)) mask=_mimir_lua_u8_array(L,lua_gettop(L));
+            lua_pop(L,1);
             lua_getfield(L,4,"annotation");
             if (!lua_isnil(L,-1)) annotation=luaTableToJson(L,-1);
             lua_pop(L,1);
@@ -1146,9 +1314,13 @@ int LuaScripting::lua_lumenValidateStep(lua_State* L) {
         const auto stats = lumen.validateDiffusionStep(
             image,
             prompt,
-            static_cast<unsigned int>(luaL_checkinteger(L, 3)),annotation.is_null()?nullptr:&annotation,bbox_loss_weight);
+            static_cast<unsigned int>(luaL_checkinteger(L, 3)),annotation.is_null()?nullptr:&annotation,bbox_loss_weight,mask.empty()?nullptr:&mask);
+        const auto model_metrics = _mimir_lumen_model_metrics(stats, true);
+        lumen.modelConfig["lumen_last_validation_metrics"] = model_metrics;
+        if (ctx.asyncMonitor) ctx.asyncMonitor->updateModelMetrics(
+            model_metrics, MimirViz::modelMetricText(lumen.modelConfig));
         _mimir_publish_lumen_viz(
-            ctx, lumen, image, prompt, "Lumen validation sample", true, stats.bbox_count>0 && stats.bbox_loss_weight>0, &annotation, stats.bbox_loss_weight);
+            ctx, lumen, image, prompt, "Lumen validation: annotations -> image", true, stats.bbox_count>0 && stats.bbox_loss_weight>0, &annotation, stats.bbox_loss_weight);
         _mimir_push_lumen_train_stats(L, stats, false);
         return 1;
     } catch (const std::exception& error) {
@@ -1170,6 +1342,15 @@ int LuaScripting::lua_visionTrainStep(lua_State* L) {
         auto target=luaTableToJson(L,2).get<std::vector<float>>();
         json options=lua_istable(L,3)?luaTableToJson(L,3):json::object();
         if (!options.is_object()) throw std::invalid_argument("vision_train_step options must be an object");
+        if (ctx.currentModel->modelConfig.value("type",std::string())=="Gan_Style") {
+            for(const auto* key:{"real_label","grad_clip_norm"}) if(options.contains(key)) {
+                if(!options[key].is_number()) throw std::invalid_argument(std::string(key)+" must be numeric");
+                const float value=options[key].get<float>();
+                if(!std::isfinite(value) || value<0 || (std::string(key)=="real_label" && (value<=0 || value>1)))
+                    throw std::invalid_argument(std::string("invalid GAN ")+key);
+                ctx.currentModel->modelConfig[key]=value;
+            }
+        }
         const float lr=options.value("learning_rate",1e-4f);
         if (!std::isfinite(lr) || lr<=0) throw std::invalid_argument("learning_rate must be finite and positive");
         auto& optimizer=_mimir_lumen_optimizer(*ctx.currentModel,options.value("optimizer",std::string("adamw")),lr);
@@ -6168,6 +6349,42 @@ int LuaScripting::lua_inferModel(lua_State* L) {
 // ============================================================================
 // ModelArchitectures Registry helpers (Lua)
 // ============================================================================
+
+int LuaScripting::lua_samplingCatalog(lua_State* L) {
+    try { jsonToLuaTable(L,Mimir::Sampling::Registry::catalog());return 1; }
+    catch(const std::exception& e){lua_pushnil(L);lua_pushstring(L,e.what());return 2;}
+}
+int LuaScripting::lua_samplingConfigure(lua_State* L) {
+    try {
+        auto& ctx=LuaContext::getInstance();
+        if(!ctx.currentModel)throw std::invalid_argument("Sampling.configure: no current model");
+        if(!lua_istable(L,1))throw std::invalid_argument("Sampling.configure: options table required");
+        auto selected=Mimir::Sampling::Registry::resolve(ctx.currentModel->modelConfig,luaTableToJson(L,1));
+        auto config=Mimir::Sampling::Registry::configuration(selected);
+        ctx.currentModel->modelConfig["sampler"]=config["sampler"];
+        ctx.currentModel->modelConfig["scheduler"]=config["scheduler"];
+        ctx.currentModel->modelConfig["sampling"]=config;
+        jsonToLuaTable(L,config);return 1;
+    } catch(const std::exception& e){lua_pushnil(L);lua_pushstring(L,e.what());return 2;}
+}
+int LuaScripting::lua_samplingSelect(lua_State* L) {
+    try {
+        json config=lua_istable(L,1)?luaTableToJson(L,1):json::object();
+        json overrides=lua_istable(L,2)?luaTableToJson(L,2):json::object();
+        if(config.is_array() && config.empty())config=json::object();
+        if(overrides.is_array() && overrides.empty())overrides=json::object();
+        jsonToLuaTable(L,Mimir::Sampling::Registry::configuration(Mimir::Sampling::Registry::resolve(config,overrides)));return 1;
+    } catch(const std::exception& e){lua_pushnil(L);lua_pushstring(L,e.what());return 2;}
+}
+int LuaScripting::lua_samplingSchedule(lua_State* L) {
+    try {
+        json config=lua_istable(L,1)?luaTableToJson(L,1):json::object();
+        auto options=Mimir::Sampling::Registry::resolve(config);
+        json vp=lua_istable(L,2)?luaTableToJson(L,2):json::object();
+        Mimir::Sampling::VPSchedule schedule(vp.value("diffusion_steps",1000),vp.value("beta_start",.00085),vp.value("beta_end",.012));
+        jsonToLuaTable(L,Mimir::Sampling::Diffusion::schedule(schedule,options));return 1;
+    } catch(const std::exception& e){lua_pushnil(L);lua_pushstring(L,e.what());return 2;}
+}
 
 int LuaScripting::lua_archAvailable(lua_State* L) {
     try {

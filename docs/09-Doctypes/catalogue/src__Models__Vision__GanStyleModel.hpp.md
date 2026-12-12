@@ -43,7 +43,7 @@ Les types imbriqués ont leur propre entrée dans cette page lorsqu’ils possè
 
 Source : [src/Models/Vision/GanStyleModel.hpp, ligne 9](../../../src/Models/Vision/GanStyleModel.hpp#L9).
 
-Ce type regroupe notamment `image_w`, `base_channels`, `content_weight`.
+Ce type regroupe notamment `image_w`, `base_channels`, `content_weight`, `real_label`.
 
 Nature : `struct`, définition nommée.
 
@@ -55,8 +55,8 @@ public:
     int image_w=64, image_h=64, image_c=3;
     int base_channels=16, discriminator_channels=16;
     float content_weight=10.f, discriminator_lr=0.001f;
+    float real_label=0.9f, grad_clip_norm=5.f;
 };
 ```
 
-Membres directs : 3 donnée(s).
-
+Membres directs : 4 donnée(s).

@@ -6,13 +6,13 @@
 
 ## Types de ce fichier
 
-- [`Mimir::Planning::FusionCalibration::<namespace anonyme@L17>::Entry`](#type-l18-entry) — ligne 18.
+- [`Mimir::Planning::FusionCalibration::<namespace anonyme@L18>::Entry`](#type-l19-entry) — ligne 19.
 
-<a id="type-l18-entry"></a>
+<a id="type-l19-entry"></a>
 
-## `Mimir::Planning::FusionCalibration::<namespace anonyme@L17>::Entry`
+## `Mimir::Planning::FusionCalibration::<namespace anonyme@L18>::Entry`
 
-Source : [src/Planning/FusionCalibration.cpp, ligne 18](../../../src/Planning/FusionCalibration.cpp#L18).
+Source : [src/Planning/FusionCalibration.cpp, ligne 19](../../../src/Planning/FusionCalibration.cpp#L19).
 
 Ce type regroupe notamment `decision`, `uses`.
 
@@ -29,4 +29,3 @@ public:
 ```
 
 Membres directs : 2 donnée(s).
-

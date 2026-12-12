@@ -6,13 +6,13 @@
 
 ## Types de ce fichier
 
-- [`<fonction main@L189>::<fonction bloc@L192>::Data`](#type-l233-data) — ligne 233.
+- [`<fonction main@L190>::<fonction bloc@L193>::Data`](#type-l234-data) — ligne 234.
 
-<a id="type-l233-data"></a>
+<a id="type-l234-data"></a>
 
-## `<fonction main@L189>::<fonction bloc@L192>::Data`
+## `<fonction main@L190>::<fonction bloc@L193>::Data`
 
-Source : [scripts/benchmarks/colab_real_model.cpp, ligne 233](../../../scripts/benchmarks/colab_real_model.cpp#L233).
+Source : [scripts/benchmarks/colab_real_model.cpp, ligne 234](../../../scripts/benchmarks/colab_real_model.cpp#L234).
 
 Ce type regroupe notamment `y`. Ce type est local à une fonction ou un bloc de cette unité de compilation.
 
@@ -28,4 +28,3 @@ public:
 ```
 
 Membres directs : 1 donnée(s).
-

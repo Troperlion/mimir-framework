@@ -33,9 +33,10 @@ struct Board {
         } else if(game==Game::Draughts) {
             for(int y=0;y<n;++y)for(int x=0;x<n;++x)if((x+y)%2 && (y<4 || y>=6)) cells[y*n+x]=y<4?-1:1;
         }
+        if(game==Game::Reversi){cells[27]=cells[36]=-1;cells[28]=cells[35]=1;}
         history={hash(game==Game::Go)};
     }
-    std::string colorName(int color)const {return game==Game::Go?(color==1?"Noir":"Blanc"):(color==1?"Blanc":"Noir");}
+    std::string colorName(int color)const {return (game==Game::Go || game==Game::Reversi)?(color==1?"Noir":"Blanc"):(color==1?"Blanc":"Noir");}
     std::string square(int p)const {return p<0?"—":std::string(1,char('a'+p%n))+std::to_string(n-p/n);}
     std::string label(const BoardMove& m)const {
         if(m.pass)return "Passer";
@@ -146,7 +147,10 @@ struct Board {
     std::vector<BoardMove> draughtsLegal()const {
         std::vector<BoardMove> captures,quietMoves;
         auto walk=[&](auto&& self,std::vector<int> board,int start,int current,int piece,std::vector<int> path,std::vector<int> taken)->void {
-            bool found=false;int x=current%n,y=current/n;
+            // Every landing ends a valid turn: taking another piece remains
+            // a choice, just like declining the first capture altogether.
+            if(!taken.empty())captures.push_back({start,current,0,path,taken,false});
+            int x=current%n,y=current/n;
             for(int dy:{-1,1})for(int dx:{-1,1}) {
                 int victim=-1;
                 for(int k=1;inside(x+k*dx,y+k*dy);++k) {
@@ -156,13 +160,12 @@ struct Board {
                         victim=to;if(std::abs(piece)==1 && k!=1)break;
                     }else if(victim>=0) {
                         auto next=board;next[current]=0;next[to]=piece;auto moves=path;auto victims=taken;
-                        moves.push_back(to);victims.push_back(victim);found=true;
+                        moves.push_back(to);victims.push_back(victim);
                         self(self,std::move(next),start,to,piece,std::move(moves),std::move(victims));
                         if(std::abs(piece)==1)break;
                     }else if(std::abs(piece)==1)break;
                 }
             }
-            if(!found && !taken.empty())captures.push_back({start,current,0,std::move(path),std::move(taken),false});
         };
         for(int from=0;from<n*n;++from){const int piece=cells[from];if(piece*side<=0)continue;
             walk(walk,cells,from,from,piece,{from},{});
@@ -173,12 +176,26 @@ struct Board {
                 }
             }
         }
-        if(captures.empty())return quietMoves;
-        size_t maximum=0;for(const auto& m:captures)maximum=std::max(maximum,m.captured.size());
-        captures.erase(std::remove_if(captures.begin(),captures.end(),[&](const auto& m){return m.captured.size()!=maximum;}),captures.end());return captures;
+        captures.insert(captures.end(),quietMoves.begin(),quietMoves.end());return captures;
+    }
+    std::vector<int> reversiFlips(int to)const {
+        std::vector<int> flips;
+        if(to<0 || to>=n*n || cells[to])return flips;
+        for(int dy=-1;dy<=1;++dy)for(int dx=-1;dx<=1;++dx){
+            if(!dx && !dy)continue;
+            std::vector<int> line;int x=to%n+dx,y=to/n+dy;
+            while(inside(x,y) && at(x,y)==-side){line.push_back(y*n+x);x+=dx;y+=dy;}
+            if(!line.empty() && inside(x,y) && at(x,y)==side)flips.insert(flips.end(),line.begin(),line.end());
+        }return flips;
+    }
+    std::vector<BoardMove> reversiPlacements()const {
+        std::vector<BoardMove> moves;
+        for(int p=0;p<n*n;++p){auto flips=reversiFlips(p);if(!flips.empty())moves.push_back({-1,p,0,{},std::move(flips),false});}
+        return moves;
     }
     std::vector<BoardMove> legal()const {
         if(done)return {};
+        if(game==Game::Reversi){auto moves=reversiPlacements();if(moves.empty())moves.push_back({-1,-1,0,{},{},true});return moves;}
         if(game==Game::Chess)return chessLegal();
         if(game==Game::Draughts)return draughtsLegal();
         std::vector<BoardMove> result;
@@ -187,6 +204,19 @@ struct Board {
     }
     Board after(const BoardMove& m)const {
         Board next=*this;
+        if(game==Game::Reversi){
+            if(m.pass){require(reversiPlacements().empty(),"Passe Reversi interdite : coup disponible");++next.passes;}
+            else {auto flips=reversiFlips(m.to);require(!flips.empty(),"Coup Reversi illegal");next.cells[m.to]=side;for(int p:flips)next.cells[p]=side;next.passes=0;}
+            next.side=-side;++next.ply;
+            if(next.reversiPlacements().empty()){
+                auto other=next;other.side=-next.side;
+                if(other.reversiPlacements().empty()){
+                    next.done=true;int black=int(std::count(next.cells.begin(),next.cells.end(),1)),white=int(std::count(next.cells.begin(),next.cells.end(),-1));
+                    next.winner=black>white?1:black<white?-1:0;next.reason="Disques : noir "+std::to_string(black)+" · blanc "+std::to_string(white);
+                }
+            }
+            next.history.push_back(next.hash());return next;
+        }
         if(game==Game::Chess)next.chessApply(m);
         else if(game==Game::Draughts) {
             int piece=next.cells[m.from];next.cells[m.from]=0;for(int p:m.captured)next.cells[p]=0;

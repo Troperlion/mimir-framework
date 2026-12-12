@@ -6,22 +6,22 @@
 
 ## Types de ce fichier
 
-- [`<namespace anonyme@L47>::DatasetOrderScope`](#type-l60-datasetorderscope) — ligne 60.
-- [`_mimir_has_overrides_enabled`](#type-l547-mimir-has-overrides-enabled) — ligne 547.
-- [`_mimir_has_overrides_enabled<T,std::void_t<decltype(std::declval<T>().overrides_enabled)>>`](#type-l550-mimir-has-overrides-enabled-t-std-void-t-decltype-std-declval-t-overrides-enabled) — ligne 550.
-- [`<namespace anonyme@L1644>::CausalTokenTrace`](#type-l1645-causaltokentrace) — ligne 1645.
-- [`<fonction lua_trainModel@L1802>::<fonction bloc@L1827>::<fonction if@L2512>::<fonction bloc@L2641>::TermSc`](#type-l2646-termsc) — ligne 2646.
-- [`<fonction lua_trainModel@L1802>::<fonction bloc@L1827>::<fonction if@L4312>::MedicalSample`](#type-l4362-medicalsample) — ligne 4362.
-- [`<fonction lua_trainModel@L1802>::<fonction bloc@L1827>::<fonction if@L4312>::DetectionValidation`](#type-l4516-detectionvalidation) — ligne 4516.
-- [`<fonction lua_trainModel@L1802>::<fonction bloc@L1827>::<fonction if@L4768>::ValStats`](#type-l5049-valstats) — ligne 5049.
-- [`<fonction lua_trainModel@L1802>::<fonction bloc@L1827>::<fonction if@L5506>::TextValidationWindow`](#type-l5676-textvalidationwindow) — ligne 5676.
-- [`<fonction lua_archDtypes@L6261>::DtInfo`](#type-l6262-dtinfo) — ligne 6262.
+- [`<namespace anonyme@L49>::DatasetOrderScope`](#type-l62-datasetorderscope) — ligne 62.
+- [`_mimir_has_overrides_enabled`](#type-l622-mimir-has-overrides-enabled) — ligne 622.
+- [`_mimir_has_overrides_enabled<T,std::void_t<decltype(std::declval<T>().overrides_enabled)>>`](#type-l625-mimir-has-overrides-enabled-t-std-void-t-decltype-std-declval-t-overrides-enabled) — ligne 625.
+- [`<namespace anonyme@L1825>::CausalTokenTrace`](#type-l1826-causaltokentrace) — ligne 1826.
+- [`<fonction lua_trainModel@L1983>::<fonction bloc@L2008>::<fonction if@L2693>::<fonction bloc@L2822>::TermSc`](#type-l2827-termsc) — ligne 2827.
+- [`<fonction lua_trainModel@L1983>::<fonction bloc@L2008>::<fonction if@L4493>::MedicalSample`](#type-l4543-medicalsample) — ligne 4543.
+- [`<fonction lua_trainModel@L1983>::<fonction bloc@L2008>::<fonction if@L4493>::DetectionValidation`](#type-l4697-detectionvalidation) — ligne 4697.
+- [`<fonction lua_trainModel@L1983>::<fonction bloc@L2008>::<fonction if@L4949>::ValStats`](#type-l5230-valstats) — ligne 5230.
+- [`<fonction lua_trainModel@L1983>::<fonction bloc@L2008>::<fonction if@L5687>::TextValidationWindow`](#type-l5857-textvalidationwindow) — ligne 5857.
+- [`<fonction lua_archDtypes@L6478>::DtInfo`](#type-l6479-dtinfo) — ligne 6479.
 
-<a id="type-l60-datasetorderscope"></a>
+<a id="type-l62-datasetorderscope"></a>
 
-## `<namespace anonyme@L47>::DatasetOrderScope`
+## `<namespace anonyme@L49>::DatasetOrderScope`
 
-Source : [src/scriptings/Lua/luaScripting/LuaScriptingModelAndRegistry.cpp, ligne 60](../../../src/scriptings/Lua/luaScripting/LuaScriptingModelAndRegistry.cpp#L60).
+Source : [src/scriptings/Lua/luaScripting/LuaScriptingModelAndRegistry.cpp, ligne 62](../../../src/scriptings/Lua/luaScripting/LuaScriptingModelAndRegistry.cpp#L62).
 
 Ce type regroupe notamment `queue`. Ses opérations déclarées comprennent `~DatasetOrderScope`.
 
@@ -39,11 +39,11 @@ public:
 
 Membres directs : 1 donnée(s), 1 méthode(s).
 
-<a id="type-l547-mimir-has-overrides-enabled"></a>
+<a id="type-l622-mimir-has-overrides-enabled"></a>
 
 ## `_mimir_has_overrides_enabled`
 
-Source : [src/scriptings/Lua/luaScripting/LuaScriptingModelAndRegistry.cpp, ligne 547](../../../src/scriptings/Lua/luaScripting/LuaScriptingModelAndRegistry.cpp#L547).
+Source : [src/scriptings/Lua/luaScripting/LuaScriptingModelAndRegistry.cpp, ligne 622](../../../src/scriptings/Lua/luaScripting/LuaScriptingModelAndRegistry.cpp#L622).
 
 Ses bases déclarées sont `std::false_type`. Ce type ne déclare pas directement de donnée ni de méthode ; sa déclaration et ses éventuels types imbriqués figurent ci-dessous.
 
@@ -56,11 +56,11 @@ template <typename T, typename = void> struct _mimir_has_overrides_enabled : std
 };
 ```
 
-<a id="type-l550-mimir-has-overrides-enabled-t-std-void-t-decltype-std-declval-t-overrides-enabled"></a>
+<a id="type-l625-mimir-has-overrides-enabled-t-std-void-t-decltype-std-declval-t-overrides-enabled"></a>
 
 ## `_mimir_has_overrides_enabled<T,std::void_t<decltype(std::declval<T>().overrides_enabled)>>`
 
-Source : [src/scriptings/Lua/luaScripting/LuaScriptingModelAndRegistry.cpp, ligne 550](../../../src/scriptings/Lua/luaScripting/LuaScriptingModelAndRegistry.cpp#L550).
+Source : [src/scriptings/Lua/luaScripting/LuaScriptingModelAndRegistry.cpp, ligne 625](../../../src/scriptings/Lua/luaScripting/LuaScriptingModelAndRegistry.cpp#L625).
 
 Ses bases déclarées sont `std::true_type`. Ce type ne déclare pas directement de donnée ni de méthode ; sa déclaration et ses éventuels types imbriqués figurent ci-dessous.
 
@@ -73,11 +73,11 @@ template <typename T> struct _mimir_has_overrides_enabled<T, std::void_t<decltyp
 };
 ```
 
-<a id="type-l1645-causaltokentrace"></a>
+<a id="type-l1826-causaltokentrace"></a>
 
-## `<namespace anonyme@L1644>::CausalTokenTrace`
+## `<namespace anonyme@L1825>::CausalTokenTrace`
 
-Source : [src/scriptings/Lua/luaScripting/LuaScriptingModelAndRegistry.cpp, ligne 1645](../../../src/scriptings/Lua/luaScripting/LuaScriptingModelAndRegistry.cpp#L1645).
+Source : [src/scriptings/Lua/luaScripting/LuaScriptingModelAndRegistry.cpp, ligne 1826](../../../src/scriptings/Lua/luaScripting/LuaScriptingModelAndRegistry.cpp#L1826).
 
 Ce type regroupe notamment `enabled`, `generated`, `steps`. Ses opérations déclarées comprennent `attach`, `push`.
 
@@ -98,11 +98,11 @@ public:
 
 Membres directs : 3 donnée(s), 2 méthode(s).
 
-<a id="type-l2646-termsc"></a>
+<a id="type-l2827-termsc"></a>
 
-## `<fonction lua_trainModel@L1802>::<fonction bloc@L1827>::<fonction if@L2512>::<fonction bloc@L2641>::TermSc`
+## `<fonction lua_trainModel@L1983>::<fonction bloc@L2008>::<fonction if@L2693>::<fonction bloc@L2822>::TermSc`
 
-Source : [src/scriptings/Lua/luaScripting/LuaScriptingModelAndRegistry.cpp, ligne 2646](../../../src/scriptings/Lua/luaScripting/LuaScriptingModelAndRegistry.cpp#L2646).
+Source : [src/scriptings/Lua/luaScripting/LuaScriptingModelAndRegistry.cpp, ligne 2827](../../../src/scriptings/Lua/luaScripting/LuaScriptingModelAndRegistry.cpp#L2827).
 
 Ce type regroupe notamment `t`, `df`. Ce type est local à une fonction ou un bloc de cette unité de compilation.
 
@@ -120,11 +120,11 @@ public:
 
 Membres directs : 2 donnée(s).
 
-<a id="type-l4362-medicalsample"></a>
+<a id="type-l4543-medicalsample"></a>
 
-## `<fonction lua_trainModel@L1802>::<fonction bloc@L1827>::<fonction if@L4312>::MedicalSample`
+## `<fonction lua_trainModel@L1983>::<fonction bloc@L2008>::<fonction if@L4493>::MedicalSample`
 
-Source : [src/scriptings/Lua/luaScripting/LuaScriptingModelAndRegistry.cpp, ligne 4362](../../../src/scriptings/Lua/luaScripting/LuaScriptingModelAndRegistry.cpp#L4362).
+Source : [src/scriptings/Lua/luaScripting/LuaScriptingModelAndRegistry.cpp, ligne 4543](../../../src/scriptings/Lua/luaScripting/LuaScriptingModelAndRegistry.cpp#L4543).
 
 Ce type regroupe notamment `dataset_index`, `boxes`. Ce type est local à une fonction ou un bloc de cette unité de compilation.
 
@@ -142,11 +142,11 @@ public:
 
 Membres directs : 2 donnée(s).
 
-<a id="type-l4516-detectionvalidation"></a>
+<a id="type-l4697-detectionvalidation"></a>
 
-## `<fonction lua_trainModel@L1802>::<fonction bloc@L1827>::<fonction if@L4312>::DetectionValidation`
+## `<fonction lua_trainModel@L1983>::<fonction bloc@L2008>::<fonction if@L4493>::DetectionValidation`
 
-Source : [src/scriptings/Lua/luaScripting/LuaScriptingModelAndRegistry.cpp, ligne 4516](../../../src/scriptings/Lua/luaScripting/LuaScriptingModelAndRegistry.cpp#L4516).
+Source : [src/scriptings/Lua/luaScripting/LuaScriptingModelAndRegistry.cpp, ligne 4697](../../../src/scriptings/Lua/luaScripting/LuaScriptingModelAndRegistry.cpp#L4697).
 
 Ce type regroupe notamment `items`, `true_positive`, `false_positive`, `false_negative`, `mean_iou`, `precision`, `recall`. Ce type est local à une fonction ou un bloc de cette unité de compilation.
 
@@ -170,11 +170,11 @@ public:
 
 Membres directs : 8 donnée(s).
 
-<a id="type-l5049-valstats"></a>
+<a id="type-l5230-valstats"></a>
 
-## `<fonction lua_trainModel@L1802>::<fonction bloc@L1827>::<fonction if@L4768>::ValStats`
+## `<fonction lua_trainModel@L1983>::<fonction bloc@L2008>::<fonction if@L4949>::ValStats`
 
-Source : [src/scriptings/Lua/luaScripting/LuaScriptingModelAndRegistry.cpp, ligne 5049](../../../src/scriptings/Lua/luaScripting/LuaScriptingModelAndRegistry.cpp#L5049).
+Source : [src/scriptings/Lua/luaScripting/LuaScriptingModelAndRegistry.cpp, ligne 5230](../../../src/scriptings/Lua/luaScripting/LuaScriptingModelAndRegistry.cpp#L5230).
 
 Ce type regroupe notamment `items`, `loss`, `f1_micro`, `pos_true_rate`, `pos_pred_rate`, `avg_prob`. Ce type est local à une fonction ou un bloc de cette unité de compilation.
 
@@ -196,11 +196,11 @@ public:
 
 Membres directs : 6 donnée(s).
 
-<a id="type-l5676-textvalidationwindow"></a>
+<a id="type-l5857-textvalidationwindow"></a>
 
-## `<fonction lua_trainModel@L1802>::<fonction bloc@L1827>::<fonction if@L5506>::TextValidationWindow`
+## `<fonction lua_trainModel@L1983>::<fonction bloc@L2008>::<fonction if@L5687>::TextValidationWindow`
 
-Source : [src/scriptings/Lua/luaScripting/LuaScriptingModelAndRegistry.cpp, ligne 5676](../../../src/scriptings/Lua/luaScripting/LuaScriptingModelAndRegistry.cpp#L5676).
+Source : [src/scriptings/Lua/luaScripting/LuaScriptingModelAndRegistry.cpp, ligne 5857](../../../src/scriptings/Lua/luaScripting/LuaScriptingModelAndRegistry.cpp#L5857).
 
 Ce type regroupe notamment `path`, `token_offset`, `ids`. Ce type est local à une fonction ou un bloc de cette unité de compilation.
 
@@ -219,11 +219,11 @@ public:
 
 Membres directs : 3 donnée(s).
 
-<a id="type-l6262-dtinfo"></a>
+<a id="type-l6479-dtinfo"></a>
 
-## `<fonction lua_archDtypes@L6261>::DtInfo`
+## `<fonction lua_archDtypes@L6478>::DtInfo`
 
-Source : [src/scriptings/Lua/luaScripting/LuaScriptingModelAndRegistry.cpp, ligne 6262](../../../src/scriptings/Lua/luaScripting/LuaScriptingModelAndRegistry.cpp#L6262).
+Source : [src/scriptings/Lua/luaScripting/LuaScriptingModelAndRegistry.cpp, ligne 6479](../../../src/scriptings/Lua/luaScripting/LuaScriptingModelAndRegistry.cpp#L6479).
 
 Ce type regroupe notamment `dt`, `aliases`, `kind`. Ce type est local à une fonction ou un bloc de cette unité de compilation.
 
@@ -241,4 +241,3 @@ public:
 ```
 
 Membres directs : 3 donnée(s).
-

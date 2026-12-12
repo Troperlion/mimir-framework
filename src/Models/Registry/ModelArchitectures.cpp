@@ -1,4 +1,5 @@
 #include "ModelArchitectures.hpp"
+#include "Sampling/Registry.hpp"
 
 #include "Models/MLP/BasicMLPModel.hpp"
 #include "Models/NLP/HFCLIPTextEncoder1Model.hpp"
@@ -727,6 +728,8 @@ static json patchDiscDefaultConfigJson() {
 
 static DiffusionModel::Config diffusionCfgFromJson(const json& cfg) {
     DiffusionModel::Config out;
+    out.sampler=jget<std::string>(cfg,"sampler",out.sampler);
+    out.scheduler=jget<std::string>(cfg,"scheduler",out.scheduler);
     out.image_w = jget<int>(cfg, "image_w", out.image_w);
     out.image_h = jget<int>(cfg, "image_h", out.image_h);
     out.image_c = jget<int>(cfg, "image_c", out.image_c);
@@ -738,7 +741,8 @@ static DiffusionModel::Config diffusionCfgFromJson(const json& cfg) {
 
 static json diffusionDefaultConfigJson() {
     DiffusionModel::Config d;
-    return json{{"image_w", d.image_w}, {"image_h", d.image_h}, {"image_c", d.image_c}, {"time_dim", d.time_dim}, {"hidden_dim", d.hidden_dim}, {"dropout", d.dropout}};
+    return json{
+        {"sampler",d.sampler},{"scheduler",d.scheduler},{"image_w", d.image_w}, {"image_h", d.image_h}, {"image_c", d.image_c}, {"time_dim", d.time_dim}, {"hidden_dim", d.hidden_dim}, {"dropout", d.dropout}};
 }
 
 static GanLatentModel::Config ganLatentCfgFromJson(const json& cfg) {
@@ -764,6 +768,8 @@ static json ganLatentDefaultConfigJson() {
 
 static CondDiffusionModel::Config condDiffusionCfgFromJson(const json& cfg) {
     CondDiffusionModel::Config out;
+    out.sampler=jget<std::string>(cfg,"sampler",out.sampler);
+    out.scheduler=jget<std::string>(cfg,"scheduler",out.scheduler);
     out.prompt_dim = jget<int>(cfg, "prompt_dim", out.prompt_dim);
     out.latent_w = jget<int>(cfg, "latent_w", out.latent_w);
     out.latent_h = jget<int>(cfg, "latent_h", out.latent_h);
@@ -776,7 +782,8 @@ static CondDiffusionModel::Config condDiffusionCfgFromJson(const json& cfg) {
 
 static json condDiffusionDefaultConfigJson() {
     CondDiffusionModel::Config d;
-    return json{{"prompt_dim", d.prompt_dim},
+    return json{
+        {"sampler",d.sampler},{"scheduler",d.scheduler},{"prompt_dim", d.prompt_dim},
                 {"latent_w", d.latent_w},
                 {"latent_h", d.latent_h},
                 {"latent_c", d.latent_c},
@@ -787,6 +794,8 @@ static json condDiffusionDefaultConfigJson() {
 
 static LumenLatentDiffusionModel::Config lumenCfgFromJson(const json& cfg) {
     LumenLatentDiffusionModel::Config out;
+    out.sampler=jget<std::string>(cfg,"sampler",out.sampler);
+    out.scheduler=jget<std::string>(cfg,"scheduler",out.scheduler);
     out.seed = jget<int>(cfg, "seed", out.seed);
     out.image_w = jget<int>(cfg, "image_w", out.image_w);
     out.image_h = jget<int>(cfg, "image_h", out.image_h);
@@ -817,6 +826,9 @@ static LumenLatentDiffusionModel::Config lumenCfgFromJson(const json& cfg) {
     out.vae_resnet_max_tokens = jget<int>(cfg, "vae_resnet_max_tokens", out.vae_resnet_max_tokens);
     out.vae_scale = jget<float>(cfg, "vae_scale", out.vae_scale);
     out.vae_shift = jget<float>(cfg, "vae_shift", out.vae_shift);
+    out.text_causal_checkpoint = jget<std::string>(cfg, "text_causal_checkpoint", out.text_causal_checkpoint);
+    out.text_causal_trainable = jget<bool>(cfg, "text_causal_trainable", out.text_causal_trainable);
+    out.reflection = jget<bool>(cfg, "reflection", out.reflection);
     out.text_t5_checkpoint = jget<std::string>(cfg, "text_t5_checkpoint", out.text_t5_checkpoint);
     out.text_vae_checkpoint = jget<std::string>(cfg, "text_vae_checkpoint", out.text_vae_checkpoint);
     out.vae_checkpoint = jget<std::string>(cfg, "vae_checkpoint", out.vae_checkpoint);
@@ -824,6 +836,8 @@ static LumenLatentDiffusionModel::Config lumenCfgFromJson(const json& cfg) {
     out.hidden_size = jget<int>(cfg, "hidden_size", out.hidden_size);
     out.depth = jget<int>(cfg, "depth", out.depth);
     out.mlp_ratio = jget<float>(cfg, "mlp_ratio", out.mlp_ratio);
+    out.residual_gate_init = jget<float>(cfg, "residual_gate_init", out.residual_gate_init);
+    out.prediction_type = jget<std::string>(cfg, "prediction_type", out.prediction_type);
     out.vocab_size = jget<int>(cfg, "vocab_size", out.vocab_size);
     out.text_seq_len = jget<int>(cfg, "text_seq_len", out.text_seq_len);
     out.dynamic_text_seq_len = jget<bool>(cfg,"dynamic_text_seq_len",out.dynamic_text_seq_len);
@@ -841,6 +855,7 @@ static LumenLatentDiffusionModel::Config lumenCfgFromJson(const json& cfg) {
 static json lumenDefaultConfigJson() {
     const LumenLatentDiffusionModel::Config d;
     return json{
+        {"sampler",d.sampler},{"scheduler",d.scheduler},
         {"seed", d.seed}, {"image_w", d.image_w}, {"image_h", d.image_h},
         {"image_c", d.image_c}, {"latent_w", d.latent_w}, {"latent_h", d.latent_h},
         {"latent_c", d.latent_c}, {"vae_base_channels", d.vae_base_channels},
@@ -861,9 +876,10 @@ static json lumenDefaultConfigJson() {
         {"vae_attn_max_tokens", d.vae_attn_max_tokens},
         {"vae_resnet_max_tokens", d.vae_resnet_max_tokens},
         {"vae_scale", d.vae_scale}, {"vae_shift", d.vae_shift},
-        {"text_t5_checkpoint", d.text_t5_checkpoint}, {"text_vae_checkpoint", d.text_vae_checkpoint}, {"vae_checkpoint", d.vae_checkpoint}, {"patch_size", d.patch_size},
+        {"text_causal_checkpoint", d.text_causal_checkpoint}, {"text_causal_trainable", d.text_causal_trainable}, {"reflection", d.reflection}, {"text_t5_checkpoint", d.text_t5_checkpoint}, {"text_vae_checkpoint", d.text_vae_checkpoint}, {"vae_checkpoint", d.vae_checkpoint}, {"patch_size", d.patch_size},
         {"hidden_size", d.hidden_size}, {"depth", d.depth},
-        {"mlp_ratio", d.mlp_ratio}, {"vocab_size", d.vocab_size},
+        {"mlp_ratio", d.mlp_ratio}, {"residual_gate_init", d.residual_gate_init}, {"prediction_type", d.prediction_type},
+        {"vocab_size", d.vocab_size},
         {"text_seq_len", d.text_seq_len}, {"dynamic_text_seq_len", d.dynamic_text_seq_len}, {"text_layers", d.text_layers},
         {"num_heads", d.num_heads}, {"diffusion_steps", d.diffusion_steps},
         {"beta_start", d.beta_start}, {"beta_end", d.beta_end},
@@ -874,6 +890,8 @@ static json lumenDefaultConfigJson() {
 
 static SD35Model::Config sd35CfgFromJson(const json& cfg) {
     SD35Model::Config out;
+    out.sampler=jget<std::string>(cfg,"sampler",out.sampler);
+    out.scheduler=jget<std::string>(cfg,"scheduler",out.scheduler);
     out.stub_only = jget<bool>(cfg, "stub_only", out.stub_only);
     out.q_len = jget<int>(cfg, "q_len", out.q_len);
     out.kv_len = jget<int>(cfg, "kv_len", out.kv_len);
@@ -902,6 +920,7 @@ static SD35Model::Config sd35CfgFromJson(const json& cfg) {
 static json sd35DefaultConfigJson() {
     SD35Model::Config d;
     return json{
+        {"sampler",d.sampler},{"scheduler",d.scheduler},
         {"stub_only", d.stub_only},
         {"q_len", d.q_len},
         {"kv_len", d.kv_len},
@@ -1077,6 +1096,12 @@ std::shared_ptr<Model> Registry::create(const std::string& name, const json& con
     if (!cfg.is_object()) cfg = json::object();
     cfg["type"] = key;
 
+    if(cfg.contains("sampler") || cfg.contains("scheduler") || (cfg.contains("sampling") && cfg["sampling"].is_object())) {
+        auto selected=Mimir::Sampling::Registry::resolve(cfg);
+        cfg["sampler"]=Mimir::Sampling::name(selected.sampler);
+        cfg["scheduler"]=Mimir::Sampling::name(selected.scheduler);
+    }
+
     auto model = it->second.create(cfg);
     if (!model) {
         throw std::runtime_error("ModelArchitectures::create: factory returned null for: " + name);
@@ -1087,6 +1112,12 @@ std::shared_ptr<Model> Registry::create(const std::string& name, const json& con
     json effective_config = cfg;
     mergeInto(effective_config, model->modelConfig);
     model->modelConfig = std::move(effective_config);
+    if(model->modelConfig.contains("sampler") || model->modelConfig.contains("scheduler") ||
+       (model->modelConfig.contains("sampling") && model->modelConfig["sampling"].is_object())) {
+        auto selection=Mimir::Sampling::Registry::resolve(model->modelConfig);
+        model->modelConfig["sampler"]=Mimir::Sampling::name(selection.sampler);
+        model->modelConfig["scheduler"]=Mimir::Sampling::name(selection.scheduler);
+    }
 
     // Propagate dtype from config -> runtime default dtype.
     // This must be done here (framework-level) so callers don't need to manually call Model.dtype().
@@ -1440,7 +1471,8 @@ void Registry::ensureBuiltinsRegistered() const {
         entries_.emplace("Gan_Style", Entry{
             "Gan_Style", "Native image-to-image style GAN (convolutional generator and patch discriminator)",
             {{"image_w",64},{"image_h",64},{"image_c",3},{"base_channels",16},
-             {"discriminator_channels",16},{"content_weight",10.f},{"discriminator_lr",0.001f}},
+             {"discriminator_channels",16},{"content_weight",10.f},{"discriminator_lr",0.001f},
+             {"real_label",0.9f},{"grad_clip_norm",5.f}},
             [](const json& cfg) -> std::shared_ptr<Model> {
                 GanStyleModel::Config c;
                 c.image_w=cfg.value("image_w",64); c.image_h=cfg.value("image_h",64);
@@ -1448,6 +1480,8 @@ void Registry::ensureBuiltinsRegistered() const {
                 c.discriminator_channels=cfg.value("discriminator_channels",16);
                 c.content_weight=cfg.value("content_weight",10.f);
                 c.discriminator_lr=cfg.value("discriminator_lr",0.001f);
+                c.real_label=cfg.value("real_label",0.9f);
+                c.grad_clip_norm=cfg.value("grad_clip_norm",5.f);
                 auto model=std::make_shared<GanStyleModel>(); model->buildFromConfig(c); return model;
             }});
 

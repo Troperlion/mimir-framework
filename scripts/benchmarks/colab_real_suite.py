@@ -22,6 +22,12 @@ _gpu_policy_spec = importlib.util.spec_from_file_location('mimir_real_gpu_policy
 _GPU_POLICY = importlib.util.module_from_spec(_gpu_policy_spec)
 _gpu_policy_spec.loader.exec_module(_GPU_POLICY)
 
+_MATH_FILE = Path(__file__).with_name('colab_real_math.py')
+
+
+class QualityGateError(RuntimeError):
+    """Numerically valid fixed work, but the held-out quality target was missed."""
+
 
 def execution_environment(environment):
     """Capture benchmark controls, never unrelated credentials/session state."""
@@ -95,22 +101,35 @@ def prepare_data(directory,hidden_sizes,seed,quick=False,archive=None):
 
 
 def first_step_reference(config):
+    """Independent float64 forward/backward and stateful verification updates.
+
+    Reuse the same first batch to expose momentum, bias corrections, relative
+    steps and weight decay before resetting the measured training run.
+    """
     import numpy as np
-    d=Path(config['data_dir']);h=config['hidden'];b=config['batch'];lr=config['lr']
+    spec=importlib.util.spec_from_file_location('mimir_real_math_reference',_MATH_FILE)
+    math=importlib.util.module_from_spec(spec);spec.loader.exec_module(math)
+    d=Path(config['data_dir']);h=config['hidden'];b=config['batch']
     shapes=[(h,784),(h,),(10,h),(10,)];p=[np.fromfile(d/f'weights-{h}-{i}.f32',dtype='<f4').reshape(shape).astype(np.float64) for i,shape in enumerate(shapes)]
     images=np.fromfile(d/'train.images.u8',dtype=np.uint8).reshape(-1,784)
     labels=np.fromfile(d/'train.labels.u8',dtype=np.uint8);index=np.arange(b)%len(images)
     # Match the float32 preprocessing, then calculate the reference in float64.
     x=(images[index].astype(np.float32)/np.float32(255)).astype(np.float64)
     target=np.eye(10)[labels[index]]
-    z=x@p[0].T+p[1];activation=np.maximum(z,0);out=activation@p[2].T+p[3]
-    delta=2*(out-target)/(b*10);dh=(delta@p[2])*(z>0)
-    grads=[dh.T@x,dh.sum(0),delta.T@activation,delta.sum(0)]
-    name=config.get('optimizer','sgd')
-    if name not in ('sgd','adam','adamw'):raise ValueError(name)
-    wd=config.get('weight_decay',0.) if name=='adamw' else 0.
-    updated=np.concatenate([(v*(1-lr*wd)-lr*(g if name=='sgd' else g/(np.sqrt(g*g)+1e-8))).ravel() for v,g in zip(p,grads)])
-    return dict(prediction=out.ravel(),loss=np.mean((out-target)**2),probe=updated[config['probe_indices']])
+    state=None;losses=[];probes=[];first_prediction=None
+    for step in range(1,config.get('verification_steps',8)+1):
+        z=x@p[0].T+p[1];activation=np.maximum(z,0);out=activation@p[2].T+p[3]
+        if config.get('recon_loss','mse')=='bce':out=1/(1+np.exp(-out))
+        if first_prediction is None:first_prediction=out.ravel().copy()
+        loss,delta=math.loss_and_gradient(out,target,config)
+        if config.get('recon_loss','mse')=='bce':delta=delta*out*(1-out)
+        dh=(delta@p[2])*(z>0)
+        grads=[dh.T@x,dh.sum(0),delta.T@activation,delta.sum(0)]
+        p,state=math.optimizer_update(p,grads,state,config,step)
+        losses.append(float(loss))
+        probes.append(np.concatenate([v.ravel() for v in p])[config['probe_indices']].copy())
+    return dict(prediction=first_prediction,loss=losses[0],probe=probes[0],
+                verification_losses=np.asarray(losses),verification_parameter_probes=np.asarray(probes))
 
 
 def process_tree_memory(root):
@@ -162,8 +181,10 @@ def constrained_run(command,environment,log_path,timeout_s,memory_mib,cwd=None,p
 
 def validate_result(result,config,gold,min_accuracy):
     import numpy as np
-    if result.get('status')!='measured':raise RuntimeError(result.get('error','Measurement missing')+'\n'+result.get('traceback',''))
+    if result.get('status') not in ('measured','ok'):raise RuntimeError(result.get('error','Measurement missing')+'\n'+result.get('traceback',''))
     if result.get('case')!=config['case']:raise RuntimeError('Wrong result identity')
+    for key in ('optimizer','recon_loss'):
+        if key in config and result.get(key)!=config[key]:raise RuntimeError('Wrong result configuration: '+key)
     if result.get('framework')=='mimir':
         options=config.get('mimir',{})
         effective_mode=('cost' if options.get('planner_mode','cost')=='cost' and
@@ -174,7 +195,9 @@ def validate_result(result,config,gold,min_accuracy):
             if options.get('planner_enabled',True):
                 if not plan.get('planned') or plan.get('mode')!=effective_mode:
                     raise RuntimeError('Mimir planner mode differs from requested configuration: '+phase)
-                if plan.get('fusion')!=options.get('fusion',True):
+                expected_fusion=options.get('fusion',True) and (
+                    phase!='training_plan' or options.get('fusion_train',True))
+                if plan.get('fusion')!=expected_fusion:
                     raise RuntimeError('Mimir fusion setting differs from protocol: '+phase)
             elif plan.get('planned'):
                 raise RuntimeError('Mimir planner unexpectedly active: '+phase)
@@ -183,6 +206,11 @@ def validate_result(result,config,gold,min_accuracy):
         actual=np.asarray(result[key],float);expected=np.asarray(expected,float)
         if actual.shape!=expected.shape or not np.all(np.isfinite(actual)) or not np.allclose(actual,expected,atol=3e-5,rtol=4e-4):
             raise RuntimeError('First real training step differs from independent NumPy reference: '+key)
+    for key in ('verification_losses','verification_parameter_probes'):
+        if key not in gold:continue  # legacy fixtures without a stateful reference
+        actual=np.asarray(result.get(key,[]),float);expected=np.asarray(gold[key],float)
+        if actual.shape!=expected.shape or not np.all(np.isfinite(actual)) or not np.allclose(actual,expected,atol=3e-5,rtol=4e-4):
+            raise RuntimeError('Stateful training updates differ from independent NumPy reference: '+key)
     for key in ('initialization_s','data_allocation_s','parameter_allocation_s','allocation_probe_s'):
         if key in result and (not np.isfinite(result[key]) or result[key]<=0):raise RuntimeError('Invalid phase time: '+key)
     if result['steps_completed']!=config['steps'] or result['examples_trained']!=config['steps']*config['batch']:
@@ -194,12 +222,14 @@ def validate_result(result,config,gold,min_accuracy):
     test=result['test'];latencies=np.asarray(test['samples_ms'],float)
     if not len(latencies) or not np.all(np.isfinite(latencies)) or np.any(latencies<=0):raise RuntimeError('Invalid inference latencies')
     if not (0<=test['accuracy']<=1 and np.isfinite(test['mse']) and test['mse']>=0):raise RuntimeError('Invalid held-out quality')
-    if test['accuracy']<min_accuracy:raise RuntimeError(f'Quality gate: test accuracy {test["accuracy"]:.3f} < {min_accuracy}')
     final=np.asarray(result['final_parameter_probe'],float)
     if final.shape!=(len(config['probe_indices']),) or not np.all(np.isfinite(final)):raise RuntimeError('Invalid trained parameters')
     if test['examples']!=config['test_examples'] or len(latencies)!=(config['test_examples']+config['batch']-1)//config['batch']:raise RuntimeError('Inference work incomplete')
     for key in ('train_wall_s','inference_wall_s','cold_step_ms','cold_predict_ms','worker_wall_s'):
         if not np.isfinite(result[key]) or result[key]<=0:raise RuntimeError('Invalid elapsed time: '+key)
+    result['numerical_verified']=True
+    result['quality_passed']=test['accuracy']>=min_accuracy
+    if not result['quality_passed']:raise QualityGateError(f'Quality gate: test accuracy {test["accuracy"]:.3f} < {min_accuracy}')
 
 
 def run_suite(directory,configs,frameworks,pythons,binary,worker,environment,affinity,trials,
@@ -211,7 +241,8 @@ def run_suite(directory,configs,frameworks,pythons,binary,worker,environment,aff
     jobs=[(f,c,t) for t in range(trials) for c in configs for f in frameworks];random.Random(seed).shuffle(jobs)
     launcher=Path(__file__).resolve().parents[2]/'run_mimir.sh'
     execution_files={str(Path(source).resolve()):sha256(source) if Path(source).is_file() else None
-                     for source in (binary,worker,launcher,Path(__file__),_GPU_POLICY_FILE) if source is not None}
+                     for source in (binary,worker,launcher,Path(__file__),_GPU_POLICY_FILE,_MATH_FILE,
+                                    Path(worker).with_name('colab_real_math.py')) if source is not None}
     for i,(framework,config,trial) in enumerate(jobs,1):
         stem=f'{config["case"]}.{framework}.{trial}';path=directory/(stem+'.json');log=directory/(stem+'.log')
         config_sha256=hashlib.sha256(json.dumps(config,sort_keys=True,separators=(',',':'),allow_nan=False).encode()).hexdigest()
@@ -267,7 +298,8 @@ def run_suite(directory,configs,frameworks,pythons,binary,worker,environment,aff
             validate_result(row,config,references[config['case']],min_accuracy)
             row['status']='ok'
         except Exception as exc:
-            if row['status'] in {'measured','running'}:row['status']='error'
+            if isinstance(exc,QualityGateError):row['status']='quality_failed'
+            elif row['status'] in {'measured','running'}:row['status']='error'
             row['error']=str(exc)
             if log.exists():row['log_tail']=log.read_text(errors='replace')[-8000:]
             progress=Path(str(path)+'.progress.json')
@@ -293,9 +325,11 @@ def summarize(records,configs,frameworks,trials):
         for config in configs:
             group=[r for r in records if r['framework']==f and r['case']==config['case']]
             good=len(group)==trials and all(r['status']=='ok' for r in group)
-            row=dict(framework=f,case=config['case'],batch=config['batch'],hidden=config['hidden'],optimizer=config.get('optimizer','sgd'),status='ok' if good else 'incomplete',
+            quality_only=(len(group)==trials and all(r['status'] in ('ok','quality_failed') and r.get('numerical_verified') for r in group))
+            row=dict(framework=f,case=config['case'],batch=config['batch'],hidden=config['hidden'],optimizer=config.get('optimizer','sgd'),recon_loss=config.get('recon_loss','mse'),
+                status='ok' if good else 'quality_failed' if quality_only else 'incomplete',
                 trials_ok=sum(r['status']=='ok' for r in group),trials_requested=trials)
-            if good:
+            if good or quality_only:
                 training=np.concatenate([r['train_step_samples_ms'] for r in group]);inference=np.concatenate([r['test']['samples_ms'] for r in group])
                 row.update(train_examples_per_s=float(np.median([r['examples_trained']/r['train_wall_s'] for r in group])),
                     inference_examples_per_s=float(np.median([r['test']['examples']/r['inference_wall_s'] for r in group])),
@@ -310,8 +344,12 @@ def summarize(records,configs,frameworks,trials):
                     test_accuracy_min=min(r['test']['accuracy'] for r in group),test_mse_max=max(r['test']['mse'] for r in group),
                     goal_reached_all=all(r['time_to_goal_s'] is not None for r in group),
                     time_to_goal_s=float(np.median([r['time_to_goal_s'] for r in group])) if all(r['time_to_goal_s'] is not None for r in group) else None,
-                    mode=group[0]['mode'],version=group[0]['version'],device=group[0]['device'])
-            if good:
+                    mode=group[0]['mode'],version=group[0]['version'],device=group[0]['device'],
+                    optimizer_implementation=group[0].get('optimizer_implementation','see mode'))
+                if all(r.get('train_losses') for r in group):
+                    row['initial_train_loss']=float(np.median([r['train_losses'][0] for r in group]))
+                    row['final_train_loss']=float(np.median([r['train_losses'][-1] for r in group]))
+            if good or quality_only:
                 for metric in ('data_allocation_s','initialization_s','parameter_allocation_s','allocation_probe_s','allocation_probe_rss_delta_mib','rss_after_initialization_mib'):
                     values=[r[metric] for r in group if metric in r]
                     if len(values)==trials:row[metric]=float(np.median(values))

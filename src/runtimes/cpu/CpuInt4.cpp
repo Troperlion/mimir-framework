@@ -1,6 +1,7 @@
 #include "CpuInt4.hpp"
 #include "SimdDispatch.hpp"
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <cstdlib>
 #include <cstring>
@@ -61,6 +62,44 @@ const char* matmul(const float* a,std::size_t ac,const std::uint8_t* b,std::size
  for(std::size_t i=0;i<as;++i)if(!std::isfinite(a[i]))throw std::invalid_argument("Packed INT4 requires finite activations");
  for(std::size_t i=0;i<n;++i)if(!std::isfinite(scales[i]) || scales[i]<=0.f)throw std::invalid_argument("Packed INT4 requires finite positive row scales");
  const char* backend=selectedBackend();std::vector<float> result(cs,0.f);using Dot=float(*)(const float*,const std::uint8_t*,std::size_t);Dot dot=scalarDot;
+ const char* mode=std::getenv("MIMIR_CPU_LOW_PRECISION");
+ if((!mode || std::strcmp(mode,"auto")==0) && m>=4 && n>=16 && k>=32 &&
+    RuntimeSimd::selectedIsa()!=RuntimeSimd::Isa::Scalar){
+  // Decode each bounded panel once for the whole batch, rather than once per
+  // output dot product. Keep packed storage and 24 KiB of scratch per worker.
+  constexpr std::size_t columns=192,reductions=32;
+  const auto runRows=[&](std::size_t first,std::size_t count){
+   std::array<float,columns*reductions> panel;
+   for(std::size_t col=0;col<n;col+=columns){
+    const auto nc=std::min(columns,n-col);
+    for(std::size_t red=0;red<k;red+=reductions){
+     const auto nk=std::min(reductions,k-red);
+     for(std::size_t j=0;j<nc;++j)for(std::size_t r=0;r<nk;++r){
+      const auto d=red+r;const auto byte=b[(col+j)*stride+d/2];
+      panel[r*nc+j]=float(int((byte>>(4*(d%2)))&15)-8);
+     }
+     RuntimeSimd::matmulStridedContinue(result.data()+first*n+col,a+first*k+red,panel.data(),count,nc,nk,
+                                       k,1,nc,1,n,true,1);
+    }
+   }
+  };
+#ifdef _OPENMP
+  const int team=std::max(1,std::min(workers,int(std::min(m,std::size_t(std::numeric_limits<int>::max())))));
+  if(team>1 && !omp_in_parallel()){
+   const auto isa=RuntimeSimd::selectedIsa();
+   #pragma omp parallel num_threads(team)
+   {
+    RuntimeSimd::IsaScope scope(isa);
+    const auto id=std::size_t(omp_get_thread_num()),size=std::size_t(omp_get_num_threads());
+    const auto first=id*m/size,last=(id+1)*m/size;
+    runRows(first,last-first);
+   }
+  }else
+#endif
+  runRows(0,m);
+  for(std::size_t i=0;i<cs;++i)result[i]*=scales[i%n];
+  backend="fp32";
+ }else{
 #if MIMIR_INT4_NATIVE
  if(std::strcmp(backend,"avx2")==0)dot=avx2Dot;
 #endif
@@ -75,6 +114,7 @@ const char* matmul(const float* a,std::size_t ac,const std::uint8_t* b,std::size
  (void)workers;
 #endif
  for(std::size_t index=0;index<cs;++index)work(index);
+ }
  for(float value:result)if(!std::isfinite(value))throw std::overflow_error("Packed INT4 result is non-finite");
  if(cs)std::memcpy(c,result.data(),cs*sizeof(float));
  return backend;

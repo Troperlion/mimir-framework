@@ -136,6 +136,11 @@ public:
     }
     virtual bool pointwiseFusionForward(const std::vector<const Layer*>&,const std::vector<float>&,
         std::vector<std::vector<float>>&,bool retain,bool training) {return false;}
+    virtual bool producerFusionForward(const std::vector<const Layer*>& chain,
+        const std::vector<const std::vector<float>*>& inputs,std::vector<std::vector<float>>& outputs,
+        bool retain,bool training) {
+        return inputs.size()==1 && inputs[0] && pointwiseFusionForward(chain,*inputs[0],outputs,retain,training);
+    }
     virtual bool pointwiseFusionBackward(const std::vector<const Layer*>&,
         const std::vector<const std::vector<float>*>&,const std::vector<float>&,
         std::vector<float>&) {return false;}

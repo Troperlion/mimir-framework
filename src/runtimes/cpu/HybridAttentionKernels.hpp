@@ -5,6 +5,7 @@
 #include "SimdDispatch.hpp"
 #include "FiniteCheckDispatch.hpp"
 #include "Parallel.hpp"
+#include "ReusableScratch.hpp"
 #include "Planning/ExecutionPolicy.hpp"
 #include <algorithm>
 #include <cmath>
@@ -38,6 +39,8 @@ inline void finite(const Vec& x) {
     if(!Mimir::RuntimeChecks::allFiniteDispatched(x.data(),x.size()))throw std::invalid_argument("Non-finite hybrid attention tensor");
 }
 inline int workers(size_t steps,size_t model) {
+    if(Mimir::Planning::ExecutionPolicy::vaeCpuOptimizations())
+        return Mimir::Planning::ExecutionPolicy::vaeMatmulWorkers(steps,model,model);
     return Mimir::Planning::ExecutionPolicy::cpuWorkers(RuntimeHybridAttention::multiply(steps,model));
 }
 inline Vec project(const Vec& x,int steps,int input,int output,const float* w) {
@@ -110,26 +113,31 @@ inline void queryAttention(const Layer& layer,const Geometry& g,const Vec& x,con
     partialRoPE(k,steps,g.kv_heads,hd,g.rotary,layer.rope_theta);
     Vec context(size_t(steps)*qw,0.f),prob(backward?RuntimeHybridAttention::multiply(RuntimeHybridAttention::multiply(size_t(g.heads),size_t(steps)),size_t(steps)):0);
     const float scale=1.f/std::sqrt(float(hd));
-    RuntimeParallel::forEach(size_t(g.heads),workers(steps,qw),[&](size_t head) {
-        const int h=int(head),kh=h/(g.heads/g.kv_heads);constexpr int query_tile=8;
+    constexpr int query_tile=8;
+    const size_t tiles=(size_t(steps)+query_tile-1)/query_tile;
+    RuntimeParallel::forEach(size_t(g.heads)*tiles,workers(steps,qw),[&](size_t task) {
+        const int h=int(task/tiles),kh=h/(g.heads/g.kv_heads);
+        const size_t tile=task%tiles;
+        // Independent query rows can use all workers even with few heads.
+        // Pair early/late causal tiles so static scheduling balances the work.
+        const size_t query=tile%2==0?tile/2:tiles-1-tile/2;
+        const int first=int(query)*query_tile;
         // Bounded query tiles share packed key panels. The unused entries above
         // each row's causal diagonal never participate in the softmax.
-        Vec scores(size_t(query_tile)*steps);
-        for(int first=0;first<steps;first+=query_tile) {
-            const int rows=std::min(query_tile,steps-first),columns=first+rows;
-            RuntimeSimd::matmulStrided(scores.data(),q.data()+(size_t(first)*g.heads+h)*hd,
-                k.data()+size_t(kh)*hd,rows,columns,hd,size_t(g.heads)*hd,1,1,size_t(g.kv_heads)*hd,
-                columns,false,false,1);
-            for(int r=0;r<rows;++r) {
-                const int t=first+r;float* row=scores.data()+size_t(r)*columns;
-                float maximum=-std::numeric_limits<float>::infinity();
-                for(int j=0;j<=t;++j){row[j]*=scale;maximum=std::max(maximum,row[j]);}
-                float sum=0.f;for(int j=0;j<=t;++j){row[j]=std::exp(row[j]-maximum);sum+=row[j];}
-                for(int j=0;j<=t;++j) {
-                    const float p=row[j]/sum;if(backward)prob[(size_t(h)*steps+t)*steps+j]=p;
-                    axpy(context.data()+(size_t(t)*g.heads+h)*hd,
-                        v.data()+(size_t(j)*g.kv_heads+kh)*hd,p,hd);
-                }
+        const int rows=std::min(query_tile,steps-first),columns=first+rows;
+        RuntimeScratch::FloatBuffer scores(size_t(rows)*columns);
+        RuntimeSimd::matmulStrided(scores.data(),q.data()+(size_t(first)*g.heads+h)*hd,
+            k.data()+size_t(kh)*hd,rows,columns,hd,size_t(g.heads)*hd,1,1,size_t(g.kv_heads)*hd,
+            columns,false,false,1);
+        for(int r=0;r<rows;++r) {
+            const int t=first+r;float* row=scores.data()+size_t(r)*columns;
+            float maximum=-std::numeric_limits<float>::infinity();
+            for(int j=0;j<=t;++j){row[j]*=scale;maximum=std::max(maximum,row[j]);}
+            float sum=0.f;for(int j=0;j<=t;++j){row[j]=std::exp(row[j]-maximum);sum+=row[j];}
+            for(int j=0;j<=t;++j) {
+                const float p=row[j]/sum;if(backward)prob[(size_t(h)*steps+t)*steps+j]=p;
+                axpy(context.data()+(size_t(t)*g.heads+h)*hd,
+                    v.data()+(size_t(j)*g.kv_heads+kh)*hd,p,hd);
             }
         }
     });

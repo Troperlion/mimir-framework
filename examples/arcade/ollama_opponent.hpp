@@ -216,7 +216,7 @@ inline json postOllamaJson(const json& payload,uint16_t port=ollamaPort()) {
 }
 
 inline char ollamaPiece(const Board& board,int piece) {
-    if(board.game==Game::Go)return piece>0?'X':'O';
+    if(board.game==Game::Go || board.game==Game::Reversi)return piece>0?'X':'O';
     if(board.game==Game::Draughts)return piece>0?(std::abs(piece)==2?'W':'w'):(std::abs(piece)==2?'B':'b');
     const char pieces[]=" PNBRQK";
     const char value=pieces[std::abs(piece)];

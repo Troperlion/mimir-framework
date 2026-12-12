@@ -1,6 +1,7 @@
 #include "Planning/FusionCalibration.hpp"
 #include "Planning/ExecutionCalibration.hpp"
 #include "Layers.hpp"
+#include "runtimes/FusionOperations.hpp"
 #include "MemoryGuard.hpp"
 #include "runtimes/cpu/FiniteCheckDispatch.hpp"
 #include <algorithm>
@@ -32,13 +33,7 @@ bool exact(const Buffers& a,const Buffers& b) {
 }
 }
 bool pointwiseCandidate(LayerType type) {
-    switch(type) {
-    case LayerType::Identity:case LayerType::ReLU:case LayerType::LeakyReLU:
-    case LayerType::GELU:case LayerType::SiLU:case LayerType::Tanh:
-    case LayerType::Sigmoid:case LayerType::Softplus:case LayerType::Mish:
-    case LayerType::HardSigmoid:case LayerType::HardSwish:return true;
-    default:return false;
-    }
+    return Mimir::FusionOperations::supports(type);
 }
 void invalidate(size_t key){
     cache.erase(key);
@@ -62,13 +57,29 @@ bool prepareKey(const Request& request,const std::vector<Candidate>& candidates,
     if(!Calibration::enabled()) {result.reason="latency calibration disabled";return false;}
     size_t key=0;mix(key,request.generation);mix(key,request.backward);mix(key,request.training);
     mix(key,request.retain);mix(key,size_t(request.dtype));mix(key,request.input->size());
-    for(const auto* layer:request.layers) {
-        if(!layer || !pointwiseCandidate(layer->type_enum) || layer->getWeightsSize()!=0 || layer->inputs.size()>1) {
+    for(const auto* input:request.producer_inputs){if(!input)return false;mix(key,input->size());}
+    for(size_t index=0;index<request.layers.size();++index) {
+        const auto* layer=request.layers[index];
+        const bool linear=!request.backward && index==0 && layer && Mimir::FusionOperations::producer(layer->type_enum);
+        if(!layer || (!linear && (!pointwiseCandidate(layer->type_enum) || layer->getWeightsSize()!=0)) || (layer->inputs.size()>1 && (!linear || layer->type_enum!=LayerType::CrossAttention))) {
             result.reason="non replayable program";return false;
         }
         // Complete scalar-program semantics; unrelated convolution/attention
         // fields must not make a cached pointwise dispatch expensive.
         mix(key,size_t(layer->type_enum));mix(key,size_t(layer->dtype));
+        if(linear) {
+            mix(key,size_t(layer->in_features));mix(key,size_t(layer->out_features));
+            mix(key,size_t(layer->seq_len));mix(key,size_t(layer->use_bias));mix(key,layer->getWeightsSize());
+            mix(key,size_t(layer->in_channels));mix(key,size_t(layer->out_channels));
+            mix(key,size_t(layer->input_height));mix(key,size_t(layer->input_width));
+            mix(key,size_t(layer->get_kernel_h()));mix(key,size_t(layer->get_stride_h()));mix(key,size_t(layer->get_pad_h()));
+            mix(key,size_t(layer->dilation));mix(key,size_t(layer->dilation_h));mix(key,size_t(layer->num_groups));mix(key,size_t(layer->affine));
+            mix(key,std::hash<float>{}(layer->eps));mix(key,size_t(layer->embed_dim));mix(key,size_t(layer->num_heads));
+            mix(key,size_t(layer->num_kv_heads));mix(key,std::hash<float>{}(layer->rope_theta));mix(key,size_t(layer->causal));
+            mix(key,size_t(layer->track_running_stats));
+            for(int dimension:layer->shape)mix(key,size_t(dimension));
+            for(int dimension:layer->target_shape)mix(key,size_t(dimension));
+        }
         mix(key,size_t(layer->accumulation_dtype));
         mix(key,std::hash<float>{}(layer->leaky_relu_alpha));
     }

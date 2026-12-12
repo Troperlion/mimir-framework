@@ -35,7 +35,6 @@ if(MIMIR_BUILD_FIRMWARE)
     return()
 endif()
 
-
 # ============================================================================
 # Configuration du projet
 # ============================================================================
@@ -48,6 +47,17 @@ set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 # Options de compilation
 option(BUILD_SHARED_LIBS "Build Mimir as a shared library instead of a static archive" OFF)
 option(MIMIR_BUILD_CLI "Build the mimir command-line executable and CPU information tool" ON)
+option(MIMIR_ARCADE_STATIC "Link Arcade as a fully static Linux executable" OFF)
+option(MIMIR_ARCADE_HEADLESS "Build Arcade training and tests without SFML" OFF)
+option(MIMIR_ARCADE_SOFTWARE_VIDEO "Use the Arcade software framebuffer backend" OFF)
+if(MIMIR_ARCADE_STATIC)
+    if(NOT CMAKE_SYSTEM_NAME STREQUAL "Linux")
+        message(FATAL_ERROR "MIMIR_ARCADE_STATIC currently requires Linux")
+    endif()
+    if(NOT MIMIR_ARCADE_HEADLESS AND NOT MIMIR_ARCADE_SOFTWARE_VIDEO)
+        set(SFML_STATIC_LIBRARIES ON)
+    endif()
+endif()
 option(ENABLE_SIMD "Enable runtime CPU dispatch (SSE2, AVX/256, AVX2, AVX-512, FMA, F16C)" ON)
 option(ENABLE_OPENMP "Enable OpenMP parallel processing" ON)
 option(ENABLE_VULKAN "Enable Vulkan Compute acceleration" ON)
@@ -364,6 +374,15 @@ find_package(Threads REQUIRED)
 # independent CPU renderer below.
 if(MIMIR_VIZ_BACKEND STREQUAL "SFML")
     find_package(SFML 3 REQUIRED COMPONENTS Graphics Window System)
+    if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
+        find_package(X11 QUIET)
+    endif()
+endif()
+set(MIMIR_PACKAGE_WITH_VIZ_X11 OFF)
+if(MIMIR_VIZ_BACKEND STREQUAL "SFML" AND CMAKE_SYSTEM_NAME STREQUAL "Linux" AND X11_FOUND)
+    set(MIMIR_PACKAGE_WITH_VIZ_X11 ON)
+    set_source_files_properties(src/viz/backends/SfmlVizWindow.cpp src/viz/LinuxDesktopIdentity.cpp
+        PROPERTIES COMPILE_DEFINITIONS MIMIR_VIZ_X11_IDENTITY)
 endif()
 if(MIMIR_VIZ_BACKEND MATCHES "^(QT|GTK|WEB)$" AND NOT CMAKE_SYSTEM_NAME STREQUAL "Linux")
     message(FATAL_ERROR "The QT/GTK/WEB Viz hosts currently require Linux")
@@ -506,6 +525,9 @@ set(MIMIR_VIZ_WINDOW_SOURCES)
 if(MIMIR_VIZ_BACKEND STREQUAL "SFML")
     list(APPEND MIMIR_VIZ_WINDOW_SOURCES
         src/viz/backends/SfmlVizWindow.cpp)
+    if(MIMIR_PACKAGE_WITH_VIZ_X11)
+        list(APPEND MIMIR_VIZ_WINDOW_SOURCES src/viz/LinuxDesktopIdentity.cpp)
+    endif()
 elseif(MIMIR_VIZ_BACKEND STREQUAL "QT")
     list(APPEND MIMIR_VIZ_WINDOW_SOURCES
         src/viz/SoftwareVizWindow.cpp
@@ -519,6 +541,33 @@ elseif(MIMIR_VIZ_BACKEND STREQUAL "WEB")
         src/viz/SoftwareVizWindow.cpp
         src/viz/backends/WebVizWindow.cpp)
 endif()
+
+# Compile the canonical SVG once for both the GUI and terminal. A checked-in
+# generated cache keeps minimal/headless builds free of new runtime dependencies.
+find_program(MIMIR_VIZ_RSVG_CONVERT NAMES rsvg-convert)
+find_program(MIMIR_VIZ_BRAND_PYTHON NAMES python3)
+set(MIMIR_VIZ_BRAND_DATA "${CMAKE_CURRENT_SOURCE_DIR}/src/viz/MimirIconData.hpp")
+if(MIMIR_VIZ_RSVG_CONVERT AND MIMIR_VIZ_BRAND_PYTHON)
+    set(MIMIR_VIZ_BRAND_DATA "${CMAKE_CURRENT_BINARY_DIR}/generated/viz/MimirIconData.hpp")
+    add_custom_command(OUTPUT "${MIMIR_VIZ_BRAND_DATA}"
+        COMMAND "${MIMIR_VIZ_BRAND_PYTHON}"
+            "${CMAKE_CURRENT_SOURCE_DIR}/scripts/tools/generate_viz_brand.py"
+            --svg "${CMAKE_CURRENT_SOURCE_DIR}/assets/viz/mimir.svg"
+            --output "${MIMIR_VIZ_BRAND_DATA}" --renderer "${MIMIR_VIZ_RSVG_CONVERT}"
+        DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/assets/viz/mimir.svg"
+            "${CMAKE_CURRENT_SOURCE_DIR}/scripts/tools/generate_viz_brand.py"
+        VERBATIM)
+    add_custom_target(mimir_viz_brand_data DEPENDS "${MIMIR_VIZ_BRAND_DATA}")
+else()
+    file(SHA256 "${CMAKE_CURRENT_SOURCE_DIR}/assets/viz/mimir.svg" _MIMIR_VIZ_SVG_HASH)
+    file(STRINGS "${MIMIR_VIZ_BRAND_DATA}" _MIMIR_VIZ_CACHE_HASH REGEX "sourceHash =")
+    if(NOT _MIMIR_VIZ_CACHE_HASH MATCHES "${_MIMIR_VIZ_SVG_HASH}")
+        message(FATAL_ERROR "The Mimir SVG icon cache is stale. Regenerate src/viz/MimirIconData.hpp with scripts/tools/generate_viz_brand.py and rsvg-convert.")
+    endif()
+endif()
+set_source_files_properties(src/viz/BrandAssets.cpp PROPERTIES
+    OBJECT_DEPENDS "${MIMIR_VIZ_BRAND_DATA}"
+    COMPILE_DEFINITIONS "MIMIR_VIZ_BRAND_DATA_HEADER=\"${MIMIR_VIZ_BRAND_DATA}\";MIMIR_VIZ_SOURCE_ASSET_DIR=\"${CMAKE_CURRENT_SOURCE_DIR}/assets/viz\"")
 
 set(MIMIR_SOURCES
     src/FrameworkLog.cpp
@@ -535,6 +584,7 @@ set(MIMIR_SOURCES
     src/Encoder.cpp
     src/Tokenizer.cpp
     src/Visualizer.cpp
+    src/viz/BrandAssets.cpp
     ${MIMIR_VIZ_WINDOW_SOURCES}
     src/tensors.cpp
     src/runtimes/cpu/StreamedTensorStorage.cpp
@@ -593,6 +643,8 @@ set(MIMIR_SOURCES
     src/Models/Diffusion/DiffusionModel.cpp
     src/Models/Diffusion/CondDiffusionModel.cpp
     src/Models/Diffusion/HFSDXLTransformerBlockModel.cpp
+    src/Sampling/Registry.cpp
+    src/Sampling/Diffusion.cpp
     src/Models/Diffusion/LumenLatentDiffusionModel.cpp
     src/Models/Diffusion/SD35Model.cpp
     src/Serialization/Onnx.cpp
@@ -796,6 +848,10 @@ if(NOT MIMIR_VIZ_BACKEND STREQUAL "NONE")
             add_executable(mimir_viz_host src/viz/backends/GtkDesktop.cpp)
         endif()
         target_compile_definitions(mimir_viz_host PRIVATE MIMIR_VIZ_BACKEND_${MIMIR_VIZ_BACKEND})
+        target_sources(mimir_viz_host PRIVATE src/viz/BrandAssets.cpp)
+        if(TARGET mimir_viz_brand_data)
+            add_dependencies(mimir_viz_host mimir_viz_brand_data)
+        endif()
         target_link_libraries(mimir_viz_host PRIVATE Threads::Threads)
         if(MIMIR_VIZ_BACKEND STREQUAL "QT")
             target_link_libraries(mimir_viz_host PRIVATE Qt6::Widgets)
@@ -818,6 +874,9 @@ if(NOT MIMIR_VIZ_BACKEND STREQUAL "NONE")
     target_link_libraries(mimir_viz_smoke PRIVATE Threads::Threads)
     if(MIMIR_VIZ_BACKEND STREQUAL "SFML")
         target_link_libraries(mimir_viz_smoke PRIVATE SFML::Graphics SFML::Window SFML::System)
+        if(MIMIR_PACKAGE_WITH_VIZ_X11)
+            target_link_libraries(mimir_viz_smoke PRIVATE X11::X11)
+        endif()
     else()
         target_sources(mimir_viz_smoke PRIVATE src/viz/SoftwareGraphics.cpp)
         target_link_libraries(mimir_viz_smoke PRIVATE PkgConfig::VIZ_CAIRO)
@@ -862,6 +921,11 @@ target_include_directories(mimir_core PUBLIC
     $<INSTALL_INTERFACE:${CMAKE_INSTALL_INCLUDEDIR}/mimir/runtimes/cpu>
     $<INSTALL_INTERFACE:${CMAKE_INSTALL_INCLUDEDIR}/mimir/include>
 )
+if(TARGET mimir_viz_brand_data)
+    add_dependencies(mimir_core mimir_viz_brand_data)
+endif()
+
+install(DIRECTORY assets/viz/ DESTINATION "${CMAKE_INSTALL_DATADIR}/mimir/viz" COMPONENT Runtime)
 
 target_compile_definitions(mimir_core PUBLIC
     MIMIR_PROJECT_VERSION="${PROJECT_VERSION}"
@@ -968,6 +1032,9 @@ if(MIMIR_VIZ_BACKEND STREQUAL "SFML" AND SFML_FOUND)
     else()
         target_link_libraries(mimir_core PUBLIC sfml-graphics sfml-window sfml-system)
     endif()
+    if(MIMIR_PACKAGE_WITH_VIZ_X11)
+        target_link_libraries(mimir_core PRIVATE X11::X11)
+    endif()
 endif()
 
 # ============================================================================
@@ -1008,7 +1075,7 @@ endif()
 # Exécutable statique (optionnel) : mimir_static
 # ==========================================================================
 
-if(MIMIR_BUILD_CLI AND BUILD_MIMIR_STATIC)
+if((MIMIR_BUILD_CLI AND BUILD_MIMIR_STATIC) OR MIMIR_ARCADE_STATIC)
     # Trouver la lib Lua statique si possible (évite le lien contre liblua*.so)
     set(_MIMIR_OLD_FIND_LIBRARY_SUFFIXES ${CMAKE_FIND_LIBRARY_SUFFIXES})
     set(CMAKE_FIND_LIBRARY_SUFFIXES ".a")
@@ -1027,6 +1094,9 @@ if(MIMIR_BUILD_CLI AND BUILD_MIMIR_STATIC)
         ${MIMIR_SOURCES_STATIC}
         ${MIMIR_HEADERS}
     )
+    if(TARGET mimir_viz_brand_data)
+        add_dependencies(mimir_core_static mimir_viz_brand_data)
+    endif()
 
     target_include_directories(mimir_core_static PUBLIC
         ${CMAKE_CURRENT_SOURCE_DIR}/src
@@ -1096,22 +1166,27 @@ if(MIMIR_BUILD_CLI AND BUILD_MIMIR_STATIC)
         target_link_libraries(mimir_core_static PUBLIC MPI::MPI_CXX)
     endif()
 
-    add_executable(mimir_static src/main.cpp)
-    target_link_libraries(mimir_static PRIVATE mimir_core_static)
+    if(MIMIR_BUILD_CLI AND BUILD_MIMIR_STATIC)
+        add_executable(mimir_static src/main.cpp)
+        target_link_libraries(mimir_static PRIVATE mimir_core_static)
 
-    set_target_properties(mimir_static PROPERTIES
-        RUNTIME_OUTPUT_DIRECTORY "${MIMIR_RUNTIME_OUTPUT_DIRECTORY}"
-    )
+        set_target_properties(mimir_static PROPERTIES
+            RUNTIME_OUTPUT_DIRECTORY "${MIMIR_RUNTIME_OUTPUT_DIRECTORY}"
+        )
 
-    if(UNIX AND NOT APPLE)
-        # Tente un lien 100% statique. Si ça échoue, il manque probablement des *.a
-        # (ex: liblua, libgomp, libc, etc.).
-        if(MIMIR_STATIC_PIE)
-            set_target_properties(mimir_core_static mimir_static PROPERTIES POSITION_INDEPENDENT_CODE ON)
-            target_link_options(mimir_static PRIVATE -static-pie)
-        else()
-            target_link_options(mimir_static PRIVATE -static -static-libgcc -static-libstdc++)
-            set_target_properties(mimir_static PROPERTIES LINK_SEARCH_START_STATIC ON LINK_SEARCH_END_STATIC ON)
+        if(UNIX AND NOT APPLE)
+            # Tente un lien 100% statique. Si ça échoue, il manque probablement des *.a
+            # (ex: liblua, libgomp, libc, etc.).
+            if(MIMIR_STATIC_PIE)
+                set_target_properties(mimir_core_static mimir_static PROPERTIES POSITION_INDEPENDENT_CODE ON)
+                target_link_options(mimir_static PRIVATE -static-pie)
+            else()
+                target_link_options(mimir_static PRIVATE -static -static-libgcc -static-libstdc++)
+                set_target_properties(mimir_static PROPERTIES
+                    LINK_SEARCH_START_STATIC ON
+                    LINK_SEARCH_END_STATIC ON
+                )
+            endif()
         endif()
     endif()
 endif()
@@ -1139,8 +1214,8 @@ endif()
 
 option(MIMIR_BUILD_ARCADE_GAME "Build Mimir Arcade games with native Mimir learning" OFF)
 if(MIMIR_BUILD_ARCADE_GAME)
-    if(NOT MIMIR_VIZ_BACKEND STREQUAL "SFML")
-        message(FATAL_ERROR "Mimir Arcade requires MIMIR_VIZ_BACKEND=SFML")
+    if(NOT MIMIR_ARCADE_HEADLESS AND NOT MIMIR_ARCADE_SOFTWARE_VIDEO AND NOT MIMIR_VIZ_BACKEND STREQUAL "SFML")
+        message(FATAL_ERROR "Mimir Arcade requires MIMIR_VIZ_BACKEND=SFML or MIMIR_ARCADE_HEADLESS=ON")
     endif()
     add_subdirectory(examples/arcade)
 endif()
@@ -1248,6 +1323,10 @@ install(FILES
     "${CMAKE_CURRENT_BINARY_DIR}/MimirConfig.cmake"
     "${CMAKE_CURRENT_BINARY_DIR}/MimirConfigVersion.cmake"
     DESTINATION ${CMAKE_INSTALL_LIBDIR}/cmake/Mimir COMPONENT Development)
+install(FILES appimage/mimir.desktop
+    DESTINATION ${CMAKE_INSTALL_DATADIR}/applications COMPONENT Runtime)
+install(FILES assets/viz/mimir.svg
+    DESTINATION ${CMAKE_INSTALL_DATADIR}/icons/hicolor/scalable/apps COMPONENT Runtime)
 
 # Installer les scripts Lua
 install(DIRECTORY scripts/
@@ -1294,20 +1373,8 @@ if(MIMIR_BUILD_CLI AND UNIX AND NOT APPLE AND NOT MIMIR_APPIMAGE_INNER_BUILD)
     endif()
 
     file(MAKE_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/appimage")
-    file(WRITE "${MIMIR_APPIMAGE_DESKTOP}"
-        "[Desktop Entry]\n"
-        "Type=Application\n"
-        "Name=Mimir\n"
-        "Comment=Machine learning framework and scripting runtime\n"
-        "Exec=mimir\n"
-        "Icon=mimir\n"
-        "Terminal=true\n"
-        "Categories=Development;Science;\n")
-    file(WRITE "${MIMIR_APPIMAGE_ICON}"
-        "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"256\" height=\"256\" viewBox=\"0 0 256 256\">"
-        "<rect width=\"256\" height=\"256\" rx=\"32\" fill=\"#15191f\"/>"
-        "<path d=\"M48 192V64h32l48 72 48-72h32v128h-32v-76l-48 68-48-68v76z\" fill=\"#62d6a8\"/>"
-        "</svg>\n")
+    configure_file("${CMAKE_CURRENT_SOURCE_DIR}/appimage/mimir.desktop" "${MIMIR_APPIMAGE_DESKTOP}" COPYONLY)
+    configure_file("${CMAKE_CURRENT_SOURCE_DIR}/assets/viz/mimir.svg" "${MIMIR_APPIMAGE_ICON}" COPYONLY)
 
     if(_MIMIR_LINUXDEPLOY)
         add_custom_target(appimage

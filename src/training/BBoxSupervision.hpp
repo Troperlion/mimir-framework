@@ -74,7 +74,7 @@ inline Weights makeWeights(const nlohmann::json* annotation, int width, int heig
     for (const auto& entity : entities) {
         if (!entity.is_object()) throw std::invalid_argument("Invalid bbox entity");
         std::array<double,4> box;
-        const bool has_mask=entity.contains("mask");
+        const bool has_mask=entity.contains("mask") && datasetAnnotationHasMaskGeometry(entity["mask"]);
         if (has_mask) {
             try { box=datasetAnnotationMaskBounds(entity["mask"]); }
             catch (const std::exception& e) { throw std::invalid_argument(e.what()); }
@@ -110,6 +110,7 @@ inline Weights makeWeights(const nlohmann::json* annotation, int width, int heig
         const auto& links=(*annotation)["relations"];
         if (!links.is_array() && !(links.is_object() && links.empty())) throw std::invalid_argument("Relations must be an array");
         for (const auto& link:links) {
+            if (link.is_object() && (!link.contains("subject") || !link.contains("object") || !link.contains("predicate"))) continue;
             if (!link.is_object() || !link.contains("subject") || !link.contains("object") || !link.contains("predicate") ||
                 !link["subject"].is_string() || !link["object"].is_string() || !link["predicate"].is_string())
                 throw std::invalid_argument("Invalid spatial relation");
@@ -117,7 +118,7 @@ inline Weights makeWeights(const nlohmann::json* annotation, int width, int heig
             const auto object=entity_boxes.find(link["object"].get<std::string>());
             // Valid entities without a bbox still participate in text conditioning.
             if (subject==entity_boxes.end() || object==entity_boxes.end()) continue;
-            if (link["predicate"].get<std::string>().empty()) throw std::invalid_argument("Empty relation predicate");
+            if (link["predicate"].get<std::string>().empty()) continue;
             result.relations.push_back({subject->second,object->second,width,height,channels,layout==Layout::CHW,
                 strength/(1.0f+strength)*0.5f*(entity_roles.at(subject->first)+entity_roles.at(object->first)),link["predicate"].get<std::string>()});
         }
@@ -235,11 +236,11 @@ inline Weights makeWeights(const nlohmann::json* annotation, int width, int heig
 // Structured geometry and references enter the text encoder as conditioning,
 // independently of loss weighting. Preserve the raw caption in dataset/UI.
 inline std::string groundedPrompt(const std::string& caption, const nlohmann::json* annotation) {
-    if (!annotation || !annotation->is_object() || !annotation->contains("entities")) return caption;
+    if (!annotation || !annotation->is_object()) return caption;
     SkeletonAnnotation::validate(*annotation);
     std::unordered_map<std::string,std::string> phrases;
     std::ostringstream context;context<<std::fixed<<std::setprecision(3);
-    for(const auto& entity:(*annotation)["entities"]) {
+    for(const auto& entity:annotation->value("entities", nlohmann::json::array())) {
         if(!entity.is_object() || !entity.contains("id") || !entity["id"].is_string())continue;
         const auto id=entity["id"].get<std::string>();
         auto phrase=entity.value("phrase",std::string());if(phrase.empty())phrase=id;
@@ -258,7 +259,7 @@ inline std::string groundedPrompt(const std::string& caption, const nlohmann::js
             }
             if(bounds[0]>=bounds[2] || bounds[1]>=bounds[3])throw std::invalid_argument("Context bbox empty or inverted");
             entity_bounds=bounds;
-        } else if(entity.contains("mask")) {
+        } else if(entity.contains("mask") && datasetAnnotationHasMaskGeometry(entity["mask"])) {
             try { entity_bounds=datasetAnnotationMaskBounds(entity["mask"]); }
             catch(const std::exception& e) { throw std::invalid_argument(e.what()); }
         }
@@ -269,12 +270,12 @@ inline std::string groundedPrompt(const std::string& caption, const nlohmann::js
                 context<<(*entity_bounds)[i];
             }
         }
-        if(entity.contains("mask")) {
+        if(entity.contains("mask") && datasetAnnotationHasMaskGeometry(entity["mask"])) {
             const auto& mask=entity["mask"];
             if(!mask.is_object() || mask.value("type",std::string())!="polygon" ||
                !mask.contains("points") || !mask["points"].is_array())
                 throw std::invalid_argument("Context mask must be a polygon");
-            context<<" mask polygon vertices "<<mask["points"].size();
+            context<<" mask polygon vertices "<<mask["points"].size()<<" points "<<mask["points"].dump();
         }
         if(entity.contains("track") && entity["track"].is_object()) {
             const auto& track=entity["track"];
@@ -294,6 +295,15 @@ inline std::string groundedPrompt(const std::string& caption, const nlohmann::js
                 if(tag.is_string() && !tag.get<std::string>().empty())context<<" ocr_tag "<<tag.get<std::string>();
         }
         context<<". ";
+    }
+    for (const auto& section : {std::pair<const char*,std::vector<const char*>>{"identity",{"name","work"}},
+                                {"character",{"species","locomotion_category","anatomy"}}}) {
+        if (!annotation->contains(section.first) || !annotation->at(section.first).is_object()) continue;
+        for(const auto* key:section.second) {
+            const auto& values=annotation->at(section.first);
+            if(values.contains(key) && values[key].is_string() && !values[key].get<std::string>().empty())
+                context<<section.first<<" "<<key<<" "<<values[key].get<std::string>()<<". ";
+        }
     }
     context<<SkeletonAnnotation::prompt(*annotation);
     if(annotation->contains("relations") && (*annotation)["relations"].is_array()) for(const auto& link:(*annotation)["relations"]) {

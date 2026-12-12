@@ -15,7 +15,7 @@ inline constexpr int observationSize=lanes+5+objectCount*9;
 inline constexpr int actionCount=3;
 inline constexpr const char* contract="neon_catch_v2_drift3_lives_shields_combo_obs37_lookahead3";
 inline constexpr const char* actionNames[]={"GAUCHE","ATTENDRE","DROITE"};
-enum class Game { Catch, Rally, Chess, Go, Draughts, Snake, Pacman, Biped, Breakout };
+enum class Game { Catch, Rally, Chess, Go, Draughts, Snake, Pacman, Biped, Breakout, Reversi };
 inline const char* contractFor(Game game) {
     if(game==Game::Catch)return contract;
     if(game==Game::Rally)return "neon_rally_v1_paddle_ball_obs37_goal15_lives3";
@@ -23,11 +23,11 @@ inline const char* contractFor(Game game) {
     throw std::logic_error("Les modeles de plateau sont uniquement live");
 }
 inline const char* gameSlug(Game game) {
-    switch(game){case Game::Catch:return "neon-catch-v2";case Game::Rally:return "neon-rally-v1";case Game::Chess:return "chess-live";case Game::Go:return "go-live";case Game::Draughts:return "draughts-live";case Game::Snake:return "snake-live";case Game::Pacman:return "pacman-live";case Game::Biped:return "biped-live";case Game::Breakout:return "breakout-live";}
+    switch(game){case Game::Catch:return "neon-catch-v2";case Game::Rally:return "neon-rally-v1";case Game::Chess:return "chess-live";case Game::Go:return "go-live";case Game::Draughts:return "draughts-live";case Game::Snake:return "snake-live";case Game::Pacman:return "pacman-live";case Game::Biped:return "biped-live";case Game::Breakout:return "breakout-live";case Game::Reversi:return "reversi-live";}
     return "arcade";
 }
 inline const char* gameTitle(Game game) {
-    switch(game){case Game::Catch:return "NEON CATCH";case Game::Rally:return "NEON RALLY";case Game::Chess:return "ÉCHECS";case Game::Go:return "GO 9 × 9";case Game::Draughts:return "DAMES 10 × 10";case Game::Snake:return "SNAKE";case Game::Pacman:return "PACMAN";case Game::Biped:return "BIPED";case Game::Breakout:return "CASSE-BRIQUE";}
+    switch(game){case Game::Catch:return "NEON CATCH";case Game::Rally:return "NEON RALLY";case Game::Chess:return "ÉCHECS";case Game::Go:return "GO 9 × 9";case Game::Draughts:return "DAMES 10 × 10";case Game::Snake:return "SNAKE";case Game::Pacman:return "PACMAN";case Game::Biped:return "BIPED";case Game::Breakout:return "CASSE-BRIQUE";case Game::Reversi:return "REVERSI";}
     return "ARCADE";
 }
 enum class Kind { Star, Meteor, Shield };

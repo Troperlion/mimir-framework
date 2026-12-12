@@ -55,6 +55,11 @@ public:
         size_t reserved_bytes = 0;
         size_t streamed_count = 0, streamed_bytes = 0;
     };
+
+    size_t loadedHeapBytes(const TensorHandle* handle) const {
+        std::lock_guard<std::mutex> lock(mutex_);
+        return handle && handle->is_loaded && handle->data_ptr && !handle->streamed ? handle->size*sizeof(float) : 0;
+    }
     
     // Configuration
     void configure(double max_ram_gb, bool enable_compression = true, bool lazy_mode = true) {

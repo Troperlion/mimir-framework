@@ -16,6 +16,16 @@ inline std::map<std::string,std::string> modelMetricText(const nlohmann::json& c
                                   std::pair{"total_tokens", "Tokens génération / total"}})
             if (usage.contains(field.first)) result[field.second] = usage[field.first].dump();
     }
+    if (config.value("type",std::string{})=="lumen_diffusion") {
+        const auto causal=config.value("text_causal_checkpoint",std::string{});
+        const auto t5=config.value("text_t5_checkpoint",std::string{});
+        const auto vae=config.value("text_vae_checkpoint",std::string{});
+        result["Conditionnement texte"]=!causal.empty()?"CausalLM":!t5.empty()?"T5":!vae.empty()?"VAEText":"Transformer";
+        result["Contexte texte"]=config.value("dynamic_text_seq_len",false)?"Dynamique":"Fixe";
+        result["Objectif diffusion"]="Prédiction du bruit epsilon";
+        if(!causal.empty())result["Réflexion"]=config.value("reflection",false)?"Activée":"Désactivée";
+        return result;
+    }
     if (config.value("type",std::string{})!="causal_lm") return result;
     const auto control=Mimir::CausalControlTemplate::fromModel(config);
     result["Template dataset"]=control.declared ? control.name : "legacy (non déclaré)";

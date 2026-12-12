@@ -1,4 +1,5 @@
 #pragma once
+#include "runtimes/ParameterTransferStatistics.hpp"
 
 #include "runtimes/AbstractRuntime.hpp"
 
@@ -16,6 +17,7 @@ public:
 
     bool isInitialized() const override;
 
+    Mimir::GpuMemory::ParameterTransferStatistics parameterTransferStatistics() const;
     bool linearForward(
         const float* input,
         const float* weights,
@@ -57,6 +59,8 @@ public:
         const std::vector<const Layer*>&,bool backward,bool training) const override;
     bool pointwiseFusionForward(const std::vector<const Layer*>&,const std::vector<float>&,
         std::vector<std::vector<float>>&,bool retain,bool training) override;
+    bool producerFusionForward(const std::vector<const Layer*>&,
+        const std::vector<const std::vector<float>*>&,std::vector<std::vector<float>>&,bool,bool) override;
     bool pointwiseFusionBackward(const std::vector<const Layer*>&,
         const std::vector<const std::vector<float>*>&,const std::vector<float>&,std::vector<float>&) override;
 
