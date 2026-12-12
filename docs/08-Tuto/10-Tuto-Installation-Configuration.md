@@ -11,6 +11,14 @@ sont présentés dans un atelier distinct.
 Le [contrat d'architecture](../07-Devs/08-Architecture-Contract.md) précise
 la séparation entre topologie C++ et orchestration du run.
 
+## Sur cette page
+
+- [Choisir un profil de compilation](#1-choisir-un-profil-de-compilation)
+- [Vérifier le binaire et le registre](#2-vérifier-le-binaire-et-le-registre)
+- [Écrire un script de pilotage](#3-écrire-un-script-de-pilotage)
+- [Enregistrer la configuration](#4-enregistrer-la-configuration-du-run)
+- [Piloter le script par tâches JSON](#6-piloter-le-script-par-tâches-json)
+
 ## Prérequis et résultats
 
 Travaillez depuis la racine du dépôt. Les commandes shell ci-dessous supposent
@@ -161,6 +169,52 @@ Un script lit ses options avec `scripts/modules/args.lua` et la table standard
 `arg`. Une valeur JSON n'a d'effet que si le script ou le moteur la consomme.
 Pour plusieurs tâches et les overrides, poursuivez avec le
 [guide de configuration](../02-User-Guide/08-Config-Driven-Scripting.md).
+
+## 6. Piloter le script par tâches JSON
+
+**Niveau intermédiaire à autonome.** Après avoir créé `apprendre.lua` dans
+[l’atelier script](03-Tuto-Coder-Script.md#étape-5--écrire-une-vraie-petite-boucle-dapprentissage),
+enregistrez `/tmp/mimir-ateliers-progressifs/run.json` :
+
+```json
+{
+  "env": {"OMP_NUM_THREADS": "1", "MIMIR_DISABLE_VULKAN": "1", "MIMIR_DISABLE_OPENCL": "1", "MIMIR_DISABLE_CUDA": "1", "MIMIR_DISABLE_ROCM": "1"},
+  "model": {"input_dim": 4, "hidden_dim": 8, "hidden_layers": 1, "output_dim": 2, "dropout": 0},
+  "steps": 8,
+  "out": "/tmp/mimir-ateliers-progressifs/configure",
+  "lua": {"scripts": ["/tmp/mimir-ateliers-progressifs/apprendre.lua"]},
+  "tasks": {"court": {"lua": {"scripts": [{"script": "/tmp/mimir-ateliers-progressifs/apprendre.lua", "args": ["--steps", "3", "--out", "/tmp/mimir-ateliers-progressifs/court"]}]}}}
+}
+```
+
+```bash
+./run_mimir.sh --conf /tmp/mimir-ateliers-progressifs/run.json
+./run_mimir.sh --conf /tmp/mimir-ateliers-progressifs/run.json --run court
+```
+
+Le premier lancement effectue huit étapes et écrit sous `configure/`. Le second
+transmet trois étapes et un autre dossier au **même** script, via
+`tasks.court.lua.scripts[0].args`. `--run` sélectionne le bloc de lancement ;
+`CONF` contient toujours la configuration complète. Les sous-clés arbitraires
+ne deviennent pas des globals ni des paramètres de modèle par magie.
+
+Les chemins des scripts sont vérifiés depuis le répertoire courant du processus,
+pas automatiquement depuis `CONF_DIR` : les chemins absolus de l’atelier rendent
+cette dépendance explicite. Pour un projet portable, gardez des chemins relatifs
+à la racine du dépôt et lancez depuis celle-ci, ou construisez explicitement vos
+chemins de données dans le script à partir de `CONF_DIR`.
+
+Un override de config est appliqué avant le lancement :
+
+```bash
+./run_mimir.sh --conf /tmp/mimir-ateliers-progressifs/run.json \
+  --override steps=4 \
+  --override out=/tmp/mimir-ateliers-progressifs/override-4
+```
+
+Ce lancement doit annoncer quatre étapes. En tâche `court`, l’argument explicite
+`--steps 3` de ce script aurait priorité sur `CONF.steps=4`. Ne changez pas cette
+priorité sans adapter l’aide et les tests de votre script.
 
 ## Exercices par niveau
 

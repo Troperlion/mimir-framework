@@ -13,6 +13,14 @@ avec `nn.Module`, et MPK conserve une architecture séparément de ses poids. Vo
 > Le projet doit compiler et `./bin/mimir --lua
 > scripts/tools/inspect_architectures.lua -- -a` doit fonctionner.
 
+## Sur cette page
+
+- [Choisir son niveau](#choisir-son-niveau)
+- [Définir la classe et le graphe](#étape-1--définir-la-configuration)
+- [Enregistrer l’architecture](#étape-5--enregistrer-larchitecture)
+- [Tester sa classe avant intégration](#atelier-autonome--tester-sa-classe-avant-intégration)
+- [Ajouter les tests](#étape-7--ajouter-les-tests)
+
 ## Choisir son niveau
 
 | Niveau | Travail demandé | Résultat attendu |
@@ -218,6 +226,80 @@ cmake --build build -j2
 
 L'inspection doit montrer trois layers et deux blocs de paramètres `Linear`.
 
+## Atelier autonome — Tester sa classe avant intégration
+
+Pour isoler la classe du binaire principal, copiez les deux premiers blocs C++
+dans un dossier de travail, sous les noms `MySimpleModel.hpp` et
+`MySimpleModel.cpp`. Ajoutez ce `modele_main.cpp` :
+
+```cpp
+#include "MySimpleModel.hpp"
+#include "Models/Registry/ModelArchitectures.hpp"
+#include <cmath>
+#include <iostream>
+#include <stdexcept>
+int main() {
+    using namespace ModelArchitectures;
+    Registry::instance().registerArchitecture(Entry{
+        "my_simple_model", "MLP du tutoriel",
+        json{{"input_dim", 64}, {"hidden_dim", 128}, {"output_dim", 16}},
+        [](const json& cfg) -> std::shared_ptr<Model> {
+            auto model = std::make_shared<MySimpleModel>();
+            model->buildFromConfig({cfg.at("input_dim").get<int>(),
+                                    cfg.at("hidden_dim").get<int>(),
+                                    cfg.at("output_dim").get<int>()});
+            return model;
+        }
+    });
+    auto model = ModelArchitectures::create("my_simple_model",
+        json{{"input_dim", 4}, {"hidden_dim", 8}, {"output_dim", 2}});
+    if (!dynamic_cast<MySimpleModel*>(model.get()) || model->totalParamCount() != 58)
+        throw std::runtime_error("classe ou nombre de parametres incorrect");
+    model->allocateParams();
+    model->initializeWeights("xavier", 1337);
+    const std::vector<float> input{0.1f, 0.2f, 0.3f, 0.4f};
+    const auto output = model->forwardPass(input, false);
+    if (output.size() != 2 || !std::isfinite(output[0]) || !std::isfinite(output[1]))
+        throw std::runtime_error("sortie invalide");
+    std::cout << "TUTORIAL_MODEL_OK params=58 outputs=2\n";
+}
+```
+
+La méthode publique `registerArchitecture` permet ici un enregistrement local
+au processus de test. L'entrée ne devient disponible dans `bin/mimir` qu'après
+l'intégration des étapes 3 à 5. Les valeurs par défaut du registre sont
+fusionnées avec les overrides `4 → 8 → 2` ; les deux couches linéaires comptent
+`4*8+8 + 8*2+2 = 58` paramètres.
+
+Avec une installation de développement Mímir contenant son package CMake,
+ajoutez ce `CMakeLists.txt` dans le même dossier :
+
+```cmake
+cmake_minimum_required(VERSION 3.16)
+project(atelier_modele LANGUAGES CXX)
+find_package(Mimir CONFIG REQUIRED)
+add_executable(tutoriel_modele MySimpleModel.cpp modele_main.cpp)
+target_compile_features(tutoriel_modele PRIVATE cxx_std_17)
+target_link_libraries(tutoriel_modele PRIVATE Mimir::Core)
+```
+
+```bash
+cmake -S /tmp/atelier-modele -B /tmp/atelier-modele/build \
+  -DCMAKE_PREFIX_PATH=/chemin/installation/mimir
+cmake --build /tmp/atelier-modele/build -j2
+OMP_NUM_THREADS=1 /tmp/atelier-modele/build/tutoriel_modele
+```
+
+Adaptez `/tmp/atelier-modele` à votre dossier et le préfixe à l'installation
+réelle. Le résultat attendu est `TUTORIAL_MODEL_OK params=58 outputs=2`.
+Ce contrôle exécute la factory, l'allocation et le forward natif ; il ne valide
+pas encore le backward ni la reprise du nouveau modèle. Il emploie des erreurs
+C++ explicites, actives aussi dans une compilation Release.
+
+Le code de la classe et du programme a été compilé et exécuté contre une
+archive CPU Mímir existante. Le package installé constitue une autre façon
+de le lier et doit être disponible pour utiliser la recette CMake ci-dessus.
+
 ## Étape 7 — Ajouter les tests
 
 Les tests du registre sont répartis entre
@@ -226,7 +308,7 @@ Les tests du registre sont répartis entre
 `Tests/test_registry_aliases.cpp`. Ils sont déclarés par
 `Tests/CMakeLists.txt`. Vérifiez au minimum :
 
-1. la présence de `my_simple_model` dans `Registry::available()` ;
+1. la présence de `my_simple_model` dans `ModelArchitectures::available()` ;
 2. les valeurs de la configuration par défaut ;
 3. la création avec overrides ;
 4. le nombre et le câblage des layers ;

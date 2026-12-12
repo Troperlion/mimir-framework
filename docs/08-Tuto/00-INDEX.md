@@ -3,7 +3,8 @@
 Les tutoriels couvrent l’utilisation du framework et l’extension de son moteur.
 Choisissez un niveau et un objectif, puis suivez les étapes, leurs vérifications
 et les exercices. Chaque atelier précise ses besoins en données, checkpoints,
-compilation et matériel.
+compilation et matériel. Les ateliers d’extension commencent par un exemple
+utilisable, puis distinguent le travail intermédiaire, avancé et expert.
 
 ## Règle de définition des architectures
 
@@ -35,11 +36,13 @@ critères de passage et des exercices.
 
 1. [Installer et configurer Mímir](10-Tuto-Installation-Configuration.md).
 2. [Comprendre le framework en trois étapes](01-Cours-Framework-3-Etapes.md).
-3. [Écrire un script d’orchestration Lua](03-Tuto-Coder-Script.md).
+3. [Écrire un script Lua et entraîner sur des données synthétiques](03-Tuto-Coder-Script.md).
 4. [Passer du registre au checkpoint sans dataset](08-Tuto-Registre-Pipeline-Checkpoint.md).
 
 Vous avez terminé lorsque vous distinguez architecture C++, configuration,
-script de run et poids sauvegardés.
+script de run et poids sauvegardés. Le script de l’atelier 03 rend une mise
+à jour observable sans dataset ; l’atelier 10 transforme ses choix en fichier
+de configuration réutilisable.
 
 ### Prototyper directement en JavaScript
 
@@ -56,6 +59,9 @@ les formes fixes et les limites de cette API FLOAT32.
 2. [Entraîner, valider, reprendre et inférer](12-Tuto-Entrainement-Validation-Reprise-Inference.md).
 3. [Observer et diagnostiquer un run](14-Tuto-Viz-Metriques-Diagnostic.md).
 4. [Choisir une famille de modèles](13-Tuto-Familles-De-Modeles.md).
+5. Essayer un [optimiseur existant](19-Tuto-Ajouter-Optimiseur.md) et comparer
+   les [losses de reconstruction](20-Tuto-Ajouter-Loss-Reconstruction.md),
+   en suivant seulement leurs premiers niveaux.
 
 Vous avez terminé lorsque vous retrouvez les entrées, le tokenizer, les
 métriques train/validation et le checkpoint d’un même run.
@@ -66,7 +72,9 @@ métriques train/validation et le checkpoint d’un même run.
    avec un seul changement de configuration.
 2. [Mesurer mémoire, performances et routage](15-Tuto-Memoire-Performances-Runtimes.md).
 3. [Étudier les profils de compilation, AMP et DDP](16-Tuto-Compilation-Portabilite-AMP-DDP.md).
-4. [Automatiser scripts, exports et vérifications](17-Tuto-Scripting-Exports-Tests-Contribution.md).
+4. [Générer un rapport et lire ses preuves](22-Tuto-Generer-Lire-Rapports.md).
+5. [Configurer le suivi HTOP/Viz](21-Tuto-Modifier-HTOP-Viz.md).
+6. [Automatiser scripts, exports et vérifications](17-Tuto-Scripting-Exports-Tests-Contribution.md).
 
 Vous avez terminé lorsque vous distinguez backend compilé, initialisé, annoncé
 comme natif et réellement utilisé par une opération.
@@ -78,6 +86,8 @@ comme natif et réellement utilisé par une opération.
 3. Étudier [couches, formes et connexions](../07-Devs/02-Building-Models-And-Layers.md).
 4. [Suivre le contrat d’une opération et de son backward](05-Tuto-Ajouter-Op.md).
 5. [Valider un VAEConv et son prior sans dataset](07-Tuto-VAEConv-Sans-Dataset.md).
+6. Ajouter une [loss de reconstruction](20-Tuto-Ajouter-Loss-Reconstruction.md)
+   ou un [optimiseur](19-Tuto-Ajouter-Optimiseur.md) avec son oracle numérique.
 
 Vous avez terminé lorsque votre classe est créée par le registre, que les
 gradients atteignent ses paramètres et qu’un checkpoint recharge ses résultats.
@@ -88,11 +98,34 @@ gradients atteignent ses paramètres et qu’un checkpoint recharge ses résulta
 2. [Implémenter et tester une opération](05-Tuto-Ajouter-Op.md).
 3. [Mesurer planner, mémoire et kernels](15-Tuto-Memoire-Performances-Runtimes.md).
 4. [Vérifier les configurations matérielles et distribuées](16-Tuto-Compilation-Portabilite-AMP-DDP.md).
-5. [Préparer les tests et la contribution](17-Tuto-Scripting-Exports-Tests-Contribution.md).
+5. [Modifier une métrique ou une commande HTOP/Viz](21-Tuto-Modifier-HTOP-Viz.md).
+6. [Étendre un bridge ou en ajouter un](23-Tuto-Etendre-Ajouter-Bridge.md).
+7. [Préparer les tests et la contribution](17-Tuto-Scripting-Exports-Tests-Contribution.md).
 
 Un résultat CPU ne valide pas un GPU. Une compilation AMP/DDP ne prouve pas que
 le run les utilise. Les tutoriels séparent les preuves propres à chaque
 environnement.
+
+## Couverture des demandes et progression
+
+Chaque ligne mène à un résultat concret. Vous pouvez lire le premier niveau
+sans réaliser immédiatement l’extension avancée. Les types et algorithmes
+pédagogiques à ajouter sont signalés dans leur atelier ; ils ne sont pas des
+fonctionnalités déjà disponibles.
+
+| Sujet et atelier | Débutant | Intermédiaire | Avancé / expert |
+| --- | --- | --- | --- |
+| [Utiliser Mímir — 08](08-Tuto-Registre-Pipeline-Checkpoint.md) | Créer et inspecter un modèle | Allouer, exécuter et sauvegarder | Expliquer les artefacts et vérifier la reprise |
+| [Écrire un script — 03](03-Tuto-Coder-Script.md) | Exécuter un petit entraînement synthétique | Lire les arguments et contrôler les gradients | Orchestrer reprise, métriques et erreurs |
+| [Écrire une configuration — 10](10-Tuto-Installation-Configuration.md) | Lancer avec les valeurs choisies | Déplacer les options dans JSON | Vérifier priorités, environnement et reproductibilité |
+| [Créer un modèle depuis une classe — 02](02-Tuto-Ajouter-Modele.md) | Lire la configuration d’une classe enregistrée | Construire la topologie C++ | Enregistrer, entraîner et recharger la classe |
+| [Écrire un runtime — 04](04-Tuto-Modifier-Ou-Ajouter-Runtime.md) | Suivre Add et ses gradients | Exécuter un runtime CPU par le routeur | Intégrer la famille et prouver le port matériel |
+| [Ajouter une opération — 05](05-Tuto-Ajouter-Op.md) | Calculer sortie et gradient attendus | Implémenter TutorialCube sur CPU | Intégrer autograd, modèle, formats et runtimes |
+| [Ajouter un optimiseur — 19](19-Tuto-Ajouter-Optimiseur.md) | Observer SGD sur un petit MLP | Suivre état, scheduler et dispatch | Ajouter SignSGD, checkpoint et refus device |
+| [Ajouter une loss de reconstruction — 20](20-Tuto-Ajouter-Loss-Reconstruction.md) | Choisir MSE, MAE ou Huber | Vérifier un gradient natif | Ajouter LogCosh, réduction, sélecteurs et port device |
+| [Modifier HTOP/Viz — 21](21-Tuto-Modifier-HTOP-Viz.md) | Configurer le suivi | Publier une métrique commune | Relier réglage, rendu et événements |
+| [Générer et lire un rapport — 22](22-Tuto-Generer-Lire-Rapports.md) | Produire HTML, Markdown et texte | Lire courbes, graphe et checkpoint | Vérifier provenance et export pendant le run |
+| [Étendre ou ajouter un bridge — 23](23-Tuto-Etendre-Ajouter-Bridge.md) | Exécuter une API disponible | Suivre arguments, résultat et erreur | Relier le contrat natif, les adaptateurs et leurs tests |
 
 ## Trouver un atelier par aspect
 
@@ -105,11 +138,15 @@ environnement.
 | Texte, images, audio, vidéo, annotations | [11 — Données](11-Tuto-Donnees-Tokenizer.md) | [Données et formats](../02-User-Guide/03-Data.md) |
 | BPE, vocabulaire et contexte | [11 — Tokenizer](11-Tuto-Donnees-Tokenizer.md) | [Tokenizer et encodeur](../02-User-Guide/07-Tokenizer-Encoder.md) |
 | Loss, gradients, optimiseur et validation | [12 — Apprentissage](12-Tuto-Entrainement-Validation-Reprise-Inference.md) | [Autograd](../04-Architecture-Internals/13-Autograd-Gradients.md) |
+| Optimiseurs, moments, scheduler et reprise | [19 — Ajouter un optimiseur](19-Tuto-Ajouter-Optimiseur.md) | [Checkpoints](../02-User-Guide/08-Checkpoints.md) |
+| Reconstruction, réduction et dérivée de loss | [20 — Ajouter une loss](20-Tuto-Ajouter-Loss-Reconstruction.md) | [Autograd](../04-Architecture-Internals/13-Autograd-Gradients.md) |
 | Reprise, checkpoints et inférence | [12 — Apprentissage](12-Tuto-Entrainement-Validation-Reprise-Inference.md) | [Checkpoints](../02-User-Guide/08-Checkpoints.md) |
 | Causal LM, Transformer, T5 et VAE texte | [13 — Familles](13-Tuto-Familles-De-Modeles.md) | [Guide causal](../02-User-Guide/12-Transformer-GPT.md) |
 | Vision, VAEConv, convolutions 2D/3D/4D | [07 — VAEConv](07-Tuto-VAEConv-Sans-Dataset.md) | [13 — Familles](13-Tuto-Familles-De-Modeles.md) |
 | Diffusion, Lumen et conditionnement | [13 — Familles](13-Tuto-Familles-De-Modeles.md) | [Diffusion](../02-User-Guide/13-Diffusion.md) |
-| Viz, Htop, tips, rapports et projection 3D | [14 — Observation](14-Tuto-Viz-Metriques-Diagnostic.md) | [Projection 3D](../02-User-Guide/18-Projection-3D.md) |
+| Viz, Htop, tips et projection 3D | [14 — Observation](14-Tuto-Viz-Metriques-Diagnostic.md) | [Projection 3D](../02-User-Guide/18-Projection-3D.md) |
+| Configuration et extension de HTOP/Viz | [21 — Modifier HTOP/Viz](21-Tuto-Modifier-HTOP-Viz.md) | [14 — Observation](14-Tuto-Viz-Metriques-Diagnostic.md) |
+| Rapports HTML, Markdown, texte et provenance | [22 — Générer et lire un rapport](22-Tuto-Generer-Lire-Rapports.md) | [17 — Automatisation](17-Tuto-Scripting-Exports-Tests-Contribution.md) |
 | RAM, allocator et scratchpads | [15 — Mémoire](15-Tuto-Memoire-Performances-Runtimes.md) | [Gestion mémoire](../02-User-Guide/09-Memory.md) |
 | Planner, calibration, fusion, benchmarks | [15 — Performances](15-Tuto-Memoire-Performances-Runtimes.md) | [Planner](../04-Architecture-Internals/22-Planning.md) |
 | CPU/SIMD, Vulkan, OpenCL, CUDA et ROCm | [15 — Runtimes](15-Tuto-Memoire-Performances-Runtimes.md) | [16 — Compilation](16-Tuto-Compilation-Portabilite-AMP-DDP.md) |
@@ -117,6 +154,7 @@ environnement.
 | Layers et parité numérique | [05 — Opération](05-Tuto-Ajouter-Op.md) | [Contrats des ops](../04-Architecture-Internals/14-Layers-And-Ops.md) |
 | Nouveaux backends et dispatcher | [04 — Runtime](04-Tuto-Modifier-Ou-Ajouter-Runtime.md) | [Développement runtime](../07-Devs/04-Runtime-Development.md) |
 | SafeTensors, RawFolder, DebugJSON et bridges | [17 — Scripting et exports](17-Tuto-Scripting-Exports-Tests-Contribution.md) | [Scripting](../03-API-Reference/00-Scripting-Contract.md) |
+| API de langage et ajout de bridge | [23 — Étendre ou ajouter un bridge](23-Tuto-Etendre-Ajouter-Bridge.md) | [Contrat de scripting](../03-API-Reference/00-Scripting-Contract.md) |
 | MPK expérimental | [09 — Explorer MPK](09-Tuto-Creer-MPK.md) | [Format et limites](../02-User-Guide/15-MPK.md) |
 | Tests, documentation, CI et contribution | [17 — Vérifier et contribuer](17-Tuto-Scripting-Exports-Tests-Contribution.md) | [Contribution](../06-Contributing/01-Contributing.md) |
 
