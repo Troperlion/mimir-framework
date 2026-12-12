@@ -11,7 +11,7 @@ Choisir une architecture, construire le modèle par la Pipeline API, sauvegarder
 ## Étape 1 — Vérifier le registre
 
 ```bash
-./bin/mimir --lua scripts/tools/inspect_architectures.lua -- \
+./bin/mimir --lua scripts/lua/tools/inspect_architectures.lua -- \
   --list basic_mlp --params --layers
 ```
 
@@ -25,7 +25,7 @@ Le registre fournit :
 ## Étape 2 — Construire et sauvegarder
 
 ```bash
-./bin/mimir --lua scripts/templates/template_pipeline_args.lua -- \
+./bin/mimir --lua scripts/lua/templates/template_pipeline_args.lua -- \
   --from-registry \
   --arch basic_mlp \
   --no-train \
@@ -49,7 +49,7 @@ ok, err = Mimir.Serialization.save("/tmp/mimir_mlp_demo.safetensors", "safetenso
 if not ok then error(err) end
 ```
 
-Le module optionnel `scripts/modules/pipeline.lua` reste disponible : son
+Le module optionnel `scripts/lua/modules/pipeline.lua` reste disponible : son
 `pipe:build()` regroupe création, sélection du dtype, allocation et
 initialisation. `pipe:save(path, format?, options?)` et
 `pipe:load(path, format?, options?)` délèguent aux sérialiseurs natifs, dont ONNX
@@ -60,7 +60,7 @@ Lors d’une reprise, il faut charger un checkpoint à la place d’une nouvelle
 ## Étape 3 — Inspecter le résultat
 
 ```bash
-./bin/mimir --lua scripts/tools/analyze_model.lua -- \
+./bin/mimir --lua scripts/lua/tools/analyze_model.lua -- \
   --in /tmp/mimir_mlp_demo.safetensors \
   --graph-format mermaid
 ```
@@ -92,7 +92,7 @@ Le script Lua ne réimplémente pas les convolutions ou l’autograd. Il orchest
 Le mode registry-first part du défaut puis applique les valeurs fournies :
 
 ```bash
-./bin/mimir --lua scripts/templates/template_pipeline_args.lua -- \
+./bin/mimir --lua scripts/lua/templates/template_pipeline_args.lua -- \
   --from-registry \
   --arch transformer \
   --d-model 128 \
@@ -108,7 +108,7 @@ Après chaque modification structurelle, inspecte de nouveau les layers. Deux co
 ## Étape 6 — Vérification automatisée
 
 ```bash
-./bin/mimir --lua scripts/tests/test_serialization_smoke.lua
+./bin/mimir --lua scripts/lua/tests/test_serialization_smoke.lua
 ctest --test-dir build --output-on-failure \
   -R 'RegistryTest|SerializationTest'
 ```

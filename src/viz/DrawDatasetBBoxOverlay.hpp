@@ -3,9 +3,9 @@
 #include "Graphics.hpp"
 
 namespace DatasetBBoxOverlay {
-template<class Target>
-void draw(Target& target, const Boxes& boxes, float x, float y, float w, float h) {
-    for (const auto& box : boxes) {
+template <class Target>
+void draw(Target &target, const Boxes &boxes, float x, float y, float w, float h) {
+    for (const auto &box : boxes) {
         const auto r = displayed(box, x, y, w, h);
         vizgfx::RectangleShape outline(vizgfx::Vector2f(r[2], r[3]));
         outline.setPosition(vizgfx::Vector2f(r[0], r[1]));

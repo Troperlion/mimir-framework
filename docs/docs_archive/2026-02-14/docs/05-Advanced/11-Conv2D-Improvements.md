@@ -73,7 +73,7 @@ out_width = (in_width + 2*padding - dilation*(kernel_size-1) - 1) / stride + 1
 ## Tests
 
 ### Test Unitaire
-Script de test créé : `scripts/test_conv2d_simple.lua`
+Script de test créé : `scripts/lua/test_conv2d_simple.lua`
 
 **Configuration testée :**
 - Input : 8x8x3 (RGB)

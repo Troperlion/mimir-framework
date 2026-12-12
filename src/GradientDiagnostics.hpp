@@ -9,7 +9,7 @@
 // One observation per optimizer update, independent of UI refresh frequency.
 // No gradient scan is requested until a monitor attaches to the model.
 class GradientDiagnostics {
-public:
+  public:
     static constexpr size_t window_size = 256;
     struct Snapshot {
         size_t samples = 0;
@@ -37,11 +37,14 @@ public:
             result.samples = count_;
             for (size_t i = 0; i < count_; ++i) {
                 clipped += clipped_[i];
-                if (std::isfinite(norms_[i])) sorted[finite++] = norms_[i];
-                else ++result.nonfinite;
+                if (std::isfinite(norms_[i]))
+                    sorted[finite++] = norms_[i];
+                else
+                    ++result.nonfinite;
             }
         }
-        if (result.samples) result.clip_rate = 100.0 * clipped / result.samples;
+        if (result.samples)
+            result.clip_rate = 100.0 * clipped / result.samples;
         std::sort(sorted.begin(), sorted.begin() + finite);
         if (finite) {
             result.grad_norm_median = sorted[finite / 2];
@@ -53,7 +56,8 @@ public:
         }
         return result;
     }
-private:
+
+  private:
     std::atomic<bool> requested_{false};
     mutable std::mutex mutex_;
     std::array<double, window_size> norms_{};

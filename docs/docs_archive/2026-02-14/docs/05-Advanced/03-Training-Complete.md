@@ -234,7 +234,7 @@ Le script supporte **3 architectures** :
 
 ### 1. Transformer (Decoder)
 ```bash
-./bin/mimir --lua scripts/train_complete.lua --architecture transformer
+./bin/mimir --lua scripts/lua/train_complete.lua --architecture transformer
 ```
 ```lua
 config = {
@@ -249,7 +249,7 @@ config = {
 
 ### 2. MobileNet
 ```bash
-./bin/mimir --lua scripts/train_complete.lua --architecture mobilenet
+./bin/mimir --lua scripts/lua/train_complete.lua --architecture mobilenet
 ```
 ```lua
 config = {
@@ -261,7 +261,7 @@ config = {
 
 ### 3. ResNet
 ```bash
-./bin/mimir --lua scripts/train_complete.lua --architecture resnet
+./bin/mimir --lua scripts/lua/train_complete.lua --architecture resnet
 ```
 ```lua
 config = {
@@ -286,9 +286,9 @@ config = {
 --batch=16
 
 # Exemples
-./bin/mimir --lua scripts/train_complete.lua --epochs=50
-./bin/mimir --lua scripts/train_complete.lua --architecture=mobilenet --lr=0.001
-./bin/mimir --lua scripts/train_complete.lua --epochs=100 --batch=32
+./bin/mimir --lua scripts/lua/train_complete.lua --epochs=50
+./bin/mimir --lua scripts/lua/train_complete.lua --architecture=mobilenet --lr=0.001
+./bin/mimir --lua scripts/lua/train_complete.lua --epochs=100 --batch=32
 ```
 
 ### Configuration interne

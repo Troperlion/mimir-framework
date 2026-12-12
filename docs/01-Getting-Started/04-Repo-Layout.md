@@ -14,7 +14,10 @@ Repères utiles pour naviguer vite.
 ## Répertoires
 
 - `src/` : moteur C++ (Model, couches, backends, sérialisation et bridges).
-- `scripts/` : workflows, modules, templates et scripts Lua/JS/Rust/C# selon les exemples et bridges disponibles.
+- `scripts/` : workflows et outils classés par langage, puis par usage
+  (`scripts/<langage>/<catégorie>/<nom>`).
+- `ide/` : SDK, stubs, déclarations et intégration des éditeurs.
+- `examples/` : applications et démonstrations autonomes.
 - `docs/` : guides, références API, internals, tutoriels et Doctypes.
 - `docs/docs_archive/` : ancienne documentation conservée à titre historique.
 - `checkpoint/` / `checkpoints/` : checkpoints produits localement.
@@ -41,9 +44,39 @@ les commandes de régénération sont données dans son index.
 
 ## Scripts importants
 
-- Exemples : `scripts/examples/`
-- Entraînement : `scripts/training/`
-- Modules partagés : `scripts/modules/` (args, tokenizer base, resume checkpoint, etc.)
+Choisir d'abord le langage, puis la catégorie :
+
+| Langage | Répertoires et usages |
+| --- | --- |
+| Lua | `scripts/lua/examples/`, `training/`, `inferences/`, `templates/`, `modules/`, `tools/`, `tests/`, `benchmarks/`, `debug/` |
+| JavaScript | `scripts/js/examples/` pour les bridges et `nn.Module`, `scripts/js/tests/` pour leurs contrôles |
+| Python | `scripts/python/tools/`, `tests/`, `benchmarks/`, `dev/`, `docs/`, `colab/`, `ci/`, `modules/` |
+| Bash | `scripts/bash/tools/` et `scripts/bash/training/` |
+| C++ | `scripts/cpp/benchmarks/`, compilé avec les cibles CMake correspondantes |
+| C# | `scripts/csharp/examples/`, exécuté avec `mimir --csharp` |
+| Rust | `scripts/rust/examples/`, exécuté avec `mimir --rust` |
+
+Les manifestes JSON des diagrammes restent à côté de leur générateur dans
+`scripts/python/docs/`. Les README des benchmarks et de l'inférence se trouvent
+dans leurs catégories Lua. Les lanceurs racine `config.sh` et `run_mimir.sh`
+conservent leur emplacement.
+
+Depuis la racine du dépôt :
+
+```bash
+./run_mimir.sh --lua scripts/lua/training/train_lumen_diffusion.lua -- --help
+python3 scripts/python/tools/verify_docs.py
+bash scripts/bash/tools/verify_api_sync.sh
+```
+
+Les scripts ont été déplacés sans wrappers de compatibilité. Mettre à jour les
+commandes personnelles et les appels `dofile` qui utilisaient les anciens
+emplacements. Les arguments et API restent identiques. Les dossiers de données,
+checkpoints et sorties ne font pas partie de cette réorganisation.
+
+Voir le [guide des scripts](../../scripts/README.md), les
+[benchmarks Lua](../../scripts/lua/benchmarks/README.md) et les
+[recettes d'inférence](../../scripts/lua/inferences/README.md).
 
 ## Étapes suivantes
 

@@ -16,7 +16,7 @@ avec séquence cible de sentinelles et décodeur.
 Fournir un corpus UTF-8, puis :
 
 ```sh
-./run_mimir.sh --lua scripts/training/train_t5.lua -- \
+./run_mimir.sh --lua scripts/lua/training/train_t5.lua -- \
   --corpus /chemin/corpus.txt --steps 10000 --seq-len 77 \
   --checkpoint-dir checkpoint/t5
 ```
@@ -34,7 +34,7 @@ la présence de cet état dans ses checkpoints.
 ## Conditionnement de Lumen
 
 ```sh
-./run_mimir.sh --lua scripts/training/train_lumen_diffusion.lua -- \
+./run_mimir.sh --lua scripts/lua/training/train_lumen_diffusion.lua -- \
   --text-conditioning t5 --text-t5-checkpoint checkpoint/t5/final \
   --vae-checkpoint /chemin/vae_conv --dataset /chemin/images
 ```
@@ -51,7 +51,7 @@ l’entrée nommée est `text_ids` et la sortie est `[seq_len, d_model]`, sinon 
 ## Tests
 
 ```sh
-MIMIR_RUNTIME=cpu OMP_NUM_THREADS=1 ./run_mimir.sh --lua scripts/tests/test_t5.lua
+MIMIR_RUNTIME=cpu OMP_NUM_THREADS=1 ./run_mimir.sh --lua scripts/lua/tests/test_t5.lua
 MIMIR_RUNTIME=cpu OMP_NUM_THREADS=1 ctest --test-dir build --output-on-failure \
   -R '^(ModelTest.T5|LuaTest.T5)$'
 ```
@@ -59,5 +59,5 @@ MIMIR_RUNTIME=cpu OMP_NUM_THREADS=1 ctest --test-dir build --output-on-failure \
 Le test natif vérifie aussi le gradient des biais relatifs par différences finies,
 le chargement dans Lumen et la conservation des poids gelés après optimisation.
 Le test complet entraînement/reprise/génération se lance avec
-`python3 scripts/tests/test_lumen_t5.py`.
+`python3 scripts/python/tests/test_lumen_t5.py`.
 Référence architecturale : https://huggingface.co/docs/transformers/model_doc/t5

@@ -7,12 +7,12 @@ GanLatentModel::GanLatentModel() {
     setHasEncoder(true);
 }
 
-void GanLatentModel::buildFromConfig(const Config& cfg) {
+void GanLatentModel::buildFromConfig(const Config &cfg) {
     cfg_ = cfg;
     buildInto(*this, cfg_);
 }
 
-void GanLatentModel::buildInto(Model& model, const Config& cfg) {
+void GanLatentModel::buildInto(Model &model, const Config &cfg) {
     model.getMutableLayers().clear();
     model.setModelName("GanLatentModel");
     model.modelConfig["type"] = "gan_latent";
@@ -37,7 +37,7 @@ void GanLatentModel::buildInto(Model& model, const Config& cfg) {
     model.modelConfig["output_dim"] = latent_dim;
 
     model.push("gan/raw_in", "Identity", 0);
-    if (auto* L = model.getLayerByName("gan/raw_in")) {
+    if (auto *L = model.getLayerByName("gan/raw_in")) {
         L->inputs = {"__input__"};
         L->output = "gan/in";
     }
@@ -49,8 +49,9 @@ void GanLatentModel::buildInto(Model& model, const Config& cfg) {
         const std::string drop = "gan/drop" + std::to_string(i + 1);
 
         model.push(fc, "Linear",
-                   static_cast<size_t>((i == 0 ? in_dim : hidden)) * static_cast<size_t>(hidden) + static_cast<size_t>(hidden));
-        if (auto* L = model.getLayerByName(fc)) {
+                   static_cast<size_t>((i == 0 ? in_dim : hidden)) * static_cast<size_t>(hidden) +
+                       static_cast<size_t>(hidden));
+        if (auto *L = model.getLayerByName(fc)) {
             L->inputs = {cur};
             L->output = fc + "/out";
             L->in_features = (i == 0 ? in_dim : hidden);
@@ -59,7 +60,7 @@ void GanLatentModel::buildInto(Model& model, const Config& cfg) {
         }
 
         model.push(act, "GELU", 0);
-        if (auto* L = model.getLayerByName(act)) {
+        if (auto *L = model.getLayerByName(act)) {
             L->inputs = {fc + "/out"};
             L->output = act + "/out";
         }
@@ -68,7 +69,7 @@ void GanLatentModel::buildInto(Model& model, const Config& cfg) {
 
         if (dropout > 0.0f) {
             model.push(drop, "Dropout", 0);
-            if (auto* L = model.getLayerByName(drop)) {
+            if (auto *L = model.getLayerByName(drop)) {
                 L->inputs = {cur};
                 L->output = drop + "/out";
                 L->dropout_p = dropout;
@@ -78,8 +79,9 @@ void GanLatentModel::buildInto(Model& model, const Config& cfg) {
     }
 
     model.push("gan/out", "Linear",
-               static_cast<size_t>(hidden) * static_cast<size_t>(latent_dim) + static_cast<size_t>(latent_dim));
-    if (auto* L = model.getLayerByName("gan/out")) {
+               static_cast<size_t>(hidden) * static_cast<size_t>(latent_dim) +
+                   static_cast<size_t>(latent_dim));
+    if (auto *L = model.getLayerByName("gan/out")) {
         L->inputs = {cur};
         L->output = "x";
         L->in_features = hidden;

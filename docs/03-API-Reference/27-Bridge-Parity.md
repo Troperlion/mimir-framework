@@ -117,8 +117,8 @@ Le mode `--conf` accepte une section `rest`, `run.rest` ou une tâche contenant
 ## Génération et vérification
 
 ```sh
-python3 scripts/tools/generate_ide_helpers.py --binary ./bin/mimir
-python3 scripts/tools/generate_ide_helpers.py --binary ./bin/mimir --check
+python3 scripts/python/tools/generate_ide_helpers.py --binary ./bin/mimir
+python3 scripts/python/tools/generate_ide_helpers.py --binary ./bin/mimir --check
 ctest --test-dir build --output-on-failure -R '^BridgeTest\.'
 cargo test --offline --all-targets --manifest-path ide/rust/Cargo.toml
 dotnet build ide/csharp/Mimir.csproj --configfile ide/csharp/NuGet.Config

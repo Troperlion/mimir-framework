@@ -62,9 +62,14 @@ int main() {
     TASSERT_TRUE(original_next.lr_scale == restored_next.lr_scale);
     TASSERT_TRUE(original_next.kl_beta == restored_next.kl_beta);
     TASSERT_TRUE(original_next.relative_change == restored_next.relative_change);
-    auto invalid = restored.state();invalid.lr_scale = std::numeric_limits<float>::infinity();
+    auto invalid = restored.state();
+    invalid.lr_scale = std::numeric_limits<float>::infinity();
     bool rejected = false;
-    try { restored.restore(invalid); } catch (const std::invalid_argument&) { rejected = true; }
+    try {
+        restored.restore(invalid);
+    } catch (const std::invalid_argument &) {
+        rejected = true;
+    }
     TASSERT_TRUE(rejected);
     VaeValidationFeedback initial(config);
     restored.restore(initial.state());

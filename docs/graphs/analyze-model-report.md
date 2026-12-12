@@ -1,13 +1,13 @@
 # Exemple de sortie - analyze_model.lua
 
 Cette page montre la forme d'un rapport produit par
-`scripts/tools/analyze_model.lua`. Il s'agit d'un exemple, pas d'une référence
+`scripts/lua/tools/analyze_model.lua`. Il s'agit d'un exemple, pas d'une référence
 normative : les valeurs dépendent du checkpoint analysé et de sa configuration.
 
 Commande :
 
 ```bash
-lua scripts/tools/analyze_model.lua --in checkpoint/vae_conv-generique/epoch_0020-final --all true --graph-format mermaid
+lua scripts/lua/tools/analyze_model.lua --in checkpoint/vae_conv-generique/epoch_0020-final --all true --graph-format mermaid
 ```
 
 Sortie exemple :

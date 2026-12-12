@@ -85,12 +85,12 @@ Aucun changement breaking. La structure des scripts a changé:
 
 **Ancien**:
 ```bash
-./bin/mimir scripts/test_lua_api.lua
+./bin/mimir scripts/lua/test_lua_api.lua
 ```
 
 **Nouveau**:
 ```bash
-./bin/mimir scripts/tests/test_lua_api.lua
+./bin/mimir scripts/lua/tests/test_lua_api.lua
 ```
 
 ## ✅ Validation

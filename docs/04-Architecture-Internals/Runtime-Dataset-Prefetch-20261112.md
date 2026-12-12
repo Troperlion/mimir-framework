@@ -140,9 +140,9 @@ Dans un build déjà configuré avec `MIMIR_ENABLE_TESTS=ON` :
 ```sh
 cmake --build build --target mimir mimir_bench_dataset_prefetch FrameworkTest.DatasetPrefetch -j2
 ctest --test-dir build -R 'FrameworkTest.Dataset(Prefetch|RGB|Symlinks|Annotations)|LuaTest.Dataset(Prefetch|TrainingPrefetch)' --output-on-failure
-python3 scripts/tests/test_dataset_training_prefetch.py --binary build/bin/mimir
+python3 scripts/python/tests/test_dataset_training_prefetch.py --binary build/bin/mimir
 MIMIR_DATASET_PREFETCH=3 MIMIR_DISABLE_ROCM=1 OMP_NUM_THREADS=1 \
-  MIMIR_TEST_BINARY="$PWD/build/bin/mimir" python3 scripts/tests/test_lumen_checkpoint_resume.py
+  MIMIR_TEST_BINARY="$PWD/build/bin/mimir" python3 scripts/python/tests/test_lumen_checkpoint_resume.py
 ```
 
 Pour la mesure, répéter les deux appels et inverser leur ordre entre séries :

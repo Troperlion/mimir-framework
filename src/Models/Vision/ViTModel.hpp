@@ -8,9 +8,9 @@
 // Output: float[output_dim]
 
 class ViTModel : public Model {
-public:
+  public:
     struct Config {
-        int num_tokens = 197;  // 1 + num_patches
+        int num_tokens = 197; // 1 + num_patches
         int d_model = 128;
         int num_layers = 4;
         int num_heads = 4;
@@ -20,11 +20,11 @@ public:
     };
 
     ViTModel();
-    void buildFromConfig(const Config& cfg);
-    const Config& getConfig() const { return cfg_; }
+    void buildFromConfig(const Config &cfg);
+    const Config &getConfig() const { return cfg_; }
 
-    static void buildInto(Model& model, const Config& cfg);
+    static void buildInto(Model &model, const Config &cfg);
 
-private:
+  private:
     Config cfg_;
 };

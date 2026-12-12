@@ -87,13 +87,13 @@ Mimir::Serialization::load(model, "model.safetensors");
 ## Tests recommandés
 ```bash
 # Vérifier que la sérialisation fonctionne
-./scripts/tests/test_serialization.sh
+./scripts/bash/tests/test_serialization.sh
 
 # Tester le chargement de modèles existants
 ./bin/mimir --load model.safetensors
 
 # Benchmark de performance
-./scripts/benchmarks/run_all.sh
+./scripts/bash/benchmarks/run_all.sh
 ```
 
 ## Statut

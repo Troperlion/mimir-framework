@@ -11,7 +11,7 @@ Cette page explique **comment écrire** et **comment exécuter** des scripts Lua
 ### Exécution simple
 
 ```bash
-./bin/mimir --lua scripts/examples/example_simple.lua
+./bin/mimir --lua scripts/lua/examples/example_simple.lua
 ```
 
 ### Passer des arguments à un script
@@ -21,7 +21,7 @@ Le binaire passe tous les arguments situés **après** le chemin du script dans 
 Convention recommandée:
 
 ```bash
-./bin/mimir --lua scripts/modules/api_ws_server.lua -- --host 127.0.0.1 --port 8088
+./bin/mimir --lua scripts/lua/modules/api_ws_server.lua -- --host 127.0.0.1 --port 8088
 ```
 
 Le séparateur `--` est optionnel, mais il aide à distinguer:
@@ -30,14 +30,14 @@ Le séparateur `--` est optionnel, mais il aide à distinguer:
 
 ---
 
-## Parser des flags (`scripts/modules/args.lua`)
+## Parser des flags (`scripts/lua/modules/args.lua`)
 
-Un parseur de flags minimal est disponible: `scripts/modules/args.lua`.
+Un parseur de flags minimal est disponible: `scripts/lua/modules/args.lua`.
 
 Exemple d'usage:
 
 ```lua
-local Args = dofile("scripts/modules/args.lua")
+local Args = dofile("scripts/lua/modules/args.lua")
 local opts, pos = Args.parse(arg)
 
 local epochs = Args.get_int(opts, "epochs", 10)

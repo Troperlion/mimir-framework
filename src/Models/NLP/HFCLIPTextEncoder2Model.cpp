@@ -7,12 +7,12 @@ HFCLIPTextEncoder2Model::HFCLIPTextEncoder2Model() {
     setHasEncoder(false);
 }
 
-void HFCLIPTextEncoder2Model::buildFromConfig(const Config& cfg) {
+void HFCLIPTextEncoder2Model::buildFromConfig(const Config &cfg) {
     cfg_ = cfg;
     buildInto(*this, cfg_);
 }
 
-void HFCLIPTextEncoder2Model::buildInto(Model& model, const Config& cfg) {
+void HFCLIPTextEncoder2Model::buildInto(Model &model, const Config &cfg) {
     model.getMutableLayers().clear();
     model.setModelName("HFCLIPTextEncoder2Model");
     model.modelConfig["type"] = "hf_clip_text_encoder_2";
@@ -42,8 +42,9 @@ void HFCLIPTextEncoder2Model::buildInto(Model& model, const Config& cfg) {
     model.modelConfig["logit_scale_dim"] = include_logit_scale ? 1 : 0;
     model.modelConfig["output_dim"] = seq_len * d_model + proj_dim + (include_logit_scale ? 1 : 0);
 
-    model.push("sdxl/text_encoder_2/tok_emb", "Embedding", static_cast<size_t>(vocab) * static_cast<size_t>(d_model));
-    if (auto* E = model.getLayerByName("sdxl/text_encoder_2/tok_emb")) {
+    model.push("sdxl/text_encoder_2/tok_emb", "Embedding",
+               static_cast<size_t>(vocab) * static_cast<size_t>(d_model));
+    if (auto *E = model.getLayerByName("sdxl/text_encoder_2/tok_emb")) {
         E->inputs = {"__input__"};
         E->output = "sdxl/text_encoder_2/tok_emb_out";
         E->vocab_size = vocab;
@@ -52,27 +53,29 @@ void HFCLIPTextEncoder2Model::buildInto(Model& model, const Config& cfg) {
         E->seq_len = seq_len;
     }
 
-    model.push("conditioner.embedders.1.model.positional_embedding", "Constant", static_cast<size_t>(seq_len) * static_cast<size_t>(d_model));
-    if (auto* C = model.getLayerByName("conditioner.embedders.1.model.positional_embedding")) {
+    model.push("conditioner.embedders.1.model.positional_embedding", "Constant",
+               static_cast<size_t>(seq_len) * static_cast<size_t>(d_model));
+    if (auto *C = model.getLayerByName("conditioner.embedders.1.model.positional_embedding")) {
         C->inputs = {};
         C->output = "sdxl/text_encoder_2/pos_emb";
     }
 
     model.push("sdxl/text_encoder_2/add_pos", "Add", 0);
-    if (auto* A = model.getLayerByName("sdxl/text_encoder_2/add_pos")) {
+    if (auto *A = model.getLayerByName("sdxl/text_encoder_2/add_pos")) {
         A->inputs = {"sdxl/text_encoder_2/tok_emb_out", "sdxl/text_encoder_2/pos_emb"};
         A->output = "sdxl/text_encoder_2/in";
     }
 
     std::string x = "sdxl/text_encoder_2/in";
-    const size_t attn_params = static_cast<size_t>(4) * static_cast<size_t>(d_model) * static_cast<size_t>(d_model)
-                             + static_cast<size_t>(4) * static_cast<size_t>(d_model);
+    const size_t attn_params =
+        static_cast<size_t>(4) * static_cast<size_t>(d_model) * static_cast<size_t>(d_model) +
+        static_cast<size_t>(4) * static_cast<size_t>(d_model);
 
     for (int i = 0; i < layers; ++i) {
         const std::string p = "sdxl/text_encoder_2/block" + std::to_string(i + 1);
 
         model.push(p + "/ln1", "LayerNorm", static_cast<size_t>(2) * static_cast<size_t>(d_model));
-        if (auto* L = model.getLayerByName(p + "/ln1")) {
+        if (auto *L = model.getLayerByName(p + "/ln1")) {
             L->inputs = {x};
             L->output = p + "/ln1_out";
             L->affine = true;
@@ -82,7 +85,7 @@ void HFCLIPTextEncoder2Model::buildInto(Model& model, const Config& cfg) {
         }
 
         model.push(p + "/self_attn", "MultiHeadAttention", attn_params);
-        if (auto* L = model.getLayerByName(p + "/self_attn")) {
+        if (auto *L = model.getLayerByName(p + "/self_attn")) {
             L->inputs = {p + "/ln1_out"};
             L->output = p + "/self_attn_out";
             L->seq_len = seq_len;
@@ -92,13 +95,13 @@ void HFCLIPTextEncoder2Model::buildInto(Model& model, const Config& cfg) {
         }
 
         model.push(p + "/add1", "Add", 0);
-        if (auto* L = model.getLayerByName(p + "/add1")) {
+        if (auto *L = model.getLayerByName(p + "/add1")) {
             L->inputs = {x, p + "/self_attn_out"};
             L->output = p + "/res1";
         }
 
         model.push(p + "/ln2", "LayerNorm", static_cast<size_t>(2) * static_cast<size_t>(d_model));
-        if (auto* L = model.getLayerByName(p + "/ln2")) {
+        if (auto *L = model.getLayerByName(p + "/ln2")) {
             L->inputs = {p + "/res1"};
             L->output = p + "/ln2_out";
             L->affine = true;
@@ -107,8 +110,10 @@ void HFCLIPTextEncoder2Model::buildInto(Model& model, const Config& cfg) {
             L->in_features = d_model;
         }
 
-        model.push(p + "/mlp_fc1", "Linear", static_cast<size_t>(d_model) * static_cast<size_t>(mlp_hidden) + static_cast<size_t>(mlp_hidden));
-        if (auto* L = model.getLayerByName(p + "/mlp_fc1")) {
+        model.push(p + "/mlp_fc1", "Linear",
+                   static_cast<size_t>(d_model) * static_cast<size_t>(mlp_hidden) +
+                       static_cast<size_t>(mlp_hidden));
+        if (auto *L = model.getLayerByName(p + "/mlp_fc1")) {
             L->inputs = {p + "/ln2_out"};
             L->output = p + "/mlp_h";
             L->seq_len = seq_len;
@@ -118,13 +123,15 @@ void HFCLIPTextEncoder2Model::buildInto(Model& model, const Config& cfg) {
         }
 
         model.push(p + "/mlp_act", "GELU", 0);
-        if (auto* L = model.getLayerByName(p + "/mlp_act")) {
+        if (auto *L = model.getLayerByName(p + "/mlp_act")) {
             L->inputs = {p + "/mlp_h"};
             L->output = p + "/mlp_h_act";
         }
 
-        model.push(p + "/mlp_fc2", "Linear", static_cast<size_t>(mlp_hidden) * static_cast<size_t>(d_model) + static_cast<size_t>(d_model));
-        if (auto* L = model.getLayerByName(p + "/mlp_fc2")) {
+        model.push(p + "/mlp_fc2", "Linear",
+                   static_cast<size_t>(mlp_hidden) * static_cast<size_t>(d_model) +
+                       static_cast<size_t>(d_model));
+        if (auto *L = model.getLayerByName(p + "/mlp_fc2")) {
             L->inputs = {p + "/mlp_h_act"};
             L->output = p + "/mlp_out";
             L->seq_len = seq_len;
@@ -134,7 +141,7 @@ void HFCLIPTextEncoder2Model::buildInto(Model& model, const Config& cfg) {
         }
 
         model.push(p + "/add2", "Add", 0);
-        if (auto* L = model.getLayerByName(p + "/add2")) {
+        if (auto *L = model.getLayerByName(p + "/add2")) {
             L->inputs = {p + "/res1", p + "/mlp_out"};
             L->output = p + "/out";
         }
@@ -142,8 +149,9 @@ void HFCLIPTextEncoder2Model::buildInto(Model& model, const Config& cfg) {
         x = p + "/out";
     }
 
-    model.push("sdxl/text_encoder_2/final_ln", "LayerNorm", static_cast<size_t>(2) * static_cast<size_t>(d_model));
-    if (auto* L = model.getLayerByName("sdxl/text_encoder_2/final_ln")) {
+    model.push("sdxl/text_encoder_2/final_ln", "LayerNorm",
+               static_cast<size_t>(2) * static_cast<size_t>(d_model));
+    if (auto *L = model.getLayerByName("sdxl/text_encoder_2/final_ln")) {
         L->inputs = {x};
         L->output = "sdxl/text_encoder_2/seq_out";
         L->affine = true;
@@ -153,15 +161,16 @@ void HFCLIPTextEncoder2Model::buildInto(Model& model, const Config& cfg) {
     }
 
     model.push("sdxl/text_encoder_2/pool", "TokenMeanPool", 0);
-    if (auto* P = model.getLayerByName("sdxl/text_encoder_2/pool")) {
+    if (auto *P = model.getLayerByName("sdxl/text_encoder_2/pool")) {
         P->inputs = {"sdxl/text_encoder_2/seq_out"};
         P->output = "sdxl/text_encoder_2/pooled";
         P->seq_len = seq_len;
         P->embed_dim = d_model;
     }
 
-    model.push("conditioner.embedders.1.model.text_projection", "Linear", static_cast<size_t>(d_model) * static_cast<size_t>(proj_dim));
-    if (auto* L = model.getLayerByName("conditioner.embedders.1.model.text_projection")) {
+    model.push("conditioner.embedders.1.model.text_projection", "Linear",
+               static_cast<size_t>(d_model) * static_cast<size_t>(proj_dim));
+    if (auto *L = model.getLayerByName("conditioner.embedders.1.model.text_projection")) {
         L->inputs = {"sdxl/text_encoder_2/pooled"};
         L->output = "sdxl/text_encoder_2/pooled_proj";
         L->in_features = d_model;
@@ -171,19 +180,20 @@ void HFCLIPTextEncoder2Model::buildInto(Model& model, const Config& cfg) {
 
     if (include_logit_scale) {
         model.push("conditioner.embedders.1.model.logit_scale", "Constant", 1);
-        if (auto* C = model.getLayerByName("conditioner.embedders.1.model.logit_scale")) {
+        if (auto *C = model.getLayerByName("conditioner.embedders.1.model.logit_scale")) {
             C->inputs = {};
             C->output = "sdxl/text_encoder_2/logit_scale";
         }
         model.push("sdxl/text_encoder_2/out", "Concat", 0);
-        if (auto* L = model.getLayerByName("sdxl/text_encoder_2/out")) {
-            L->inputs = {"sdxl/text_encoder_2/seq_out", "sdxl/text_encoder_2/pooled_proj", "sdxl/text_encoder_2/logit_scale"};
+        if (auto *L = model.getLayerByName("sdxl/text_encoder_2/out")) {
+            L->inputs = {"sdxl/text_encoder_2/seq_out", "sdxl/text_encoder_2/pooled_proj",
+                         "sdxl/text_encoder_2/logit_scale"};
             L->output = "x";
             L->concat_axis = 0;
         }
     } else {
         model.push("sdxl/text_encoder_2/out", "Concat", 0);
-        if (auto* L = model.getLayerByName("sdxl/text_encoder_2/out")) {
+        if (auto *L = model.getLayerByName("sdxl/text_encoder_2/out")) {
             L->inputs = {"sdxl/text_encoder_2/seq_out", "sdxl/text_encoder_2/pooled_proj"};
             L->output = "x";
             L->concat_axis = 0;

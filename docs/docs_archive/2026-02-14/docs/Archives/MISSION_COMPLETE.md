@@ -172,7 +172,7 @@ Output: 57600 valeurs (20×60×60)
 ### 3. Nouveaux Fichiers
 - ✅ `src/LayerTypes.hpp` (489 lignes) - Enum system
 - ✅ `src/LayerOps.hpp` (642 lignes) - Implementations
-- ✅ `scripts/tests/test_clean_system.lua` - Tests
+- ✅ `scripts/lua/tests/test_clean_system.lua` - Tests
 - ✅ `docs/CLEANUP_COMPLETE.md` - Documentation
 - ✅ `docs/HOWTO_ADD_LAYER.md` - Guide développeur
 - ✅ `docs/LAYERS_REFERENCE.md` - Référence complète
@@ -195,7 +195,7 @@ $ make clean && make -j4
 
 ### Exécution Tests
 ```bash
-$ ./bin/mimir --lua scripts/tests/test_clean_system.lua
+$ ./bin/mimir --lua scripts/lua/tests/test_clean_system.lua
 ...
 ✅ Tous les tests réussis!
 ✨ Ancienne structure nettoyée! Nouveau système opérationnel! ✨
@@ -309,7 +309,7 @@ $ ./bin/mimir --lua scripts/tests/test_clean_system.lua
 - [src/Model.cpp](../../src/Model.cpp) - Switch/case dispatch (lignes 1793-2067)
 
 ### Tests
-- [scripts/tests/test_clean_system.lua](../../scripts/tests/test_clean_system.lua) - Tests de validation
+- [scripts/lua/tests/test_clean_system.lua](../../scripts/lua/tests/test_clean_system.lua) - Tests de validation
 
 ---
 

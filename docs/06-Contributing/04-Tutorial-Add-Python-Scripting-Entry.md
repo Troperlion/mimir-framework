@@ -148,7 +148,7 @@ Recommandation : réutiliser les noms canoniques définis dans `ScriptingContext
 
 Créer un script de test, exemple :
 
-- `scripts/tests/test_python_entry_smoke.py`
+- `scripts/python/tests/test_python_entry_smoke.py`
 
 Exemple de scénario :
 
@@ -160,7 +160,7 @@ Exemple de scénario :
 Commande attendue :
 
 ```bash
-./bin/mimir --python scripts/tests/test_python_entry_smoke.py -- --dry-run
+./bin/mimir --python scripts/python/tests/test_python_entry_smoke.py -- --dry-run
 ```
 
 ## 7. Plan d'implémentation incrémental

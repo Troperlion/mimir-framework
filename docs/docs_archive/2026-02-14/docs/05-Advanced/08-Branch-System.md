@@ -141,7 +141,7 @@ Documentation complète incluant :
 
 ### 7. Script de Démonstration
 
-#### `scripts/demo_branches.lua`
+#### `scripts/lua/demo_branches.lua`
 Script Lua démontrant :
 - Construction de blocks ResNet avec connexions résiduelles
 - Blocks DenseNet avec skip connections
@@ -251,7 +251,7 @@ auto grads = model.backwardPass(loss_grad);
 2. `src/Model.hpp` - Déclarations des méthodes de branche
 3. `src/Model.cpp` - Implémentation des opérations de branche
 4. `docs/BRANCH_OPERATIONS.md` - Documentation complète (nouveau)
-5. `scripts/demo_branches.lua` - Script de démonstration (nouveau)
+5. `scripts/lua/demo_branches.lua` - Script de démonstration (nouveau)
 
 ## Conclusion
 

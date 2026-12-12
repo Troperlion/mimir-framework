@@ -3,21 +3,19 @@
 #include <algorithm>
 #include <stdexcept>
 
-static inline int conv_out(int in, int k, int s, int p) {
-    return (in + 2 * p - k) / s + 1;
-}
+static inline int conv_out(int in, int k, int s, int p) { return (in + 2 * p - k) / s + 1; }
 
 PatchDiscriminatorModel::PatchDiscriminatorModel() {
     setModelName("PatchDiscriminatorModel");
     setHasEncoder(false);
 }
 
-void PatchDiscriminatorModel::buildFromConfig(const Config& cfg) {
+void PatchDiscriminatorModel::buildFromConfig(const Config &cfg) {
     cfg_ = cfg;
     buildInto(*this, cfg_);
 }
 
-void PatchDiscriminatorModel::buildInto(Model& model, const Config& cfg) {
+void PatchDiscriminatorModel::buildInto(Model &model, const Config &cfg) {
     model.getMutableLayers().clear();
     model.setModelName("PatchDiscriminatorModel");
     model.modelConfig["type"] = "patch_discriminator";
@@ -38,45 +36,40 @@ void PatchDiscriminatorModel::buildInto(Model& model, const Config& cfg) {
     model.modelConfig["input_dim"] = image_dim;
 
     auto sat_mul = [](size_t a, size_t b) -> size_t {
-        if (a == 0 || b == 0) return 0;
-        if (a > (static_cast<size_t>(-1) / b)) return static_cast<size_t>(-1);
+        if (a == 0 || b == 0)
+            return 0;
+        if (a > (static_cast<size_t>(-1) / b))
+            return static_cast<size_t>(-1);
         return a * b;
     };
 
     // Input vector -> HWC -> CHW
     model.push("patch_disc/raw_in", "Identity", 0);
-    if (auto* L = model.getLayerByName("patch_disc/raw_in")) {
+    if (auto *L = model.getLayerByName("patch_disc/raw_in")) {
         L->inputs = {"__input__"};
         L->output = "patch_disc/in_vec";
     }
     model.push("patch_disc/in_reshape", "Reshape", 0);
-    if (auto* R = model.getLayerByName("patch_disc/in_reshape")) {
+    if (auto *R = model.getLayerByName("patch_disc/in_reshape")) {
         R->inputs = {"patch_disc/in_vec"};
         R->output = "patch_disc/in_hwc";
         R->target_shape = {H, W, C};
     }
     model.push("patch_disc/in_to_chw", "Permute", 0);
-    if (auto* P = model.getLayerByName("patch_disc/in_to_chw")) {
+    if (auto *P = model.getLayerByName("patch_disc/in_to_chw")) {
         P->inputs = {"patch_disc/in_hwc"};
         P->output = "patch_disc/in_chw";
         P->shape = {H, W, C};
         P->permute_dims = {2, 0, 1};
     }
 
-    auto conv_act = [&](const std::string& name,
-                        const std::string& in,
-                        const std::string& out,
-                        int in_c,
-                        int out_c,
-                        int in_h,
-                        int in_w,
-                        int k,
-                        int s,
-                        int p,
-                        bool act) {
+    auto conv_act = [&](const std::string &name, const std::string &in, const std::string &out,
+                        int in_c, int out_c, int in_h, int in_w, int k, int s, int p, bool act) {
         model.push(name, "Conv2d",
-                   sat_mul(static_cast<size_t>(out_c), sat_mul(static_cast<size_t>(in_c), sat_mul(static_cast<size_t>(k), static_cast<size_t>(k)))));
-        if (auto* L = model.getLayerByName(name)) {
+                   sat_mul(static_cast<size_t>(out_c),
+                           sat_mul(static_cast<size_t>(in_c),
+                                   sat_mul(static_cast<size_t>(k), static_cast<size_t>(k)))));
+        if (auto *L = model.getLayerByName(name)) {
             L->inputs = {in};
             L->output = out;
             L->in_channels = in_c;
@@ -91,7 +84,7 @@ void PatchDiscriminatorModel::buildInto(Model& model, const Config& cfg) {
         std::string y = out;
         if (act) {
             model.push(name + "/act", "LeakyReLU", 0);
-            if (auto* A = model.getLayerByName(name + "/act")) {
+            if (auto *A = model.getLayerByName(name + "/act")) {
                 A->inputs = {out};
                 A->output = out + "_act";
                 A->alpha = 0.2f;
@@ -122,11 +115,14 @@ void PatchDiscriminatorModel::buildInto(Model& model, const Config& cfg) {
     }
 
     // Head: stride 1
-    x = conv_act("patch_disc/head", x, "patch_disc/head_y", cur_c, cur_c, cur_h, cur_w, 3, 1, 1, true);
+    x = conv_act("patch_disc/head", x, "patch_disc/head_y", cur_c, cur_c, cur_h, cur_w, 3, 1, 1,
+                 true);
 
     model.push("patch_disc/out_conv", "Conv2d",
-               sat_mul(static_cast<size_t>(1), sat_mul(static_cast<size_t>(cur_c), sat_mul(static_cast<size_t>(3), static_cast<size_t>(3)))));
-    if (auto* L = model.getLayerByName("patch_disc/out_conv")) {
+               sat_mul(static_cast<size_t>(1),
+                       sat_mul(static_cast<size_t>(cur_c),
+                               sat_mul(static_cast<size_t>(3), static_cast<size_t>(3)))));
+    if (auto *L = model.getLayerByName("patch_disc/out_conv")) {
         L->inputs = {x};
         L->output = "patch_disc/logits";
         L->in_channels = cur_c;
@@ -141,7 +137,7 @@ void PatchDiscriminatorModel::buildInto(Model& model, const Config& cfg) {
 
     // Flatten to vector
     model.push("patch_disc/flat", "Flatten", 0);
-    if (auto* F = model.getLayerByName("patch_disc/flat")) {
+    if (auto *F = model.getLayerByName("patch_disc/flat")) {
         F->inputs = {"patch_disc/logits"};
         F->output = "x";
     }

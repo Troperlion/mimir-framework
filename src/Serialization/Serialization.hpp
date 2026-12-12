@@ -21,10 +21,10 @@ namespace fs = std::filesystem;
 // ============================================================================
 
 enum class CheckpointFormat {
-    SafeTensors,    // SafeTensors spec-compliant single-file format
-    RawFolder,      // Human-readable folder with JSON manifests
-    DebugJson,      // Debug JSON dump (not for production)
-    Onnx            // ONNX inference graph (supported operators only)
+    SafeTensors, // SafeTensors spec-compliant single-file format
+    RawFolder,   // Human-readable folder with JSON manifests
+    DebugJson,   // Debug JSON dump (not for production)
+    Onnx         // ONNX inference graph (supported operators only)
 };
 
 enum class DType {
@@ -49,10 +49,10 @@ struct SaveOptions {
     bool save_tokenizer = true;
     bool save_encoder = true;
     bool save_dataset_info = false;
-    size_t debug_max_values = 100;  // For DebugJson format (legacy)
+    size_t debug_max_values = 100; // For DebugJson format (legacy)
     bool include_git_info = true;
-    std::string custom_metadata;    // Optional custom JSON metadata
-    
+    std::string custom_metadata; // Optional custom JSON metadata
+
     // Enhanced DebugJson options (v1.1.0)
     bool include_gradients = false;
     bool include_optimizer_state = false;
@@ -68,9 +68,10 @@ struct LoadOptions {
     bool load_optimizer = false;
     bool load_tokenizer = true;
     bool load_encoder = true;
-    bool strict_mode = true;        // Fail on missing tensors
+    bool strict_mode = true; // Fail on missing tensors
     bool validate_checksums = true;
-    std::string mapping_json;       // Optional JSON mapping for external tensor names -> Mimir executable layers
+    std::string
+        mapping_json; // Optional JSON mapping for external tensor names -> Mimir executable layers
 
     // When checkpoints include architecture/config metadata, callers sometimes
     // want to load ONLY weights into an already-constructed model (e.g. load a
@@ -80,7 +81,7 @@ struct LoadOptions {
     // Preserve caller-built layer topology when importing only matching weights.
     // Empty graphs still reconstruct their required checkpoint metadata.
     bool load_layer_metadata = true;
-    bool metadata_only = false;     // Load architecture/config without tensors or auxiliary state
+    bool metadata_only = false; // Load architecture/config without tensors or auxiliary state
 };
 
 // ============================================================================
@@ -92,8 +93,8 @@ struct TensorInfo {
     DType dtype;
     std::vector<size_t> shape;
     size_t byte_size;
-    size_t data_offset;  // For SafeTensors format
-    std::string checksum;  // xxhash64 or sha256
+    size_t data_offset;   // For SafeTensors format
+    std::string checksum; // xxhash64 or sha256
 };
 
 // ============================================================================
@@ -109,12 +110,8 @@ struct TensorInfo {
  * @param error Optional error message output
  * @return true if successful, false otherwise
  */
-bool save_checkpoint(
-    Model& model,
-    const std::string& path,
-    const SaveOptions& options,
-    std::string* error = nullptr
-);
+bool save_checkpoint(Model &model, const std::string &path, const SaveOptions &options,
+                     std::string *error = nullptr);
 
 /**
  * Load a model checkpoint from disk.
@@ -125,12 +122,8 @@ bool save_checkpoint(
  * @param error Optional error message output
  * @return true if successful, false otherwise
  */
-bool load_checkpoint(
-    Model& model,
-    const std::string& path,
-    const LoadOptions& options,
-    std::string* error = nullptr
-);
+bool load_checkpoint(Model &model, const std::string &path, const LoadOptions &options,
+                     std::string *error = nullptr);
 
 // ============================================================================
 // Utility Functions
@@ -144,7 +137,7 @@ std::string dtype_to_string(DType dtype);
 /**
  * Parse dtype from string.
  */
-DType string_to_dtype(const std::string& str);
+DType string_to_dtype(const std::string &str);
 
 /**
  * Get size in bytes for a dtype.
@@ -154,7 +147,7 @@ size_t dtype_size(DType dtype);
 /**
  * Detect format from path.
  */
-CheckpointFormat detect_format(const std::string& path);
+CheckpointFormat detect_format(const std::string &path);
 
 /**
  * Get version string.

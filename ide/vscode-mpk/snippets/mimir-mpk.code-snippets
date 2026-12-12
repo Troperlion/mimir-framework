@@ -4,7 +4,7 @@
     "description": "Crée le squelette d'une source MPK moderne.",
     "body": [
       "# MPK - Mimir Package Template",
-      "# Source pseudocode lisible; compiler avec scripts/tools/compile_mpk.lua.",
+      "# Source pseudocode lisible; compiler avec scripts/lua/tools/compile_mpk.lua.",
       "",
       "map mpk = []",
       "mpk.set(\"container\", \"pseudocode\")",

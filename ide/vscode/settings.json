@@ -2,6 +2,15 @@
   "rust-analyzer.linkedProjects": [
     "ide/rust/Cargo.toml"
   ],
+  "prettier.prettierPath": "./node_modules/prettier",
+  "[c]": {
+    "editor.defaultFormatter": "esbenp.prettier-vscode",
+    "editor.formatOnSave": true
+  },
+  "[cpp]": {
+    "editor.defaultFormatter": "esbenp.prettier-vscode",
+    "editor.formatOnSave": true
+  },
   "Lua.runtime.version": "Lua 5.3",
   "Lua.runtime.path": [
     "?.lua",

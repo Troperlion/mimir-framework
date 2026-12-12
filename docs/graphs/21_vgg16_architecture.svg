@@ -1,7 +1,7 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1200" height="1230" viewBox="0 0 1200 1230" role="img" aria-labelledby="title desc">
 <title id="title">VGG16 : variante native configurable</title>
 <desc id="desc">VGG16Model dérive de Model. Les cinq blocs utilisent deux, deux, trois, trois puis trois convolutions de base avec LayerNorm sans paramètres et ReLU, suivies chacune d’une réduction par convolution stride 2. Une agrégation spatiale globale alimente deux couches denses GELU puis une projection vers les logits. La largeur de base et la tête sont configurables. Sources : src/Models/Vision/CNN/VGG16Model.hpp, src/Models/Vision/CNN/VGG16Model.cpp</desc>
-<metadata>{&quot;generator&quot;: &quot;scripts/docs/generate_diagrams.py&quot;, &quot;sources&quot;: [&quot;src/Models/Vision/CNN/VGG16Model.hpp&quot;, &quot;src/Models/Vision/CNN/VGG16Model.cpp&quot;], &quot;related_docs&quot;: [&quot;docs/03-API-Reference/11-Architectures.md&quot;]}</metadata>
+<metadata>{&quot;generator&quot;: &quot;scripts/python/docs/generate_diagrams.py&quot;, &quot;sources&quot;: [&quot;src/Models/Vision/CNN/VGG16Model.hpp&quot;, &quot;src/Models/Vision/CNN/VGG16Model.cpp&quot;], &quot;related_docs&quot;: [&quot;docs/03-API-Reference/11-Architectures.md&quot;]}</metadata>
 <defs>
 <marker id="arrow-blue" markerWidth="9" markerHeight="9" refX="8" refY="4.5" orient="auto"><path d="M1,1 L8,4.5 L1,8 Z" fill="#2563eb"/></marker>
 <marker id="arrow-teal" markerWidth="9" markerHeight="9" refX="8" refY="4.5" orient="auto"><path d="M1,1 L8,4.5 L1,8 Z" fill="#0f766e"/></marker>

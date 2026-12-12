@@ -14,7 +14,7 @@ int main() {
     m.push("sum", "Add", 0);
     m.push("x", "Multiply", 0);
 
-    auto& layers = m.getMutableLayers();
+    auto &layers = m.getMutableLayers();
     TASSERT_TRUE(layers.size() == 2);
 
     layers[0].inputs = {"a", "b"};
@@ -45,7 +45,7 @@ int main() {
         auto fin2 = fin;
         fin2.erase("c");
         (void)m.forwardPassNamed(fin2, iin, /*training=*/false);
-    } catch (const std::exception&) {
+    } catch (const std::exception &) {
         threw = true;
     }
     TASSERT_TRUE(threw);

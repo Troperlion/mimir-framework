@@ -24,7 +24,7 @@
     "src/runtimes/cpu/SimdDispatch.cpp": "8559ab8f825df2f399bcd61db0ea1a9ff63a2434bcf23f2ab329eb51693245a6",
     "src/runtimes/cpu/RuntimeLayerDispatch.hpp": "41596e3bb184cfb270046a67a0655d9a386bab8f8dd971ab4ed6066f97e0c784",
     "src/runtimes/cpu/LayerOps.hpp": "066dc09c533ba9c333178e63c5c69fde7018572709f3dc355c91cba446021331",
-    "scripts/benchmarks/benchmark_layer_dimensions.cpp": "711eb8402b79a1365a789d6a97ecaf13828fd851922aaa40b046af3b73a62b40"
+    "scripts/cpp/benchmarks/benchmark_layer_dimensions.cpp": "711eb8402b79a1365a789d6a97ecaf13828fd851922aaa40b046af3b73a62b40"
   },
   "layers": [
     {

@@ -61,7 +61,7 @@
   "lua": {
     "scripts": [
       {
-        "script": "scripts/benchmarks/run_suite.lua",
+        "script": "scripts/lua/benchmarks/run_suite.lua",
         "args": ["--suite", "core", "--keep-going", "--unique-run-dir", "--report-dir", "outputs/benchmarks/core"]
       }
     ]
@@ -73,7 +73,7 @@
       "lua": {
         "scripts": [
           {
-            "script": "scripts/benchmarks/run_suite.lua",
+            "script": "scripts/lua/benchmarks/run_suite.lua",
             "args": ["--suite", "all", "--keep-going", "--unique-run-dir", "--report-dir", "outputs/benchmarks/all"]
           }
         ]
@@ -84,7 +84,7 @@
       "lua": {
         "scripts": [
           {
-            "script": "scripts/benchmarks/run_suite.lua",
+            "script": "scripts/lua/benchmarks/run_suite.lua",
             "args": ["--suite", "smoke", "--unique-run-dir", "--report-dir", "outputs/benchmarks/smoke"]
           }
         ]
@@ -95,7 +95,7 @@
       "lua": {
         "scripts": [
           {
-            "script": "scripts/benchmarks/run_suite.lua",
+            "script": "scripts/lua/benchmarks/run_suite.lua",
             "args": ["--suite", "core", "--keep-going", "--unique-run-dir", "--report-dir", "outputs/benchmarks/core"]
           }
         ]
@@ -106,7 +106,7 @@
       "lua": {
         "scripts": [
           {
-            "script": "scripts/benchmarks/run_suite.lua",
+            "script": "scripts/lua/benchmarks/run_suite.lua",
             "args": ["--suite", "quick", "--keep-going", "--unique-run-dir", "--report-dir", "outputs/benchmarks/quick"]
           }
         ]
@@ -117,7 +117,7 @@
       "lua": {
         "scripts": [
           {
-            "script": "scripts/benchmarks/run_suite.lua",
+            "script": "scripts/lua/benchmarks/run_suite.lua",
             "args": ["--suite", "stress", "--unique-run-dir", "--report-dir", "outputs/benchmarks/stress"]
           }
         ]

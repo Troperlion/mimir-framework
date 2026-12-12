@@ -305,10 +305,10 @@ local loss = model:computeDiffusionLoss(image, tokens)
 
 ## Tests
 
-Script de test complet : `scripts/test_flux_complete.lua`
+Script de test complet : `scripts/lua/test_flux_complete.lua`
 
 ```bash
-./bin/mimir scripts/test_flux_complete.lua
+./bin/mimir scripts/lua/test_flux_complete.lua
 ```
 
 Vérifie :

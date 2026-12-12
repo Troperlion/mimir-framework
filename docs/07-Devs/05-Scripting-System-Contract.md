@@ -138,7 +138,7 @@ Pour toute evolution du contrat :
 
 ## 10. Regle filesystem cross-plateforme
 
-Les scripts metier doivent utiliser `scripts/modules/fs.lua` pour les acces filesystem:
+Les scripts metier doivent utiliser `scripts/lua/modules/fs.lua` pour les acces filesystem:
 
 - `FS.mkdir_p`, `FS.join`, `FS.dirname`, `FS.list_dir`, `FS.file_exists`, `FS.is_dir`.
 

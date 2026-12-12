@@ -30,6 +30,12 @@ pub enum Value {
     String(String),
     Array(Vec<Value>),
     Object(BTreeMap<String, Value>),
+    /// A Lua string whose contents are not necessarily UTF-8.
+    Bytes(Vec<u8>),
+    /// A non-finite Lua number or signed zero. Other numbers retain their JSON lexeme.
+    Float(f64),
+    /// A Lua table with sparse, mixed, or non-string keys.
+    Table(Vec<(Value, Value)>),
 }
 impl Default for Value {
     fn default() -> Self {
@@ -47,6 +53,40 @@ impl Value {
     }
     pub fn array(values: &[Value]) -> Self {
         Self::Array(values.to_vec())
+    }
+    pub fn bytes(values: &[u8]) -> Self {
+        Self::Bytes(values.to_vec())
+    }
+    pub fn table(entries: &[(Value, Value)]) -> Self {
+        Self::Table(entries.to_vec())
+    }
+    pub fn as_bytes(&self) -> Option<&[u8]> {
+        match self {
+            Self::Bytes(values) => Some(values),
+            Self::String(value) => Some(value.as_bytes()),
+            _ => None,
+        }
+    }
+    pub fn as_table(&self) -> Option<&[(Value, Value)]> {
+        if let Self::Table(entries) = self {
+            Some(entries)
+        } else {
+            None
+        }
+    }
+    /// Look up an original Lua table key. Numeric array keys here start at one;
+    /// ordinary Rust `value[index]` continues to use zero-based array indices.
+    pub fn get_key(&self, key: &Value) -> Option<&Value> {
+        match self {
+            Self::Table(entries) => entries.iter().find(|(k, _)| k == key).map(|(_, v)| v),
+            Self::Object(entries) => key.as_str().and_then(|k| entries.get(k)),
+            Self::Array(entries) => key
+                .as_u64()
+                .and_then(|k| k.checked_sub(1))
+                .and_then(|k| usize::try_from(k).ok())
+                .and_then(|k| entries.get(k)),
+            _ => None,
+        }
     }
     pub fn as_str(&self) -> Option<&str> {
         if let Self::String(s) = self {
@@ -70,10 +110,10 @@ impl Value {
         }
     }
     pub fn as_f64(&self) -> Option<f64> {
-        if let Self::Number(v) = self {
-            v.parse().ok()
-        } else {
-            None
+        match self {
+            Self::Number(v) => v.parse().ok(),
+            Self::Float(v) => Some(*v),
+            _ => None,
         }
     }
     pub fn as_i64(&self) -> Option<i64> {
@@ -104,6 +144,7 @@ impl Value {
         let mut p = Parser {
             data: s.as_bytes(),
             pos: 0,
+            maximum_depth: 64,
         };
         let value = p.value(0)?;
         p.space();
@@ -114,12 +155,12 @@ impl Value {
     }
     pub fn stringify(&self) -> Result<String> {
         let mut out = String::new();
-        self.encode(&mut out, 0)?;
+        self.encode(&mut out, 0, 64)?;
         Ok(out)
     }
-    fn encode(&self, out: &mut String, depth: usize) -> Result<()> {
-        if depth > 64 {
-            return Err(Error("Mimir value nesting exceeds 64".into()));
+    fn encode(&self, out: &mut String, depth: usize, maximum_depth: usize) -> Result<()> {
+        if depth > maximum_depth {
+            return Err(Error("Mimir value nesting limit exceeded".into()));
         }
         match self {
             Self::Null => out.push_str("null"),
@@ -138,7 +179,7 @@ impl Value {
                     if i > 0 {
                         out.push(',')
                     }
-                    x.encode(out, depth + 1)?;
+                    x.encode(out, depth + 1, maximum_depth)?;
                 }
                 out.push(']');
             }
@@ -150,9 +191,13 @@ impl Value {
                     }
                     quote(k, out);
                     out.push(':');
-                    x.encode(out, depth + 1)?;
+                    x.encode(out, depth + 1, maximum_depth)?;
                 }
                 out.push('}');
+            }
+            Self::Float(value) if value.is_finite() => out.push_str(&format!("{:?}", value)),
+            Self::Bytes(_) | Self::Float(_) | Self::Table(_) => {
+                return Err(Error("binary strings, non-finite numbers and mixed tables require a native bridge call".into()));
             }
         }
         Ok(())
@@ -206,11 +251,11 @@ macro_rules! integers {($($t:ty),*)=>{$(impl From<$t> for Value {fn from(v:$t)->
 integers!(i8, i16, i32, i64, isize, u8, u16, u32, u64, usize);
 impl From<f64> for Value {
     fn from(v: f64) -> Self {
-        Self::Number(if v.is_finite() {
-            format!("{:?}", v)
+        if v.is_finite() && !(v == 0.0 && v.is_sign_negative()) {
+            Self::Number(format!("{:?}", v))
         } else {
-            "invalid non-finite number".into()
-        })
+            Self::Float(v)
+        }
     }
 }
 impl From<f32> for Value {
@@ -241,6 +286,7 @@ fn quote(s: &str, out: &mut String) {
 struct Parser<'a> {
     data: &'a [u8],
     pos: usize,
+    maximum_depth: usize,
 }
 impl Parser<'_> {
     fn space(&mut self) {
@@ -313,8 +359,8 @@ impl Parser<'_> {
         }
     }
     fn value(&mut self, depth: usize) -> Result<Value> {
-        if depth > 64 {
-            return Err(Error("Mimir value nesting exceeds 64".into()));
+        if depth > self.maximum_depth {
+            return Err(Error("Mimir value nesting limit exceeded".into()));
         }
         self.space();
         match self.data.get(self.pos).copied() {
@@ -420,13 +466,159 @@ struct Client {
     output: UnixStream,
     initial: Value,
 }
+
+fn tagged(session: &str, name: &str, value: Value) -> Value {
+    Value::object(&[("$mimir_session", session.into()), (name, value)])
+}
+
+// Special Lua values are represented only on the private, session-scoped wire.
+// Plain JSON objects that happen to contain a reserved name remain user data.
+fn to_wire(value: &Value, session: &str, depth: usize) -> Result<Value> {
+    if depth > 64 {
+        return Err(Error("Mimir value nesting exceeds 64".into()));
+    }
+    Ok(match value {
+        Value::Bytes(bytes) => tagged(session, "$mimir_bytes", bytes.clone().into()),
+        Value::Float(value) => {
+            let name = if value.is_nan() {
+                "nan"
+            } else if *value == f64::INFINITY {
+                "inf"
+            } else if *value == f64::NEG_INFINITY {
+                "-inf"
+            } else if *value == 0.0 && value.is_sign_negative() {
+                "-0"
+            } else {
+                return Ok((*value).into());
+            };
+            tagged(session, "$mimir_float", name.into())
+        }
+        Value::Table(entries) => {
+            let values = entries
+                .iter()
+                .map(|(key, value)| {
+                    Ok(Value::Array(vec![
+                        to_wire(key, session, depth + 1)?,
+                        to_wire(value, session, depth + 1)?,
+                    ]))
+                })
+                .collect::<Result<Vec<_>>>()?;
+            tagged(session, "$mimir_table", Value::Array(values))
+        }
+        Value::Array(values) => Value::Array(
+            values
+                .iter()
+                .map(|v| to_wire(v, session, depth + 1))
+                .collect::<Result<_>>()?,
+        ),
+        Value::Object(values) => Value::Object(
+            values
+                .iter()
+                .map(|(k, v)| Ok((k.clone(), to_wire(v, session, depth + 1)?)))
+                .collect::<Result<_>>()?,
+        ),
+        _ => value.clone(),
+    })
+}
+
+fn from_wire(value: Value, session: &str, depth: usize) -> Result<Value> {
+    if depth > 64 {
+        return Err(Error("Mimir value nesting exceeds 64".into()));
+    }
+    match value {
+        Value::Object(mut object) => {
+            if object.get("$mimir_session").and_then(Value::as_str) == Some(session) {
+                if let Some(value) = object.remove("$mimir_integer") {
+                    let value = value
+                        .as_str()
+                        .ok_or_else(|| Error("invalid native integer".into()))?;
+                    let parsed = value
+                        .parse::<i64>()
+                        .map_err(|_| Error("native integer exceeds signed 64-bit range".into()))?;
+                    if parsed.to_string() != value {
+                        return Err(Error("invalid native integer spelling".into()));
+                    }
+                    return Ok(parsed.into());
+                }
+                if let Some(value) = object.remove("$mimir_bytes") {
+                    let values = value
+                        .as_array()
+                        .ok_or_else(|| Error("invalid native binary string".into()))?;
+                    let bytes = values
+                        .iter()
+                        .map(|v| {
+                            v.as_u64()
+                                .and_then(|n| u8::try_from(n).ok())
+                                .ok_or_else(|| Error("invalid native binary string".into()))
+                        })
+                        .collect::<Result<Vec<_>>>()?;
+                    return Ok(Value::Bytes(bytes));
+                }
+                if let Some(value) = object.remove("$mimir_float") {
+                    return match value.as_str() {
+                        Some("nan") => Ok(Value::Float(f64::NAN)),
+                        Some("inf") => Ok(Value::Float(f64::INFINITY)),
+                        Some("-inf") => Ok(Value::Float(f64::NEG_INFINITY)),
+                        Some("-0") => Ok(Value::Float(-0.0)),
+                        _ => Err(Error("invalid native floating point value".into())),
+                    };
+                }
+                if let Some(value) = object.remove("$mimir_table") {
+                    let values = value
+                        .as_array()
+                        .ok_or_else(|| Error("invalid native mixed table".into()))?;
+                    let mut entries = Vec::with_capacity(values.len());
+                    for pair in values {
+                        let pair = pair
+                            .as_array()
+                            .ok_or_else(|| Error("invalid native table entry".into()))?;
+                        if pair.len() != 2 {
+                            return Err(Error("invalid native table entry".into()));
+                        }
+                        entries.push((
+                            from_wire(pair[0].clone(), session, depth + 1)?,
+                            from_wire(pair[1].clone(), session, depth + 1)?,
+                        ));
+                    }
+                    return Ok(Value::Table(entries));
+                }
+            }
+            Ok(Value::Object(
+                object
+                    .into_iter()
+                    .map(|(k, v)| Ok((k, from_wire(v, session, depth + 1)?)))
+                    .collect::<Result<_>>()?,
+            ))
+        }
+        Value::Array(values) => Ok(Value::Array(
+            values
+                .into_iter()
+                .map(|v| from_wire(v, session, depth + 1))
+                .collect::<Result<_>>()?,
+        )),
+        _ => Ok(value),
+    }
+}
+
 impl Client {
     fn receive(input: &mut BufReader<UnixStream>) -> Result<Value> {
         let mut s = String::new();
         if input.read_line(&mut s)? == 0 {
             return Err(Error("Mimir native bridge disconnected".into()));
         }
-        Value::parse(&s)
+        // A logical Lua mixed table uses three JSON containers on the wire.
+        // Keep the logical value limit at 64 while allowing that envelope.
+        let mut parser = Parser {
+            data: s.as_bytes(),
+            pos: 0,
+            maximum_depth: 256,
+        };
+        let value = parser.value(0)?;
+        parser.space();
+        if parser.pos != parser.data.len() {
+            return Err(Error("trailing native JSON data".into()));
+        }
+        Ok(value)
     }
     fn connect() -> Result<Self> {
         // Descriptor 3 is supplied exclusively by the Mimir process.
@@ -436,6 +628,11 @@ impl Client {
         let output = unsafe { UnixStream::from_raw_fd(3) };
         let mut input = BufReader::new(output.try_clone()?);
         let initial = Self::receive(&mut input)?;
+        let session = initial["session"]
+            .as_str()
+            .ok_or_else(|| Error("invalid native session".into()))?
+            .to_string();
+        let initial = from_wire(initial, &session, 0)?;
         Ok(Self {
             input,
             output,
@@ -443,11 +640,22 @@ impl Client {
         })
     }
     fn invoke(&mut self, id: i64, args: &[Value]) -> Result<Vec<Value>> {
-        let request =
-            Value::object(&[("function", id.into()), ("args", Value::array(args))]).stringify()?;
+        let session = self.initial["session"]
+            .as_str()
+            .ok_or_else(|| Error("invalid native session".into()))?;
+        let args = args
+            .iter()
+            .map(|v| to_wire(v, session, 0))
+            .collect::<Result<Vec<_>>>()?;
+        let mut request = String::new();
+        Value::object(&[("function", id.into()), ("args", Value::Array(args))]).encode(
+            &mut request,
+            0,
+            256,
+        )?;
         self.output.write_all(request.as_bytes())?;
         self.output.write_all(b"\n")?;
-        let response = Self::receive(&mut self.input)?;
+        let response = from_wire(Self::receive(&mut self.input)?, session, 0)?;
         if let Some(error) = response["error"].as_str() {
             return Err(Error(error.into()));
         }
@@ -496,6 +704,25 @@ pub fn results(path: &str, args: &[Value]) -> Result<Vec<Value>> {
         // Resolve in place: ordinary calls must not copy the whole API manifest.
         let globals = &client.initial["globals"];
         let name = path.strip_prefix("Mimir.").unwrap_or(path);
+        let canonical;
+        let name = if let Some((module, suffix)) = name.split_once('.') {
+            let alias = match module {
+                "architectures" => Some("Architectures"),
+                "tokenizer" => Some("Tokenizer"),
+                "dataset" => Some("Dataset"),
+                "htop" => Some("Htop"),
+                "viz" => Some("Viz"),
+                _ => None,
+            };
+            if let Some(module) = alias {
+                canonical = format!("{}.{}", module, suffix);
+                &canonical
+            } else {
+                name
+            }
+        } else {
+            name
+        };
         let mut value = if globals["Mimir"][name.split('.').next().unwrap_or("")].is_null() {
             globals
         } else {
@@ -523,16 +750,154 @@ pub fn floats(values: &[f32]) -> Result<Value> {
     ]))
 }
 pub fn arg() -> Result<Value> {
-    Ok(globals()?["arg"].clone())
+    with_client(|client| Ok(client.initial["globals"]["arg"].clone()))
 }
 pub fn conf() -> Result<Value> {
-    Ok(globals()?["CONF"].clone())
+    with_client(|client| Ok(client.initial["globals"]["CONF"].clone()))
 }
 pub fn conf_path() -> Result<Value> {
-    Ok(globals()?["CONF_PATH"].clone())
+    with_client(|client| Ok(client.initial["globals"]["CONF_PATH"].clone()))
 }
 pub fn conf_dir() -> Result<Value> {
-    Ok(globals()?["CONF_DIR"].clone())
+    with_client(|client| Ok(client.initial["globals"]["CONF_DIR"].clone()))
+}
+pub fn root_work() -> Result<Value> {
+    with_client(|client| Ok(client.initial["globals"]["ROOTWORK"].clone()))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn lossless_native_values_and_reserved_user_keys() -> Result<()> {
+        let session = "rust-unit-session";
+        let bytes = Value::bytes(&[0, 0xff, 0x80, b'A']);
+        assert_eq!(from_wire(to_wire(&bytes, session, 0)?, session, 0)?, bytes);
+        assert_eq!(bytes.as_bytes(), Some(&[0, 0xff, 0x80, b'A'][..]));
+        assert!(bytes.stringify().is_err());
+
+        for value in [i64::MIN, i64::MAX, 9_007_199_254_740_993_i64] {
+            let wire = tagged(session, "$mimir_integer", value.to_string().into());
+            assert_eq!(from_wire(wire, session, 0)?.as_i64(), Some(value));
+        }
+        for spelling in ["+1", "01", "9223372036854775808"] {
+            assert!(from_wire(
+                tagged(session, "$mimir_integer", spelling.into()),
+                session,
+                0
+            )
+            .is_err());
+        }
+        let table = Value::table(&[
+            ((-3).into(), bytes.clone()),
+            (false.into(), f64::NAN.into()),
+            ("named".into(), Value::Array(vec![])),
+        ]);
+        let restored = from_wire(to_wire(&table, session, 0)?, session, 0)?;
+        assert_eq!(restored.get_key(&(-3).into()), Some(&bytes));
+        assert!(restored
+            .get_key(&false.into())
+            .and_then(Value::as_f64)
+            .unwrap()
+            .is_nan());
+        assert_eq!(restored.as_table().unwrap().len(), 3);
+        for value in [f64::INFINITY, f64::NEG_INFINITY] {
+            assert_eq!(
+                from_wire(to_wire(&value.into(), session, 0)?, session, 0)?.as_f64(),
+                Some(value)
+            );
+        }
+        let negative_zero = from_wire(to_wire(&Value::from(-0.0), session, 0)?, session, 0)?;
+        assert_eq!(
+            negative_zero.as_f64().unwrap().to_bits(),
+            (-0.0_f64).to_bits()
+        );
+        assert_eq!(
+            to_wire(&Value::from(-0.0), session, 0)?,
+            tagged(session, "$mimir_float", "-0".into())
+        );
+        assert_eq!(Value::from(-0.0).stringify()?, "-0.0");
+        let marker = Value::object(&[("$mimir_bytes", vec![255_u8].into())]);
+        assert_eq!(from_wire(marker.clone(), session, 0)?, marker);
+        let foreign = tagged("foreign-session", "$mimir_float", "nan".into());
+        assert_eq!(from_wire(foreign.clone(), session, 0)?, foreign);
+        assert!(from_wire(
+            tagged(session, "$mimir_bytes", "invalid".into()),
+            session,
+            0
+        )
+        .is_err());
+        assert!(from_wire(
+            tagged(session, "$mimir_bytes", vec![256].into()),
+            session,
+            0
+        )
+        .is_err());
+        assert!(from_wire(tagged(session, "$mimir_table", vec![1].into()), session, 0).is_err());
+        Ok(())
+    }
+
+    #[test]
+    fn deep_mixed_tables_keep_logical_depth_limit() -> Result<()> {
+        let mut value = Value::Null;
+        for _ in 0..50 {
+            value = Value::table(&[("key".into(), value)]);
+        }
+        let wire = to_wire(&value, "depth", 0)?;
+        let mut encoded = String::new();
+        wire.encode(&mut encoded, 0, 256)?;
+        let mut parser = Parser {
+            data: encoded.as_bytes(),
+            pos: 0,
+            maximum_depth: 256,
+        };
+        assert_eq!(from_wire(parser.value(0)?, "depth", 0)?, value);
+        Ok(())
+    }
+
+    #[test]
+    fn socket_client_preserves_raw_results_and_special_arguments() -> Result<()> {
+        let (output, mut server) = UnixStream::pair()?;
+        let input = BufReader::new(output.try_clone()?);
+        let mut client = Client {
+            input,
+            output,
+            initial: Value::object(&[("session", "socket-test".into())]),
+        };
+        let worker = std::thread::spawn(move || -> Result<()> {
+            let request = Client::receive(&mut BufReader::new(server.try_clone()?))?;
+            assert_eq!(request["function"].as_i64(), Some(42));
+            assert_eq!(
+                request["args"][0]["$mimir_session"].as_str(),
+                Some("socket-test")
+            );
+            assert_eq!(request["args"][0]["$mimir_bytes"][1].as_u64(), Some(255));
+            assert_eq!(request["args"][1]["$mimir_function"].as_i64(), Some(7));
+            let response = Value::object(&[(
+                "results",
+                Value::Array(vec![Value::Null, "native failure".into(), Value::Null]),
+            )])
+            .stringify()?;
+            server.write_all(response.as_bytes())?;
+            server.write_all(b"\n")?;
+            Ok(())
+        });
+        let function = Value::object(&[
+            ("$mimir_function", 7.into()),
+            ("$mimir_session", "socket-test".into()),
+        ]);
+        let values = client.invoke(42, &[Value::bytes(&[0, 255]), function])?;
+        assert_eq!(
+            values,
+            vec![Value::Null, "native failure".into(), Value::Null]
+        );
+        assert!(collapse(values).is_err());
+        worker
+            .join()
+            .map_err(|_| Error("socket worker failed".into()))??;
+        Ok(())
+    }
 }
 
 

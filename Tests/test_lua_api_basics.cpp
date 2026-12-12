@@ -12,9 +12,9 @@ int main() {
 
     const fs::path rootwork = fs::temp_directory_path() / "mimir lua rootwork";
     fs::create_directories(rootwork / "modules");
-    fs::create_directories(rootwork / "scripts" / "modules");
-    fs::copy_file(fs::current_path() / "scripts" / "modules" / "mpk.lua",
-                  rootwork / "scripts" / "modules" / "mpk.lua",
+    fs::create_directories(rootwork / "scripts" / "lua" / "modules");
+    fs::copy_file(fs::current_path() / "scripts" / "lua" / "modules" / "mpk.lua",
+                  rootwork / "scripts" / "lua" / "modules" / "mpk.lua",
                   fs::copy_options::overwrite_existing);
     {
         std::ofstream module(rootwork / "modules" / "dependency.lua");
@@ -195,12 +195,13 @@ int main() {
     TASSERT_TRUE(lua.executeScript(code));
     TASSERT_TRUE(lua.getBoolean("TEST_OK"));
 
-    const std::filesystem::path mpk_path = std::filesystem::temp_directory_path() / "mimir_create_path_test.mpk";
+    const std::filesystem::path mpk_path =
+        std::filesystem::temp_directory_path() / "mimir_create_path_test.mpk";
     const std::string mpk_code = R"(
         TEST_PATH_OK = false
         TEST_PATH_ERR = ""
 
-        local MPK = dofile(ROOTWORK.."/scripts/modules/mpk.lua")
+        local MPK = dofile(ROOTWORK.."/scripts/lua/modules/mpk.lua")
         local pkg = MPK.build({
             name = "path_plugin_test",
             type = "basic_mlp",

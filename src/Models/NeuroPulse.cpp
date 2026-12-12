@@ -18,15 +18,20 @@ static inline double clampd(double v, double lo, double hi) {
     return std::max(lo, std::min(hi, v));
 }
 
-static bool hex_to_bytes(const std::string& hex, std::vector<uint8_t>* out) {
-    if (!out) return false;
+static bool hex_to_bytes(const std::string &hex, std::vector<uint8_t> *out) {
+    if (!out)
+        return false;
     out->clear();
-    if (hex.size() % 2 != 0) return false;
+    if (hex.size() % 2 != 0)
+        return false;
 
     auto hexval = [](char c) -> int {
-        if (c >= '0' && c <= '9') return c - '0';
-        if (c >= 'a' && c <= 'f') return 10 + (c - 'a');
-        if (c >= 'A' && c <= 'F') return 10 + (c - 'A');
+        if (c >= '0' && c <= '9')
+            return c - '0';
+        if (c >= 'a' && c <= 'f')
+            return 10 + (c - 'a');
+        if (c >= 'A' && c <= 'F')
+            return 10 + (c - 'A');
         return -1;
     };
 
@@ -34,61 +39,100 @@ static bool hex_to_bytes(const std::string& hex, std::vector<uint8_t>* out) {
     for (size_t i = 0; i < hex.size(); i += 2) {
         int hi = hexval(hex[i]);
         int lo = hexval(hex[i + 1]);
-        if (hi < 0 || lo < 0) return false;
+        if (hi < 0 || lo < 0)
+            return false;
         out->push_back(static_cast<uint8_t>((hi << 4) | lo));
     }
     return true;
 }
 
-static NeuroPulseModel::Band band_from_string(const std::string& s, bool* out_ok) {
+static NeuroPulseModel::Band band_from_string(const std::string &s, bool *out_ok) {
     std::string low = s;
-    std::transform(low.begin(), low.end(), low.begin(), [](unsigned char c) { return (char)std::tolower(c); });
+    std::transform(low.begin(), low.end(), low.begin(),
+                   [](unsigned char c) { return (char)std::tolower(c); });
 
-    if (low == "delta") { if (out_ok) *out_ok = true; return NeuroPulseModel::Band::Delta; }
-    if (low == "theta") { if (out_ok) *out_ok = true; return NeuroPulseModel::Band::Theta; }
-    if (low == "alpha") { if (out_ok) *out_ok = true; return NeuroPulseModel::Band::Alpha; }
-    if (low == "beta")  { if (out_ok) *out_ok = true; return NeuroPulseModel::Band::Beta; }
-    if (low == "gamma") { if (out_ok) *out_ok = true; return NeuroPulseModel::Band::Gamma; }
-    if (out_ok) *out_ok = false;
+    if (low == "delta") {
+        if (out_ok)
+            *out_ok = true;
+        return NeuroPulseModel::Band::Delta;
+    }
+    if (low == "theta") {
+        if (out_ok)
+            *out_ok = true;
+        return NeuroPulseModel::Band::Theta;
+    }
+    if (low == "alpha") {
+        if (out_ok)
+            *out_ok = true;
+        return NeuroPulseModel::Band::Alpha;
+    }
+    if (low == "beta") {
+        if (out_ok)
+            *out_ok = true;
+        return NeuroPulseModel::Band::Beta;
+    }
+    if (low == "gamma") {
+        if (out_ok)
+            *out_ok = true;
+        return NeuroPulseModel::Band::Gamma;
+    }
+    if (out_ok)
+        *out_ok = false;
     return NeuroPulseModel::Band::Alpha;
 }
 
-static const char* band_to_string(NeuroPulseModel::Band b) {
+static const char *band_to_string(NeuroPulseModel::Band b) {
     switch (b) {
-        case NeuroPulseModel::Band::Delta: return "delta";
-        case NeuroPulseModel::Band::Theta: return "theta";
-        case NeuroPulseModel::Band::Alpha: return "alpha";
-        case NeuroPulseModel::Band::Beta:  return "beta";
-        case NeuroPulseModel::Band::Gamma: return "gamma";
+    case NeuroPulseModel::Band::Delta:
+        return "delta";
+    case NeuroPulseModel::Band::Theta:
+        return "theta";
+    case NeuroPulseModel::Band::Alpha:
+        return "alpha";
+    case NeuroPulseModel::Band::Beta:
+        return "beta";
+    case NeuroPulseModel::Band::Gamma:
+        return "gamma";
     }
     return "alpha";
 }
 
 static std::pair<double, double> band_range_hz(NeuroPulseModel::Band b) {
     switch (b) {
-        case NeuroPulseModel::Band::Delta: return {0.5, 4.0};
-        case NeuroPulseModel::Band::Theta: return {4.0, 8.0};
-        case NeuroPulseModel::Band::Alpha: return {8.0, 12.0};
-        case NeuroPulseModel::Band::Beta:  return {13.0, 30.0};
-        case NeuroPulseModel::Band::Gamma: return {30.0, 48.0};
+    case NeuroPulseModel::Band::Delta:
+        return {0.5, 4.0};
+    case NeuroPulseModel::Band::Theta:
+        return {4.0, 8.0};
+    case NeuroPulseModel::Band::Alpha:
+        return {8.0, 12.0};
+    case NeuroPulseModel::Band::Beta:
+        return {13.0, 30.0};
+    case NeuroPulseModel::Band::Gamma:
+        return {30.0, 48.0};
     }
     return {8.0, 12.0};
 }
 
-static NeuroPulseModel::Band pick_band_auto(const std::vector<uint8_t>& digest_bytes) {
-    if (digest_bytes.empty()) return NeuroPulseModel::Band::Alpha;
+static NeuroPulseModel::Band pick_band_auto(const std::vector<uint8_t> &digest_bytes) {
+    if (digest_bytes.empty())
+        return NeuroPulseModel::Band::Alpha;
     const uint8_t v = digest_bytes[0];
     switch (v % 5) {
-        case 0: return NeuroPulseModel::Band::Delta;
-        case 1: return NeuroPulseModel::Band::Theta;
-        case 2: return NeuroPulseModel::Band::Alpha;
-        case 3: return NeuroPulseModel::Band::Beta;
-        case 4: return NeuroPulseModel::Band::Gamma;
+    case 0:
+        return NeuroPulseModel::Band::Delta;
+    case 1:
+        return NeuroPulseModel::Band::Theta;
+    case 2:
+        return NeuroPulseModel::Band::Alpha;
+    case 3:
+        return NeuroPulseModel::Band::Beta;
+    case 4:
+        return NeuroPulseModel::Band::Gamma;
     }
     return NeuroPulseModel::Band::Alpha;
 }
 
-static double pick_hz_in_band(NeuroPulseModel::Band b, const std::vector<uint8_t>& digest_bytes) {
+static double pick_hz_in_band(NeuroPulseModel::Band b, const std::vector<uint8_t> &digest_bytes) {
     const auto range = band_range_hz(b);
     const double lo = range.first;
     const double hi = range.second;
@@ -97,37 +141,42 @@ static double pick_hz_in_band(NeuroPulseModel::Band b, const std::vector<uint8_t
     return lo + u * (hi - lo);
 }
 
-static void write_u16_le(std::ofstream& f, uint16_t v) {
+static void write_u16_le(std::ofstream &f, uint16_t v) {
     const unsigned char b[2] = {
         (unsigned char)(v & 0xFFu),
         (unsigned char)((v >> 8) & 0xFFu),
     };
-    f.write(reinterpret_cast<const char*>(b), 2);
+    f.write(reinterpret_cast<const char *>(b), 2);
 }
 
-static void write_u32_le(std::ofstream& f, uint32_t v) {
+static void write_u32_le(std::ofstream &f, uint32_t v) {
     const unsigned char b[4] = {
         (unsigned char)(v & 0xFFu),
         (unsigned char)((v >> 8) & 0xFFu),
         (unsigned char)((v >> 16) & 0xFFu),
         (unsigned char)((v >> 24) & 0xFFu),
     };
-    f.write(reinterpret_cast<const char*>(b), 4);
+    f.write(reinterpret_cast<const char *>(b), 4);
 }
 
-static bool write_wav_pcm16_stereo(const std::string& path, int sample_rate, const std::vector<int16_t>& interleaved_lr, std::string* out_err) {
+static bool write_wav_pcm16_stereo(const std::string &path, int sample_rate,
+                                   const std::vector<int16_t> &interleaved_lr,
+                                   std::string *out_err) {
     if (sample_rate <= 0) {
-        if (out_err) *out_err = "sample_rate invalide";
+        if (out_err)
+            *out_err = "sample_rate invalide";
         return false;
     }
     if (interleaved_lr.size() % 2 != 0) {
-        if (out_err) *out_err = "buffer audio invalide (stereo interleaved)";
+        if (out_err)
+            *out_err = "buffer audio invalide (stereo interleaved)";
         return false;
     }
 
     std::ofstream f(path, std::ios::binary);
     if (!f) {
-        if (out_err) *out_err = "impossible d'ouvrir le fichier WAV: " + path;
+        if (out_err)
+            *out_err = "impossible d'ouvrir le fichier WAV: " + path;
         return false;
     }
 
@@ -153,28 +202,33 @@ static bool write_wav_pcm16_stereo(const std::string& path, int sample_rate, con
 
     f.write("data", 4);
     write_u32_le(f, data_bytes);
-    f.write(reinterpret_cast<const char*>(interleaved_lr.data()), (std::streamsize)data_bytes);
+    f.write(reinterpret_cast<const char *>(interleaved_lr.data()), (std::streamsize)data_bytes);
 
     if (!f.good()) {
-        if (out_err) *out_err = "erreur d'écriture WAV";
+        if (out_err)
+            *out_err = "erreur d'écriture WAV";
         return false;
     }
     return true;
 }
 
-static bool write_light_csv(const std::string& path, int fps, double duration_s, double light_hz, double depth, double phase, std::string* out_err) {
+static bool write_light_csv(const std::string &path, int fps, double duration_s, double light_hz,
+                            double depth, double phase, std::string *out_err) {
     if (fps <= 0) {
-        if (out_err) *out_err = "light_fps invalide";
+        if (out_err)
+            *out_err = "light_fps invalide";
         return false;
     }
     if (!(duration_s > 0.0)) {
-        if (out_err) *out_err = "duration_s invalide";
+        if (out_err)
+            *out_err = "duration_s invalide";
         return false;
     }
 
     std::ofstream f(path);
     if (!f) {
-        if (out_err) *out_err = "impossible d'ouvrir le CSV lumière: " + path;
+        if (out_err)
+            *out_err = "impossible d'ouvrir le CSV lumière: " + path;
         return false;
     }
 
@@ -190,20 +244,24 @@ static bool write_light_csv(const std::string& path, int fps, double duration_s,
     }
 
     if (!f.good()) {
-        if (out_err) *out_err = "erreur d'écriture CSV lumière";
+        if (out_err)
+            *out_err = "erreur d'écriture CSV lumière";
         return false;
     }
     return true;
 }
 
-static bool write_light_csv_series(const std::string& path, int fps, const std::vector<double>& intensity, std::string* out_err) {
+static bool write_light_csv_series(const std::string &path, int fps,
+                                   const std::vector<double> &intensity, std::string *out_err) {
     if (fps <= 0) {
-        if (out_err) *out_err = "light_fps invalide";
+        if (out_err)
+            *out_err = "light_fps invalide";
         return false;
     }
     std::ofstream f(path);
     if (!f) {
-        if (out_err) *out_err = "impossible d'ouvrir le CSV lumière: " + path;
+        if (out_err)
+            *out_err = "impossible d'ouvrir le CSV lumière: " + path;
         return false;
     }
     f << "t_s,intensity\n";
@@ -212,35 +270,39 @@ static bool write_light_csv_series(const std::string& path, int fps, const std::
         f << t << ',' << clampd(intensity[i], 0.0, 1.0) << '\n';
     }
     if (!f.good()) {
-        if (out_err) *out_err = "erreur d'écriture CSV lumière";
+        if (out_err)
+            *out_err = "erreur d'écriture CSV lumière";
         return false;
     }
     return true;
 }
 
-static inline double lerp(double a, double b, double t) {
-    return a + (b - a) * t;
-}
+static inline double lerp(double a, double b, double t) { return a + (b - a) * t; }
 
-static inline double sample_series(const std::vector<double>& s, double t, double fps) {
-    if (s.empty() || !(fps > 0.0)) return 0.0;
+static inline double sample_series(const std::vector<double> &s, double t, double fps) {
+    if (s.empty() || !(fps > 0.0))
+        return 0.0;
     const double idx = t * fps;
     const int i0 = (int)std::floor(idx);
     const int i1 = i0 + 1;
     const double frac = idx - (double)i0;
     const int n = (int)s.size();
-    if (i0 <= 0) return s.front();
-    if (i0 >= n - 1) return s.back();
+    if (i0 <= 0)
+        return s.front();
+    if (i0 >= n - 1)
+        return s.back();
     return lerp(s[(size_t)i0], s[(size_t)i1], frac);
 }
 
-static inline unsigned int seed_from_digest(const std::vector<uint8_t>& d) {
-    if (d.size() < 4) return 1u;
-    const unsigned int v = ((unsigned int)d[0] << 24) | ((unsigned int)d[1] << 16) | ((unsigned int)d[2] << 8) | (unsigned int)d[3];
+static inline unsigned int seed_from_digest(const std::vector<uint8_t> &d) {
+    if (d.size() < 4)
+        return 1u;
+    const unsigned int v = ((unsigned int)d[0] << 24) | ((unsigned int)d[1] << 16) |
+                           ((unsigned int)d[2] << 8) | (unsigned int)d[3];
     return (v == 0u) ? 1u : v;
 }
 
-static inline void fill_text_features_8(const std::vector<uint8_t>& digest, float out8[8]) {
+static inline void fill_text_features_8(const std::vector<uint8_t> &digest, float out8[8]) {
     for (int i = 0; i < 8; ++i) {
         const size_t idx = 4u + (size_t)i;
         const uint8_t b = (idx < digest.size()) ? digest[idx] : (uint8_t)(i * 31);
@@ -250,7 +312,7 @@ static inline void fill_text_features_8(const std::vector<uint8_t>& digest, floa
 
 } // namespace
 
-void NeuroPulseModel::buildFromConfig(const Config& cfg) {
+void NeuroPulseModel::buildFromConfig(const Config &cfg) {
     cfg_ = cfg;
 
     // Build a tiny internal MLP used as a deterministic control signal generator.
@@ -281,7 +343,7 @@ void NeuroPulseModel::buildFromConfig(const Config& cfg) {
 
     // Routing input: __input__ -> neuropulse_nn/in
     push("neuropulse_nn/raw_in", "Identity", 0);
-    if (auto* L = getLayerByName("neuropulse_nn/raw_in")) {
+    if (auto *L = getLayerByName("neuropulse_nn/raw_in")) {
         L->inputs = {"__input__"};
         L->output = "neuropulse_nn/in";
     }
@@ -294,8 +356,10 @@ void NeuroPulseModel::buildFromConfig(const Config& cfg) {
         const std::string h = "neuropulse_nn/h" + std::to_string(i + 1);
         const std::string act = h + "_act";
 
-        push(fc, "Linear", static_cast<size_t>(cur_dim) * static_cast<size_t>(hidden) + static_cast<size_t>(hidden));
-        if (auto* L = getLayerByName(fc)) {
+        push(fc, "Linear",
+             static_cast<size_t>(cur_dim) * static_cast<size_t>(hidden) +
+                 static_cast<size_t>(hidden));
+        if (auto *L = getLayerByName(fc)) {
             L->inputs = {cur_tensor};
             L->output = h;
             L->in_features = cur_dim;
@@ -304,7 +368,7 @@ void NeuroPulseModel::buildFromConfig(const Config& cfg) {
         }
 
         push(fc + "/gelu", "GELU", 0);
-        if (auto* L = getLayerByName(fc + "/gelu")) {
+        if (auto *L = getLayerByName(fc + "/gelu")) {
             L->inputs = {h};
             L->output = act;
         }
@@ -313,7 +377,7 @@ void NeuroPulseModel::buildFromConfig(const Config& cfg) {
             const std::string dn = fc + "/drop";
             const std::string dout = act + "_drop";
             push(dn, "Dropout", 0);
-            if (auto* L = getLayerByName(dn)) {
+            if (auto *L = getLayerByName(dn)) {
                 L->inputs = {act};
                 L->output = dout;
                 L->dropout_p = drop;
@@ -326,8 +390,10 @@ void NeuroPulseModel::buildFromConfig(const Config& cfg) {
         cur_dim = hidden;
     }
 
-    push("neuropulse_nn/out", "Linear", static_cast<size_t>(cur_dim) * static_cast<size_t>(out_dim) + static_cast<size_t>(out_dim));
-    if (auto* L = getLayerByName("neuropulse_nn/out")) {
+    push("neuropulse_nn/out", "Linear",
+         static_cast<size_t>(cur_dim) * static_cast<size_t>(out_dim) +
+             static_cast<size_t>(out_dim));
+    if (auto *L = getLayerByName("neuropulse_nn/out")) {
         L->inputs = {cur_tensor};
         L->output = "neuropulse_nn/pre_tanh";
         L->in_features = cur_dim;
@@ -336,13 +402,14 @@ void NeuroPulseModel::buildFromConfig(const Config& cfg) {
     }
 
     push("neuropulse_nn/tanh", "Tanh", 0);
-    if (auto* L = getLayerByName("neuropulse_nn/tanh")) {
+    if (auto *L = getLayerByName("neuropulse_nn/tanh")) {
         L->inputs = {"neuropulse_nn/pre_tanh"};
         L->output = "x";
     }
 }
 
-NeuroPulseModel::Result NeuroPulseModel::paramsFromText(const std::string& text, const Config& cfg) {
+NeuroPulseModel::Result NeuroPulseModel::paramsFromText(const std::string &text,
+                                                        const Config &cfg) {
     Result r;
     r.duration_s = cfg.duration_s;
     r.sample_rate = cfg.sample_rate;
@@ -370,7 +437,8 @@ NeuroPulseModel::Result NeuroPulseModel::paramsFromText(const std::string& text,
     Band band = Band::Alpha;
     if (!cfg.cognitive_band.empty() && cfg.cognitive_band != "auto") {
         band = band_from_string(cfg.cognitive_band, &band_ok);
-        if (!band_ok) r.warnings.push_back("cognitive_band inconnu; auto appliqué");
+        if (!band_ok)
+            r.warnings.push_back("cognitive_band inconnu; auto appliqué");
     }
     if (!band_ok) {
         band = pick_band_auto(digest);
@@ -386,27 +454,33 @@ NeuroPulseModel::Result NeuroPulseModel::paramsFromText(const std::string& text,
     double light_hz = cfg.light_hz;
     if (cfg.safe_light) {
         light_hz = clampd(light_hz, 0.05, 2.0);
-        if (cfg.light_hz > 2.0) r.warnings.push_back("light_hz clampé à 2 Hz (safe_light=true)");
+        if (cfg.light_hz > 2.0)
+            r.warnings.push_back("light_hz clampé à 2 Hz (safe_light=true)");
     }
     r.light_hz = light_hz;
 
     if (cfg.safe_light && cfg.light_hz >= 3.0 && cfg.light_hz <= 60.0) {
-        r.warnings.push_back("ATTENTION: light_hz dans une zone de scintillement; safe_light recommandé");
+        r.warnings.push_back(
+            "ATTENTION: light_hz dans une zone de scintillement; safe_light recommandé");
     }
 
-    if (cfg.binaural_hz < 0.0) r.warnings.push_back("binaural_hz négatif; ignoré");
+    if (cfg.binaural_hz < 0.0)
+        r.warnings.push_back("binaural_hz négatif; ignoré");
     return r;
 }
 
-bool NeuroPulseModel::renderToFiles(const std::string& text, const Config& cfg, Result* out_result, std::string* out_err) {
+bool NeuroPulseModel::renderToFiles(const std::string &text, const Config &cfg, Result *out_result,
+                                    std::string *out_err) {
     Result r = paramsFromText(text, cfg);
 
     if (!(cfg.duration_s > 0.0) || !std::isfinite(cfg.duration_s)) {
-        if (out_err) *out_err = "duration_s invalide";
+        if (out_err)
+            *out_err = "duration_s invalide";
         return false;
     }
     if (cfg.sample_rate < 8000 || cfg.sample_rate > 192000) {
-        if (out_err) *out_err = "sample_rate invalide (8000..192000)";
+        if (out_err)
+            *out_err = "sample_rate invalide (8000..192000)";
         return false;
     }
 
@@ -414,7 +488,8 @@ bool NeuroPulseModel::renderToFiles(const std::string& text, const Config& cfg, 
     const int sample_rate = cfg.sample_rate;
     const int total_frames = (int)std::llround(duration_s * (double)sample_rate);
     if (total_frames <= 0) {
-        if (out_err) *out_err = "durée audio trop courte";
+        if (out_err)
+            *out_err = "durée audio trop courte";
         return false;
     }
 
@@ -423,7 +498,8 @@ bool NeuroPulseModel::renderToFiles(const std::string& text, const Config& cfg, 
     const double mod_depth = clampd(cfg.audio_mod_depth, 0.0, 1.0);
 
     double binaural = cfg.binaural_hz;
-    if (!(binaural > 0.0)) binaural = 0.0;
+    if (!(binaural > 0.0))
+        binaural = 0.0;
     binaural = clampd(binaural, 0.0, 48.0);
 
     const double peak = 0.2;
@@ -480,9 +556,10 @@ bool NeuroPulseModel::renderToFiles(const std::string& text, const Config& cfg, 
                 in[5] = (float)std::cos(w2 * t);
                 in[6] = (float)std::sin(w3 * t);
                 in[7] = (float)std::cos(w3 * t);
-                for (int k = 0; k < 8; ++k) in[8 + k] = text8[k];
+                for (int k = 0; k < 8; ++k)
+                    in[8 + k] = text8[k];
 
-                const auto& out = nn.forwardPassView(in, false);
+                const auto &out = nn.forwardPassView(in, false);
                 double y0 = out.size() > 0 ? (double)out[0] : 0.0;
                 double y1 = out.size() > 1 ? (double)out[1] : 0.0;
 
@@ -521,15 +598,19 @@ bool NeuroPulseModel::renderToFiles(const std::string& text, const Config& cfg, 
 
         const double depth_eff = clampd(mod_depth * (1.0 + strength * organic0), 0.0, 1.0);
         const double phase_extra = strength * 0.6 * organic1; // radians
-        const double env = (1.0 - depth_eff) + depth_eff * (0.5 * (1.0 + std::sin(w_mod * t + phase_mod + phase_extra)));
+        const double env =
+            (1.0 - depth_eff) +
+            depth_eff * (0.5 * (1.0 + std::sin(w_mod * t + phase_mod + phase_extra)));
 
         double sL = std::sin(w_car_l * t) * env;
         double sR = std::sin(w_car_r * t) * env;
 
         double g = 1.0;
-        if (i < fade_n) g = (double)i / (double)fade_n;
+        if (i < fade_n)
+            g = (double)i / (double)fade_n;
         const int rem = total_frames - 1 - i;
-        if (rem < fade_n) g = std::min(g, (double)rem / (double)fade_n);
+        if (rem < fade_n)
+            g = std::min(g, (double)rem / (double)fade_n);
 
         sL *= (peak * g);
         sR *= (peak * g);
@@ -543,7 +624,8 @@ bool NeuroPulseModel::renderToFiles(const std::string& text, const Config& cfg, 
 
     std::string wav_err;
     if (!write_wav_pcm16_stereo(cfg.out_wav, sample_rate, pcm, &wav_err)) {
-        if (out_err) *out_err = wav_err;
+        if (out_err)
+            *out_err = wav_err;
         return false;
     }
 
@@ -576,18 +658,22 @@ bool NeuroPulseModel::renderToFiles(const std::string& text, const Config& cfg, 
         }
 
         if (!write_light_csv_series(cfg.out_light_csv, fps, intensity, &light_err)) {
-            if (out_err) *out_err = light_err;
+            if (out_err)
+                *out_err = light_err;
             return false;
         }
     } else {
-        if (!write_light_csv(cfg.out_light_csv, fps, duration_s, light_hz, depth, phase_light, &light_err)) {
-            if (out_err) *out_err = light_err;
+        if (!write_light_csv(cfg.out_light_csv, fps, duration_s, light_hz, depth, phase_light,
+                             &light_err)) {
+            if (out_err)
+                *out_err = light_err;
             return false;
         }
     }
 
     if (cfg.organic_nn) {
-        r.warnings.push_back("organic_nn=true: modulation 'organique' activée (démonstration, non médicale)");
+        r.warnings.push_back(
+            "organic_nn=true: modulation 'organique' activée (démonstration, non médicale)");
     }
 
     // Finalize meta
@@ -601,10 +687,13 @@ bool NeuroPulseModel::renderToFiles(const std::string& text, const Config& cfg, 
     r.out_light_csv = cfg.out_light_csv;
 
     if (cfg.safe_light) {
-        r.warnings.push_back("safe_light=true: lumière = enveloppe lisse (<=2 Hz), pas de stroboscope");
-        r.warnings.push_back("Si antécédents d'épilepsie photosensible: éviter toute lumière pulsée");
+        r.warnings.push_back(
+            "safe_light=true: lumière = enveloppe lisse (<=2 Hz), pas de stroboscope");
+        r.warnings.push_back(
+            "Si antécédents d'épilepsie photosensible: éviter toute lumière pulsée");
     }
 
-    if (out_result) *out_result = r;
+    if (out_result)
+        *out_result = r;
     return true;
 }

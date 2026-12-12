@@ -82,17 +82,17 @@ qu'un device JAX/XLA/PJRT est accessible ; consultez `hardware_caps().tpu` pour
 l'état de session. FPGA n'est pas une entrée de cette matrice d'opérations.
 
 ```sh
-./run_mimir.sh --lua scripts/tools/inspect_architectures.lua -- --ops --runtime
-./run_mimir.sh --lua scripts/tools/inspect_architectures.lua -- --all
-./run_mimir.sh --lua scripts/tools/inspect_architectures.lua -- --all --list vae_conv
+./run_mimir.sh --lua scripts/lua/tools/inspect_architectures.lua -- --ops --runtime
+./run_mimir.sh --lua scripts/lua/tools/inspect_architectures.lua -- --all
+./run_mimir.sh --lua scripts/lua/tools/inspect_architectures.lua -- --all --list vae_conv
 ```
 
 Pour inspecter un fichier externe, `--extern-model` sélectionne
 `external_safetensors_base` et transmet le chemin à sa configuration native :
 
 ```sh
-./run_mimir.sh --lua scripts/tools/inspect_architectures.lua -- --extern-model model.safetensors
-./run_mimir.sh --lua scripts/tools/inspect_architectures.lua -- --extern-model "chemin avec espaces/model.safetensors" --all
+./run_mimir.sh --lua scripts/lua/tools/inspect_architectures.lua -- --extern-model model.safetensors
+./run_mimir.sh --lua scripts/lua/tools/inspect_architectures.lua -- --extern-model "chemin avec espaces/model.safetensors" --all
 ```
 
 Sans autre sélection de rapport, les paramètres, layers et statistiques du

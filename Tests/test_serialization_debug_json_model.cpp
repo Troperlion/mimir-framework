@@ -8,7 +8,7 @@
 #include <limits>
 #include <string>
 
-static json read_json_file(const std::filesystem::path& p) {
+static json read_json_file(const std::filesystem::path &p) {
     std::ifstream f(p);
     TASSERT_TRUE((bool)f);
     json j;
@@ -20,11 +20,8 @@ int main() {
     using namespace Mimir::Serialization;
 
     json cfg = {
-        {"input_dim", 4},
-        {"hidden_dim", 8},
-        {"output_dim", 2},
-        {"hidden_layers", 1},
-        {"dropout", 0.0},
+        {"input_dim", 4},     {"hidden_dim", 8}, {"output_dim", 2},
+        {"hidden_layers", 1}, {"dropout", 0.0},
     };
 
     auto model = ModelArchitectures::create("basic_mlp", cfg);
@@ -35,8 +32,8 @@ int main() {
     model->initializeWeights("xavier", 123u);
     TASSERT_TRUE(!model->getLayers().empty());
     bool injected_nan = false;
-    for (const auto& layer_view : model->getLayers()) {
-        Layer* layer = model->getLayerByName(layer_view.name);
+    for (const auto &layer_view : model->getLayers()) {
+        Layer *layer = model->getLayerByName(layer_view.name);
         if (layer && layer->getWeights() && layer->getWeightsSize() > 0) {
             layer->getWeights()[0] = std::numeric_limits<float>::quiet_NaN();
             injected_nan = true;
@@ -84,11 +81,13 @@ int main() {
     TASSERT_TRUE(!j["model"].contains("image_height"));
 
     TASSERT_TRUE(j.contains("export_metrics"));
-    const auto& metrics = j["export_metrics"];
+    const auto &metrics = j["export_metrics"];
     TASSERT_TRUE(metrics["logical_parameter_elements"].get<size_t>() == model->totalParamCount());
     TASSERT_TRUE(metrics["unique_parameter_elements"].get<size_t>() == model->totalParamCount());
-    TASSERT_TRUE(metrics["runtime_parameter_bytes"].get<size_t>() == model->totalParamCount() * sizeof(float));
-    TASSERT_TRUE(metrics["serialized_parameter_bytes"].get<size_t>() == model->totalParamCount() * 2);
+    TASSERT_TRUE(metrics["runtime_parameter_bytes"].get<size_t>() ==
+                 model->totalParamCount() * sizeof(float));
+    TASSERT_TRUE(metrics["serialized_parameter_bytes"].get<size_t>() ==
+                 model->totalParamCount() * 2);
     TASSERT_TRUE(metrics["serialized_dtype"].get<std::string>() == "BF16");
     TASSERT_TRUE(metrics["serialized_element_bytes"].get<size_t>() == 2);
     TASSERT_TRUE(!metrics["counts_include_optimizer"].get<bool>());
@@ -113,13 +112,16 @@ int main() {
     TASSERT_TRUE(j["layers"].is_array());
     bool saw_tensor_dtype = false;
     bool saw_non_finite_stats = false;
-    for (const auto& layer : j["layers"]) {
-        if (!layer.is_object() || !layer.contains("tensors") || !layer["tensors"].is_array()) continue;
-        for (const auto& t : layer["tensors"]) {
-            if (!t.is_object() || !t.contains("dtype")) continue;
+    for (const auto &layer : j["layers"]) {
+        if (!layer.is_object() || !layer.contains("tensors") || !layer["tensors"].is_array())
+            continue;
+        for (const auto &t : layer["tensors"]) {
+            if (!t.is_object() || !t.contains("dtype"))
+                continue;
             TASSERT_TRUE(t["dtype"].get<std::string>() == "BF16");
             size_t shape_elements = 1;
-            for (const auto& dim : t["shape"]) shape_elements *= dim.get<size_t>();
+            for (const auto &dim : t["shape"])
+                shape_elements *= dim.get<size_t>();
             TASSERT_TRUE(shape_elements == t["total_elements"].get<size_t>());
             if (t.contains("stats") && t["stats"]["nan_elements"].get<size_t>() > 0) {
                 TASSERT_TRUE(t["stats"]["has_non_finite"].get<bool>());

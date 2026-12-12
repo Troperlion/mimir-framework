@@ -29,14 +29,14 @@
 ## 💻 Exemples et Scripts
 
 ### Scripts Lua
-- **[scripts/test_lua_api.lua](../../scripts/tests/test_lua_api.lua)** - Tests complets de l'API (10 tests)
-- **[scripts/example_simple.lua](../../scripts/examples/example_simple.lua)** - Exemple minimal de Transformer
-- **[scripts/example_gpt.lua](../../scripts/examples/example_gpt.lua)** - Génération de texte avec GPT
-- **[scripts/example_training.lua](../../scripts/examples/example_training.lua)** - Boucle d'entraînement complète
+- **[scripts/lua/test_lua_api.lua](../../scripts/lua/tests/test_lua_api.lua)** - Tests complets de l'API (10 tests)
+- **[scripts/lua/example_simple.lua](../../scripts/lua/examples/example_simple.lua)** - Exemple minimal de Transformer
+- **[scripts/lua/example_gpt.lua](../../scripts/lua/examples/example_gpt.lua)** - Génération de texte avec GPT
+- **[scripts/lua/example_training.lua](../../scripts/lua/examples/example_training.lua)** - Boucle d'entraînement complète
 
 ### Exécution
 ```bash
-./bin/mimir --lua scripts/example_simple.lua
+./bin/mimir --lua scripts/lua/example_simple.lua
 ./bin/mimir --demo transformer
 ./bin/mimir --help
 ```
@@ -63,10 +63,10 @@ Documentation/
 ## 🎓 Parcours Recommandés
 
 ### Pour Débutants
-1. README.md → docs/QUICKSTART.md → scripts/example_simple.lua
+1. README.md → docs/QUICKSTART.md → scripts/lua/example_simple.lua
 
 ### Pour Développeurs
-1. docs/LUA_API.md → docs/MODEL_ARCHITECTURES.md → scripts/test_lua_api.lua
+1. docs/LUA_API.md → docs/MODEL_ARCHITECTURES.md → scripts/lua/test_lua_api.lua
 
 ### Pour Experts
 1. docs/ARCHITECTURE.md → docs/TECHNICAL_SPECS.md → docs/HARDWARE_OPTIMIZATIONS.md

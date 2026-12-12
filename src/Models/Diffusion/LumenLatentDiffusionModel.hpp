@@ -10,7 +10,7 @@
 #include <vector>
 
 class LumenLatentDiffusionModel : public Model {
-public:
+  public:
     struct Config {
         int seed = 1337;
         int image_w = 512;
@@ -118,78 +118,70 @@ public:
     LumenLatentDiffusionModel();
     std::shared_ptr<SkipConnectionControl> skipConnectionControl() override;
 
-    void buildFromConfig(const Config& cfg);
-    const Config& getConfig() const { return cfg_; }
+    void buildFromConfig(const Config &cfg);
+    const Config &getConfig() const { return cfg_; }
     MimirViz::ComponentUsages componentUsage() const override;
     MimirViz::ComponentUsages componentUsageDetails() const override;
-    double encoder_usage_ms_=0, decoder_usage_ms_=0;
-    std::optional<TrainStepResult> trainStep(const TrainStepRequest& request) override;
+    double encoder_usage_ms_ = 0, decoder_usage_ms_ = 0;
+    std::optional<TrainStepResult> trainStep(const TrainStepRequest &request) override;
 
-    const std::vector<float>& forwardPassNamedView(
-        const std::unordered_map<std::string,std::vector<float>>& float_inputs,
-        const std::unordered_map<std::string,std::vector<int>>& int_inputs,
-        bool training = true) override;
+    const std::vector<float> &
+    forwardPassNamedView(const std::unordered_map<std::string, std::vector<float>> &float_inputs,
+                         const std::unordered_map<std::string, std::vector<int>> &int_inputs,
+                         bool training = true) override;
 
-    GeneratedImage generate(const std::string& prompt,
-                            int seed,
-                            int sample_steps = 30,
+    GeneratedImage generate(const std::string &prompt, int seed, int sample_steps = 30,
                             float guidance_scale = 5.0f,
-                            const std::function<void(int, int)>& progress = {},
-                            const Mimir::Sampling::Options* sampling = nullptr);
-    GeneratedImage generate(const std::string& prompt, int seed,
-                            const Mimir::Sampling::Options& sampling, float guidance = 5.f,
-                            const std::function<void(int,int)>& progress = {}) {
-        return generate(prompt,seed,sampling.steps,guidance,progress,&sampling);
+                            const std::function<void(int, int)> &progress = {},
+                            const Mimir::Sampling::Options *sampling = nullptr);
+    GeneratedImage generate(const std::string &prompt, int seed,
+                            const Mimir::Sampling::Options &sampling, float guidance = 5.f,
+                            const std::function<void(int, int)> &progress = {}) {
+        return generate(prompt, seed, sampling.steps, guidance, progress, &sampling);
     }
-    TrainStats trainDiffusionStep(const std::vector<unsigned char>& rgb_image,
-                                  const std::string& prompt,
-                                  unsigned int seed,
-                                  Optimizer& optimizer,
-                                  float learning_rate,
-                                  const json* annotation = nullptr,
-                                  float bbox_loss_weight = 1.0f,
+    TrainStats trainDiffusionStep(const std::vector<unsigned char> &rgb_image,
+                                  const std::string &prompt, unsigned int seed,
+                                  Optimizer &optimizer, float learning_rate,
+                                  const json *annotation = nullptr, float bbox_loss_weight = 1.0f,
                                   bool drop_conditioning = false,
-                                  const std::vector<unsigned char>* mask = nullptr,
+                                  const std::vector<unsigned char> *mask = nullptr,
                                   bool text_only = false);
-    TrainStats validateDiffusionStep(const std::vector<unsigned char>& image,
-                                     const std::string& prompt,
-                                     unsigned int seed,
-                                     const json* annotation = nullptr,
+    TrainStats validateDiffusionStep(const std::vector<unsigned char> &image,
+                                     const std::string &prompt, unsigned int seed,
+                                     const json *annotation = nullptr,
                                      float bbox_loss_weight = 1.0f,
-                                     const std::vector<unsigned char>* mask = nullptr);
+                                     const std::vector<unsigned char> *mask = nullptr);
     void beginVaeCalibration();
-    VaeCalibrationStats addVaeCalibrationImage(
-        const std::vector<unsigned char>& rgb_image);
+    VaeCalibrationStats addVaeCalibrationImage(const std::vector<unsigned char> &rgb_image);
     VaeCalibrationStats finishVaeCalibration();
 
     bool InitVizTips() override;
-    bool UpdateVizTips(const Layer& layer, VizFrame& frame) override;
-    bool UpdateVizTips(const Layer& layer, VizFrame& frame, const std::vector<float>& output) override;
+    bool UpdateVizTips(const Layer &layer, VizFrame &frame) override;
+    bool UpdateVizTips(const Layer &layer, VizFrame &frame,
+                       const std::vector<float> &output) override;
 
-    static void buildInto(Model& model, const Config& cfg);
+    static void buildInto(Model &model, const Config &cfg);
 
-protected:
-    void addDiffusionVizTips(const std::vector<float>& generated_image,
-                             const std::vector<unsigned char>& original_image);
-    void addDiffusionComparisonVizTips(
-        const std::vector<float>& oracle_image,
-        const std::vector<float>& noisy_baseline_image,
-        const std::vector<float>& predicted_image,
-        int timestep);
-    std::vector<float> encodeImage(const std::vector<float>& image);
-    std::vector<float> decodeImage(const std::vector<float>& rgb_chw,
+  protected:
+    void addDiffusionVizTips(const std::vector<float> &generated_image,
+                             const std::vector<unsigned char> &original_image);
+    void addDiffusionComparisonVizTips(const std::vector<float> &oracle_image,
+                                       const std::vector<float> &noisy_baseline_image,
+                                       const std::vector<float> &predicted_image, int timestep);
+    std::vector<float> encodeImage(const std::vector<float> &image);
+    std::vector<float> decodeImage(const std::vector<float> &rgb_chw,
                                    bool use_encoder_skips = false);
 
-private:
+  private:
     struct DiffusionExample {
         std::vector<float> clean, noise, noisy;
         int timestep = 0;
     };
-    DiffusionExample prepareExample(const std::vector<unsigned char>& pixels, unsigned int seed);
-    std::vector<int> promptIds(const std::string& prompt) const;
-    std::vector<int> conditionedPromptIds(const std::string& prompt, const json* annotation) const;
+    DiffusionExample prepareExample(const std::vector<unsigned char> &pixels, unsigned int seed);
+    std::vector<int> promptIds(const std::string &prompt) const;
+    std::vector<int> conditionedPromptIds(const std::string &prompt, const json *annotation) const;
     std::vector<float> timestepEmbedding(double timestep, int dim) const;
-    std::vector<float> encodeImageUncalibrated(const std::vector<float>& image);
+    std::vector<float> encodeImageUncalibrated(const std::vector<float> &image);
     void appendReconstructionGraph();
     Config cfg_;
     std::unique_ptr<Model> vae_encoder_;

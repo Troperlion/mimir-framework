@@ -4,13 +4,21 @@
 int main() {
     for (bool text : {false, true}) {
         Model model;
-        model.modelConfig = {{"type", text ? "vae_text" : "vae"}, {"image_dim", 1},
-            {"latent_dim", 1}, {"proj_dim", 1}, {"align_weight", 0},
-            {"kl_beta", 0.8}, {"kl_warmup_steps", 4}, {"recon_loss", "mse"}};
+        model.modelConfig = {{"type", text ? "vae_text" : "vae"},
+                             {"image_dim", 1},
+                             {"latent_dim", 1},
+                             {"proj_dim", 1},
+                             {"align_weight", 0},
+                             {"kl_beta", 0.8},
+                             {"kl_warmup_steps", 4},
+                             {"recon_loss", "mse"}};
         model.push("packed", "Linear", text ? 5 : 3);
-        auto& layer = model.getMutableLayers()[0];
-        layer.inputs = {"__input__"}; layer.output = "x";
-        layer.in_features = 1; layer.out_features = text ? 5 : 3; layer.use_bias = false;
+        auto &layer = model.getMutableLayers()[0];
+        layer.inputs = {"__input__"};
+        layer.output = "x";
+        layer.in_features = 1;
+        layer.out_features = text ? 5 : 3;
+        layer.use_bias = false;
         model.allocateParams();
         const float initial[] = {1.f, 2.f, .5f, 1.f, 1.f};
         std::copy(initial, initial + layer.out_features, layer.getWeights());
@@ -29,7 +37,7 @@ int main() {
         auto baseline = run();
         TASSERT_NEAR(baseline.loss, beta * (2.f + lv), 1e-6f);
         TASSERT_NEAR(layer.grad_weights[1], beta * 2.f, 1e-6f);
-        TASSERT_NEAR(layer.grad_weights[2], beta * .5f * (std::exp(.5f)-1.f), 1e-6f);
+        TASSERT_NEAR(layer.grad_weights[2], beta * .5f * (std::exp(.5f) - 1.f), 1e-6f);
         model.publishRuntimeConfiguration();
         auto config = model.runtimeConfiguration();
         std::string error;
@@ -40,7 +48,7 @@ int main() {
         auto logvar_only = run();
         TASSERT_NEAR(logvar_only.loss, beta * lv, 1e-6f);
         TASSERT_NEAR(layer.grad_weights[1], 0, 1e-6f);
-        TASSERT_NEAR(layer.grad_weights[2], beta * .5f * (std::exp(.5f)-1.f), 1e-6f);
+        TASSERT_NEAR(layer.grad_weights[2], beta * .5f * (std::exp(.5f) - 1.f), 1e-6f);
         TASSERT_NEAR(logvar_only.metrics.at("kl_mu_beta_effective"), 0, 1e-6f);
         TASSERT_TRUE(config->request("kl_mu_weight", "2", error));
         TASSERT_TRUE(config->request("kl_logvar_weight", "0", error));

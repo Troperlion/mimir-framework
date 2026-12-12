@@ -3,6 +3,7 @@
 import argparse
 import json
 import os
+import re
 from pathlib import Path
 import shutil
 import struct
@@ -43,20 +44,39 @@ def main():
     ap.add_argument('--jobs', default=os.environ.get('MIMIR_BUILD_JOBS', '2'))
     ap.add_argument('--firmware', choices=['bios', 'uefi', 'loader'], default='bios')
     ap.add_argument('--build-only', action='store_true')
+    ap.add_argument('--hardware-profile', type=Path, help='Profil matériel partagé avec config.sh')
     ap.add_argument('--skip-payload-build', action='store_true', help='Repackage an existing compiled payload')
+    ap.add_argument('--keyboard-layout', choices=['us', 'fr'],
+                    default=os.environ.get('MIMIR_ARCADE_KEYBOARD_LAYOUT', 'us'),
+                    help='Logical shortcuts: us=QWERTY, fr=AZERTY (USB and internal keyboard)')
+    ap.add_argument('--video-mode', default='auto',
+                    help='UEFI: native EDID mode, or comma-separated preferred resolutions; BIOS selects its best supported mode')
     ap.add_argument('args', nargs=argparse.REMAINDER)
     opt = ap.parse_args()
     opt.args = opt.args[1:] if opt.args[:1] == ['--'] else opt.args
+    if not re.fullmatch(r'(?:auto|[0-9]+x[0-9]+(?:x(?:24|32))?)(?:,(?:auto|[0-9]+x[0-9]+(?:x(?:24|32))?))*', opt.video_mode):
+        ap.error('Invalid --video-mode; use resolutions separated by commas, optionally ending in auto')
+    sys.path.insert(0, str(ROOT / 'firmware'))
+    from hardware import default_profile, load_profile, resolve_profile
+    protocol = 'bios' if opt.firmware == 'loader' else opt.firmware
+    try:
+        hardware = load_profile(opt.hardware_profile, 'x86_64', 'pc', protocol) if opt.hardware_profile else resolve_profile(
+            {**default_profile('x86_64', 'pc', protocol), 'workload': 'arcade', 'interface': 'gui'}, 'x86_64', 'pc', protocol)
+    except ValueError as error:
+        ap.error(str(error))
     out = opt.build_dir.resolve()
     for program in ('cmake', 'g++', 'ld', 'nm', 'objcopy', 'nasm', 'grub-mkstandalone'):
         if shutil.which(program) is None:
             ap.error(f'Required build tool not found: {program}')
     out.mkdir(parents=True, exist_ok=True)
+    (out / 'hardware.json').write_text(json.dumps(hardware, indent=2) + '\n')
     native = out / 'native'
     if not opt.skip_payload_build:
         run('cmake', '-S', ROOT, '-B', native, '-DCMAKE_BUILD_TYPE=Release',
             '-DMIMIR_BUILD_ARCADE_GAME=ON', '-DMIMIR_ARCADE_STATIC=ON',
-            '-DMIMIR_ARCADE_HEADLESS=OFF', '-DMIMIR_ARCADE_SOFTWARE_VIDEO=ON',
+            '-DCMAKE_EXE_LINKER_FLAGS=-Wl,-Ttext-segment=0x2000000',
+            '-DMIMIR_ARCADE_HEADLESS=' + ('OFF' if hardware['capabilities']['gui'] else 'ON'),
+            '-DMIMIR_ARCADE_SOFTWARE_VIDEO=' + ('ON' if hardware['capabilities']['gui'] else 'OFF'),
             '-DMIMIR_BUILD_CLI=OFF', '-DBUILD_MIMIR_STATIC=OFF',
             '-DMIMIR_ARCADE_DATA_DIR=/arcade',
             '-DMIMIR_VIZ_BACKEND=NONE', '-DENABLE_SFML=OFF',
@@ -65,7 +85,7 @@ def main():
             '-DENABLE_ROCM=OFF', '-DMIMIR_AUTO_DETECT_GPU_BACKENDS=OFF',
             '-DENABLE_SCRIPTING_JS=OFF', '-DENABLE_SCRIPTING_RUST=OFF',
             '-DENABLE_SCRIPTING_CSHARP=OFF', '-DMIMIR_ENABLE_TESTS=OFF',
-            '-DMIMIR_PORTABLE_BUILD=ON')
+            '-DMIMIR_PORTABLE_BUILD=ON', *hardware['cmake_args'])
         run('cmake', '--build', native, '--target', 'mimir_arcade', '--parallel', opt.jobs)
     payload = out / 'arcade.elf'
     shutil.copy2(native / 'bin/mimir_arcade', payload)
@@ -73,15 +93,22 @@ def main():
     pack_assets(assets)
     # Runtime sources intentionally compile without libc, libstdc++ or Linux.
     objects = []
-    for src in [HERE / 'runtime/boot.S', HERE / 'runtime/kernel.cpp', HERE / 'runtime/fs.cpp']:
+    for src in [HERE / 'runtime/boot.S', HERE / 'runtime/uefi_bridge.S', HERE / 'runtime/uefi_input.cpp',
+                HERE / 'runtime/kernel.cpp', HERE / 'runtime/fs.cpp',
+                ROOT / 'firmware/runtime/console.cpp', ROOT / 'firmware/runtime/pci.cpp',
+                *(() if hardware['runtime_libraries'] else (ROOT / 'firmware/runtime/net.cpp',))]:
         obj = out / (src.stem + '.o')
         run('g++', '-c', src, '-o', obj, '-m64', '-ffreestanding', '-fno-exceptions',
             '-fno-rtti', '-fno-stack-protector', '-fno-pie', '-mno-red-zone',
             '-mgeneral-regs-only', '-fno-builtin', '-mcmodel=small', '-O2', '-std=c++17',
-            '-I', HERE / 'graphics/include')
+            '-I', HERE / 'graphics/include', f'-DBM_KEYBOARD_FR={int(opt.keyboard_layout == "fr")}',
+            f'-DBM_VIDEO_MODE_PREFERENCE="{opt.video_mode}"',
+            *['-D' + item for item in hardware['runtime_defines'] if not item.startswith('BM_ENABLE_TUI=')],
+            '-DBM_ENABLE_TUI=0')
         objects.append(obj)
     kernel = out / 'arcade-loader.bin'
-    run('ld', '-nostdlib', '-z', 'max-page-size=0x1000', '-T', HERE / 'runtime/kernel.ld', '-o', kernel, *objects)
+    run('ld', '-nostdlib', '-z', 'max-page-size=0x1000', '-T', HERE / 'runtime/kernel.ld', '-o', kernel, *objects,
+        *(['--start-group', *hardware['runtime_libraries'], '--end-group'] if hardware['runtime_libraries'] else []))
     flat = out / 'arcade-kernel.raw.bin'
     run('objcopy', '-O', 'binary', kernel, flat)
     syms = subprocess.check_output(['nm', '-n', str(kernel)], text=True)
@@ -132,7 +159,7 @@ def main():
     efi = out / 'efi/EFI/BOOT/BOOTX64.EFI'
     efi.parent.mkdir(parents=True, exist_ok=True)
     cfg = out / 'grub.cfg'
-    cfg.write_text('set timeout=0\nset gfxmode=1024x768x32\nset gfxpayload=keep\n'
+    cfg.write_text(f'set timeout=0\nset gfxmode={opt.video_mode}\nset gfxpayload=keep\n'
                    'insmod all_video\nterminal_output gfxterm\n'
                    f'multiboot2 (memdisk)/boot/kernel.bin {command}\n'
                    'module2 (memdisk)/boot/arcade.elf app\n'
@@ -149,23 +176,28 @@ def main():
             f.truncate(256 * 1024 * 1024)
     initialize_volume(store)
     (out / 'manifest.json').write_text(json.dumps({
-        'payload': str(payload), 'bios': str(disk), 'uefi': str(efi),
+        'hardware_profile': hardware, 'payload': str(payload), 'bios': str(disk), 'uefi': str(efi),
         'loader': str(kernel), 'raw_kernel': str(flat), 'assets': str(assets), 'command': command,
         'external_loader': {'mode': 'protected32_paging_off', 'entry': entry,
                             'eax': 0x36d76289, 'ebx': 'Multiboot2 info address',
                             'flat_kernel_load': 0x100000,
                             'reference_elf_module_load': 0x2000000,
                             'reference_assets_module_load': 0x4000000},
-        'storage_lba': 131072, 'minimum_ram_mib': 2048,
+        'storage_lba': 131072, 'minimum_ram_mib': 2048, 'configured_ram_mib': hardware['ram_mib'],
+        'uefi_input': 'firmware_usb_hid_and_pointer_protocols',
+        'video_mode_preference': opt.video_mode,
+        'keyboard_layout': opt.keyboard_layout,
     }, indent=2) + '\n')
     print(f'BIOS: {disk}\nUEFI: {efi}\nMultiboot2 loader: {kernel}\nFlat kernel: {flat}\nNative payload: {payload}', flush=True)
     if opt.build_only:
         return
     if opt.firmware == 'loader':
         ap.error('--firmware loader requires --build-only; supply the modules with your external loader')
-    qemu = ['qemu-system-x86_64', '-m', '2048', '-cpu', 'max', '-no-reboot',
+    qemu = ['qemu-system-x86_64', '-m', str(hardware['ram_mib']), '-cpu', 'max', '-no-reboot',
             '-serial', 'stdio', '-device', 'isa-debug-exit,iobase=0xf4,iosize=0x04',
-            '-display', os.environ.get('MIMIR_ARCADE_QEMU_DISPLAY', 'gtk')]
+            '-display', os.environ.get('MIMIR_ARCADE_QEMU_DISPLAY', 'gtk') if hardware['capabilities']['gui'] else 'none']
+    if hardware['network_driver'] == 'e1000':
+        qemu += ['-netdev', 'user,id=mimirnet', '-device', 'e1000,netdev=mimirnet']
     if opt.firmware == 'bios':
         qemu += ['-drive', f'file={disk},format=raw,if=ide,index=0']
     else:

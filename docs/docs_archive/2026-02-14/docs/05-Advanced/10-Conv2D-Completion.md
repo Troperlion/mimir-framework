@@ -7,8 +7,8 @@
 2. **[src/Model.cpp](../../src/Model.cpp#L934-L941)** - Simplification de computeConv2D
 
 ### Scripts de Test Créés
-1. **[scripts/test_conv2d_simple.lua](../../scripts/tests/test_conv2d_simple.lua)** - Test unitaire simple
-2. **[scripts/test_conv2d.lua](../../scripts/tests/test_conv2d.lua)** - Test complet avec statistiques
+1. **[scripts/lua/test_conv2d_simple.lua](../../scripts/lua/tests/test_conv2d_simple.lua)** - Test unitaire simple
+2. **[scripts/lua/test_conv2d.lua](../../scripts/lua/tests/test_conv2d.lua)** - Test complet avec statistiques
 
 ## 🚀 Améliorations Apportées
 

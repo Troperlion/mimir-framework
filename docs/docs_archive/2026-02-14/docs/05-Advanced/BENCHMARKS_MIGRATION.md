@@ -85,7 +85,7 @@ Mimir.Serialization.load(checkpoint_path)
 
 1. **benchmark.lua:**
    ```bash
-   OMP_NUM_THREADS=6 ./bin/mimir --lua scripts/benchmarks/benchmark.lua
+   OMP_NUM_THREADS=6 ./bin/mimir --lua scripts/lua/benchmarks/benchmark.lua
    ```
    - ✅ Save: 0.009s (12M)
    - ✅ Load: 0.041s
@@ -93,7 +93,7 @@ Mimir.Serialization.load(checkpoint_path)
 
 2. **benchmark_stress.lua:**
    ```bash
-   OMP_NUM_THREADS=6 ./bin/mimir --lua scripts/benchmarks/benchmark_stress.lua
+   OMP_NUM_THREADS=6 ./bin/mimir --lua scripts/lua/benchmarks/benchmark_stress.lua
    ```
    - ✅ Save Warmup: 0.030s (51M)
    - ✅ Save Small: 0.065s (111M)

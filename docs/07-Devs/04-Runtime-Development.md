@@ -179,7 +179,7 @@ export MIMIR_ACCEL_VERBOSE=1
 export MIMIR_RUNTIME_TRACE=1
 export MIMIR_CUDA_LINEAR=1
 export MIMIR_CUDA_LINEAR_MIN_OPS=0
-./bin/mimir --lua scripts/benchmarks/benchmark.lua
+./bin/mimir --lua scripts/lua/benchmarks/benchmark.lua
 ```
 
 But metier :

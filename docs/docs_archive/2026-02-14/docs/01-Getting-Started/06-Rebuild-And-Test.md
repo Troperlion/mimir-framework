@@ -56,7 +56,7 @@ Vous devriez voir au démarrage:
 ### Test 1: Intégrité du Système Mémoire
 
 ```bash
-./bin/mimir --lua scripts/tests/test_memory_safety.lua
+./bin/mimir --lua scripts/lua/tests/test_memory_safety.lua
 ```
 
 **Attendu**: 
@@ -67,7 +67,7 @@ Vous devriez voir au démarrage:
 ### Test 2: Limite 10GB Stricte
 
 ```bash
-./bin/mimir --lua scripts/tests/test_10gb_limit.lua
+./bin/mimir --lua scripts/lua/tests/test_10gb_limit.lua
 ```
 
 **Attendu**:
@@ -78,14 +78,14 @@ Vous devriez voir au démarrage:
 ### Test 3: Modèle Réaliste (UNet)
 
 ```bash
-LUA_PATH='scripts/modules/?.lua;;' ./bin/mimir --lua scripts/demos/demo_unet.lua
+LUA_PATH='scripts/lua/modules/?.lua;;' ./bin/mimir --lua scripts/demos/demo_unet.lua
 ```
 
 **Attendu**:
 - Création du modèle sans erreur Lua
 - Allocation des paramètres sans dépasser la limite
 
-> Note: `scripts/tests/test_flux_complete.lua` existe mais fait un **skip** sur le binaire v2.3 si `Mimir.FluxModel` n'est pas exporté.
+> Note: `scripts/lua/tests/test_flux_complete.lua` existe mais fait un **skip** sur le binaire v2.3 si `Mimir.FluxModel` n'est pas exporté.
 
 ---
 
@@ -175,7 +175,7 @@ cmake .. && make -j$(nproc)
 
 ```bash
 # Terminal 1: Lancer Mímir
-./bin/mimir --lua scripts/demo_flux.lua
+./bin/mimir --lua scripts/lua/demo_flux.lua
 
 # Terminal 2: Monitorer la RAM
 watch -n 1 'ps aux | grep mimir | grep -v grep'
@@ -260,7 +260,7 @@ En cas de problème persistant:
 
 3. Tester avec modèle minimal:
    ```bash
-   ./bin/mimir --lua scripts/example_simple.lua
+   ./bin/mimir --lua scripts/lua/example_simple.lua
    ```
 
 ---

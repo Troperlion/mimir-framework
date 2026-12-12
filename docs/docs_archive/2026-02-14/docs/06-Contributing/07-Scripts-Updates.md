@@ -6,7 +6,7 @@ Tous les scripts Lua ont été mis à jour pour utiliser correctement l'API Mím
 
 ### 📝 Scripts modifiés
 
-#### Scripts d'entraînement (répertoire `scripts/training/`)
+#### Scripts d'entraînement (répertoire `scripts/lua/training/`)
 1. ✅ **train_llm.lua** - Entraînement LLM complet
 2. ✅ **train_t2i_autoencoder.lua** - Entraînement autoencoder T2I (débruitage conditionné)
 3. ✅ **train_t5_encoder.lua** - Entraînement encoder
@@ -125,7 +125,7 @@ Mimir.Tokenizer.save("checkpoints/model_name/Mimir.Tokenizer.json")
 
 Un serveur HTTP minimal est disponible pour piloter Mímir via JSON:
 
-- Script: `scripts/modules/api_ws_server.lua`
+- Script: `scripts/lua/modules/api_ws_server.lua`
 - Auth: `Authorization: Bearer <token>` / `X-API-Key: <key>`
 - TLS optionnel via LuaSec (`ssl`) avec `--tls --tls-cert --tls-key`
 
@@ -177,37 +177,37 @@ end
 
 ```bash
 # Entraînement LLM complet
-./bin/mimir --lua scripts/train_llm.lua
+./bin/mimir --lua scripts/lua/train_llm.lua
 
 # Mode rapide (test)
-./bin/mimir --lua scripts/train_llm.lua --quick
+./bin/mimir --lua scripts/lua/train_llm.lua --quick
 
 # Mode long (production)
-./bin/mimir --lua scripts/train_llm.lua --long --epochs=30
+./bin/mimir --lua scripts/lua/train_llm.lua --long --epochs=30
 
 # Exemple simple
-./bin/mimir --lua scripts/example_simple.lua
+./bin/mimir --lua scripts/lua/example_simple.lua
 
 # Exemple GPT
-./bin/mimir --lua scripts/example_gpt.lua
+./bin/mimir --lua scripts/lua/example_gpt.lua
 
 # Pipeline d'entraînement
-./bin/mimir --lua scripts/example_training.lua
+./bin/mimir --lua scripts/lua/example_training.lua
 ```
 
 ### Scripts de démonstration
 
 ```bash
 # Architectures vision
-./bin/mimir --lua scripts/demo_unet.lua
-./bin/mimir --lua scripts/demo_vae.lua
-./bin/mimir --lua scripts/demo_mobilenet.lua
-./bin/mimir --lua scripts/demo_resnet.lua
-./bin/mimir --lua scripts/demo_vit.lua
+./bin/mimir --lua scripts/lua/demo_unet.lua
+./bin/mimir --lua scripts/lua/demo_vae.lua
+./bin/mimir --lua scripts/lua/demo_mobilenet.lua
+./bin/mimir --lua scripts/lua/demo_resnet.lua
+./bin/mimir --lua scripts/lua/demo_vit.lua
 
 # Architectures génératives
-./bin/mimir --lua scripts/demo_gan.lua
-./bin/mimir --lua scripts/demo_diffusion.lua
+./bin/mimir --lua scripts/lua/demo_gan.lua
+./bin/mimir --lua scripts/lua/demo_diffusion.lua
 ```
 
 ---

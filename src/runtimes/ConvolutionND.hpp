@@ -45,8 +45,8 @@ inline size_t checkedProduct(size_t a, size_t b) {
     return a * b;
 }
 
-inline size_t spatialProduct(const std::array<int, 4>& dimensions, int rank,
-                             std::array<size_t, 4>& strides) {
+inline size_t spatialProduct(const std::array<int, 4> &dimensions, int rank,
+                             std::array<size_t, 4> &strides) {
     size_t volume = 1;
     for (int axis = rank - 1; axis >= 0; --axis) {
         if (dimensions[axis] <= 0)
@@ -57,11 +57,13 @@ inline size_t spatialProduct(const std::array<int, 4>& dimensions, int rank,
     return volume;
 }
 
-inline void assignAxes(std::array<int, 4>& destination, const std::vector<int>& values,
-                       int rank, const char* field) {
-    if (values.empty()) return;
+inline void assignAxes(std::array<int, 4> &destination, const std::vector<int> &values, int rank,
+                       const char *field) {
+    if (values.empty())
+        return;
     if (values.size() != 1 && values.size() != static_cast<size_t>(rank))
-        throw std::invalid_argument(std::string("ConvND: ") + field + " must have one or rank entries");
+        throw std::invalid_argument(std::string("ConvND: ") + field +
+                                    " must have one or rank entries");
     for (int axis = 0; axis < rank; ++axis)
         destination[axis] = values.size() == 1 ? values[0] : values[axis];
 }
@@ -69,17 +71,21 @@ inline void assignAxes(std::array<int, 4>& destination, const std::vector<int>& 
 // input_size==0 validates configuration without an allocated tensor. At runtime,
 // an unspecified batch is inferred exactly from the tensor; spatial extents are
 // never guessed from a flattened length. Explicit N,C shapes are checked.
-inline Geometry checkedGeometry(const Layer& layer, size_t input_size = 0) {
+inline Geometry checkedGeometry(const Layer &layer, size_t input_size = 0) {
     Geometry g;
-    if (layer.type_enum == LayerType::Conv3d) g.rank = 3;
-    else if (layer.type_enum == LayerType::Conv4d) g.rank = 4;
-    else throw std::invalid_argument("ConvND: expected Conv3d or Conv4d layer");
+    if (layer.type_enum == LayerType::Conv3d)
+        g.rank = 3;
+    else if (layer.type_enum == LayerType::Conv4d)
+        g.rank = 4;
+    else
+        throw std::invalid_argument("ConvND: expected Conv3d or Conv4d layer");
     bool explicit_batch = false;
     int shape_channels = 0;
     std::array<int, 4> shape_spatial{{0, 0, 0, 0}};
     if (!layer.shape.empty()) {
         for (int dimension : layer.shape)
-            if (dimension <= 0) throw std::invalid_argument("ConvND: shape dimensions must be positive");
+            if (dimension <= 0)
+                throw std::invalid_argument("ConvND: shape dimensions must be positive");
         size_t offset = 0;
         if (layer.shape.size() == static_cast<size_t>(g.rank + 2)) {
             g.batch = layer.shape[0];
@@ -92,7 +98,8 @@ inline Geometry checkedGeometry(const Layer& layer, size_t input_size = 0) {
         } else if (layer.shape.size() != static_cast<size_t>(g.rank)) {
             throw std::invalid_argument("ConvND: shape must be spatial, C/spatial, or N/C/spatial");
         }
-        for (int axis = 0; axis < g.rank; ++axis) shape_spatial[axis] = layer.shape[offset + axis];
+        for (int axis = 0; axis < g.rank; ++axis)
+            shape_spatial[axis] = layer.shape[offset + axis];
     }
     g.in_channels = layer.in_channels > 0 ? layer.in_channels : shape_channels;
     g.out_channels = layer.out_channels;
@@ -107,13 +114,15 @@ inline Geometry checkedGeometry(const Layer& layer, size_t input_size = 0) {
         return axis_value != default_value ? axis_value : fallback;
     };
     const int kernel_default = layer.kernel_size != 0 ? layer.kernel_size : 3;
-    const std::array<int, 4> spatial{{layer.input_time, layer.input_depth,
-                                    layer.input_height, layer.input_width}};
-    const std::array<int, 4> kernel{{layer.kernel_t, layer.kernel_d, layer.kernel_h, layer.kernel_w}};
-    const std::array<int, 4> stride{{layer.stride_t, layer.stride_d, layer.stride_h, layer.stride_w}};
+    const std::array<int, 4> spatial{
+        {layer.input_time, layer.input_depth, layer.input_height, layer.input_width}};
+    const std::array<int, 4> kernel{
+        {layer.kernel_t, layer.kernel_d, layer.kernel_h, layer.kernel_w}};
+    const std::array<int, 4> stride{
+        {layer.stride_t, layer.stride_d, layer.stride_h, layer.stride_w}};
     const std::array<int, 4> padding{{layer.pad_t, layer.pad_d, layer.pad_h, layer.pad_w}};
-    const std::array<int, 4> dilation{{layer.dilation_t, layer.dilation_d,
-                                     layer.dilation_h, layer.dilation_w}};
+    const std::array<int, 4> dilation{
+        {layer.dilation_t, layer.dilation_d, layer.dilation_h, layer.dilation_w}};
     for (int axis = 0; axis < g.rank; ++axis) {
         const int source = 4 - g.rank + axis;
         g.input[axis] = shape_spatial[axis] ? shape_spatial[axis] : spatial[source];
@@ -122,7 +131,8 @@ inline Geometry checkedGeometry(const Layer& layer, size_t input_size = 0) {
         g.padding[axis] = choose(padding[source], layer.padding, 0);
         g.dilation[axis] = choose(dilation[source], layer.dilation, 1);
     }
-    if (!layer.input_spatial_shape.empty() && layer.input_spatial_shape.size() != static_cast<size_t>(g.rank))
+    if (!layer.input_spatial_shape.empty() &&
+        layer.input_spatial_shape.size() != static_cast<size_t>(g.rank))
         throw std::invalid_argument("ConvND: input_spatial_shape must have rank entries");
     assignAxes(g.input, layer.input_spatial_shape, g.rank, "input_spatial_shape");
     assignAxes(g.kernel, layer.kernel_shape, g.rank, "kernel_shape");
@@ -151,7 +161,8 @@ inline Geometry checkedGeometry(const Layer& layer, size_t input_size = 0) {
     const size_t sample_size = checkedProduct(g.in_channels, g.input_spatial);
     if (input_size) {
         if (input_size % sample_size)
-            throw std::invalid_argument("ConvND: input size does not match spatial/channel dimensions");
+            throw std::invalid_argument(
+                "ConvND: input size does not match spatial/channel dimensions");
         const size_t batch = input_size / sample_size;
         if (!batch || batch > static_cast<size_t>(std::numeric_limits<int>::max()) ||
             (explicit_batch && batch != static_cast<size_t>(g.batch)))
@@ -160,7 +171,8 @@ inline Geometry checkedGeometry(const Layer& layer, size_t input_size = 0) {
     }
     g.input_size = checkedProduct(g.batch, sample_size);
     g.output_size = checkedProduct(checkedProduct(g.batch, g.out_channels), g.output_spatial);
-    g.weight_size = checkedProduct(checkedProduct(g.out_channels, g.in_per_group), g.kernel_spatial);
+    g.weight_size =
+        checkedProduct(checkedProduct(g.out_channels, g.in_per_group), g.kernel_spatial);
     const size_t bias_size = layer.use_bias ? static_cast<size_t>(g.out_channels) : 0;
     if (bias_size > static_cast<size_t>(std::numeric_limits<std::ptrdiff_t>::max()) - g.weight_size)
         throw std::invalid_argument("ConvND: parameter dimensions overflow");

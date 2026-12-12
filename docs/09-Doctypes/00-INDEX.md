@@ -118,9 +118,9 @@ modifiés ou conservés.
 Depuis la racine du dépôt :
 
 ```bash
-python3 scripts/tools/generate_doctypes.py
-python3 scripts/tools/generate_doctypes.py --check
-python3 scripts/tools/verify_docs.py
+python3 scripts/python/tools/generate_doctypes.py
+python3 scripts/python/tools/generate_doctypes.py --check
+python3 scripts/python/tools/verify_docs.py
 ```
 
 Le mode `--check` vérifie la correspondance entre les définitions du corpus et

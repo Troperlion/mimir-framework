@@ -19,7 +19,7 @@ donnees/mammo/
 utilisez directement :
 
 ```bash
-./bin/mimir --lua scripts/tools/compose_medical_detector_dataset.lua -- \
+./bin/mimir --lua scripts/lua/tools/compose_medical_detector_dataset.lua -- \
   --dataset-root donnees/mammo \
   --out-dir dataset/mammographies-multiclasse
 ```
@@ -64,7 +64,7 @@ Dataset_BUSI est un dataset d'échographies mammaires. Si sa racine est passée 
 Le composeur copie les images, génère les sidecars attendus et recharge le résultat avec Mímir pour le valider :
 
 ```bash
-./bin/mimir --lua scripts/tools/compose_medical_detector_dataset.lua -- \
+./bin/mimir --lua scripts/lua/tools/compose_medical_detector_dataset.lua -- \
   --images-root donnees/images \
   --annotations donnees/annotations.json \
   --out-dir dataset/mammographies-multiclasse
@@ -157,7 +157,7 @@ Une annotation absente n'est pas interprétée comme un négatif : l'image est i
 ## Entraînement
 
 ```bash
-./bin/mimir --lua scripts/training/train_medical_detector.lua -- \
+./bin/mimir --lua scripts/lua/training/train_medical_detector.lua -- \
   --dataset-root dataset/mammographies-multiclasse \
   --out-dir checkpoint/medical_detector-multiclasse \
   --image-w 512 --image-h 512 \
@@ -176,7 +176,7 @@ Le panneau Métriques affiche automatiquement les valeurs propres au détecteur 
 Pour reprendre :
 
 ```bash
-./bin/mimir --lua scripts/training/train_medical_detector.lua -- \
+./bin/mimir --lua scripts/lua/training/train_medical_detector.lua -- \
   --dataset-root dataset/mammographies-multiclasse \
   --out-dir checkpoint/medical_detector-multiclasse \
   --resume --epochs 10
@@ -187,7 +187,7 @@ Lors d'une reprise, les noms de classes sont relus automatiquement depuis le che
 ## Inférence
 
 ```bash
-./bin/mimir --lua scripts/inferences/generate_detect_medical_anomalies.lua -- \
+./bin/mimir --lua scripts/lua/inferences/generate_detect_medical_anomalies.lua -- \
   --checkpoint checkpoint/medical_detector-multiclasse \
   --input examen.png \
   --output outputs/examen-detections.json \

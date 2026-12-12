@@ -3,7 +3,7 @@
 #include "../../Model.hpp"
 
 class HFSDXLTransformerBlockModel : public Model {
-public:
+  public:
     struct Config {
         int q_len = 64;
         int kv_len = 77;
@@ -18,9 +18,9 @@ public:
 
     HFSDXLTransformerBlockModel();
 
-    void buildFromConfig(const Config& cfg);
-    static void buildInto(Model& model, const Config& cfg);
+    void buildFromConfig(const Config &cfg);
+    static void buildInto(Model &model, const Config &cfg);
 
-private:
+  private:
     Config cfg_;
 };

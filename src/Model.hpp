@@ -9,15 +9,15 @@
 #include <optional>
 #include <cstdint>
 #include "include/json.hpp"
-#include "Helpers.hpp"    // contient MagicToken, DatasetItem, loadDataset, imageToEmbedding, write_u32_le
+#include "Helpers.hpp" // contient MagicToken, DatasetItem, loadDataset, imageToEmbedding, write_u32_le
 #include "tensors.hpp"
 #include "Tokenizer.hpp"
 #include "Encoder.hpp"
-#include "Autograd.hpp"   // Pour la structure Gradients
+#include "Autograd.hpp" // Pour la structure Gradients
 #include "viz/ComponentUsage.hpp"
 #include "SkipConnectionControl.hpp"
 #include "LiveModelConfig.hpp"
-#include "Layers.hpp"      // Pour la structure Layer
+#include "Layers.hpp" // Pour la structure Layer
 #include "Adapters/LowRankAdapter.hpp"
 #include "MemoryGuard.hpp" // Pour le strict mode
 #include "DType.hpp"
@@ -33,18 +33,18 @@ namespace fs = std::filesystem;
 
 // LR Decay strategies
 enum class LRDecayStrategy {
-    NONE,           // Pas de decay
-    COSINE,         // Cosine annealing
-    STEP,           // Step decay (réduction par paliers)
-    EXPONENTIAL,    // Exponential decay
-    LINEAR          // Linear decay
+    NONE,        // Pas de decay
+    COSINE,      // Cosine annealing
+    STEP,        // Step decay (réduction par paliers)
+    EXPONENTIAL, // Exponential decay
+    LINEAR       // Linear decay
 };
 
 // Optimizer types
 enum class OptimizerType {
-    SGD = 0,      // Stochastic Gradient Descent
-    ADAM = 1,     // Adam optimizer
-    ADAMW = 2,    // Adam with decoupled weight decay
+    SGD = 0,   // Stochastic Gradient Descent
+    ADAM = 1,  // Adam optimizer
+    ADAMW = 2, // Adam with decoupled weight decay
     LION = 3,
     ADAFACTOR = 4,
     RADAM = 5,
@@ -79,7 +79,7 @@ struct Optimizer {
     std::vector<StateBlock> parameter_layout;
     bool usesFirstMoment() const {
         return type != OptimizerType::SGD && type != OptimizerType::RMSPROP &&
-            (type != OptimizerType::ADAFACTOR || adafactor_beta1 > 0.0f);
+               (type != OptimizerType::ADAFACTOR || adafactor_beta1 > 0.0f);
     }
     bool usesSecondMoment() const {
         return type != OptimizerType::SGD && type != OptimizerType::LION;
@@ -87,7 +87,7 @@ struct Optimizer {
     float beta1 = 0.9f;
     float beta2 = 0.999f;
     float eps = 1e-8f;
-    float weight_decay = 0.01f;  // Pour AdamW
+    float weight_decay = 0.01f; // Pour AdamW
     float rmsprop_alpha = 0.99f;
     float adafactor_clip_threshold = 1.0f;
     float adafactor_decay_rate = -0.8f;
@@ -96,29 +96,33 @@ struct Optimizer {
     bool adafactor_scale_parameter = true;
     bool adafactor_relative_step = false;
     size_t step = 0;
-    
+
     // LR Decay parameters
     LRDecayStrategy decay_strategy = LRDecayStrategy::COSINE;
     float initial_lr = 5e-5f;
-    float min_lr = 1e-6f;          // Learning rate minimum
-    float decay_rate = 0.95f;       // Pour exponential/step decay
-    int decay_steps = 100;          // Nombre de steps entre chaque decay (step decay)
-    int total_steps = 1000;         // Total steps pour cosine/linear
-    int warmup_steps = 0;           // Warmup optionnel
-    
+    float min_lr = 1e-6f;     // Learning rate minimum
+    float decay_rate = 0.95f; // Pour exponential/step decay
+    int decay_steps = 100;    // Nombre de steps entre chaque decay (step decay)
+    int total_steps = 1000;   // Total steps pour cosine/linear
+    int warmup_steps = 0;     // Warmup optionnel
+
     void ensure(size_t n) {
-        if (m.size() < n) m.resize(n, 0.0f);
-        if (v.size() < n) v.resize(n, 0.0f);
+        if (m.size() < n)
+            m.resize(n, 0.0f);
+        if (v.size() < n)
+            v.resize(n, 0.0f);
     }
 
-    MomentBlock& ensureMomentsFor(const float* param_ptr, size_t n) {
+    MomentBlock &ensureMomentsFor(const float *param_ptr, size_t n) {
         const std::uintptr_t key = reinterpret_cast<std::uintptr_t>(param_ptr);
-        MomentBlock& blk = mv_by_param_ptr[key];
-        if (blk.m.size() < n) blk.m.resize(n, 0.0f);
-        if (blk.v.size() < n) blk.v.resize(n, 0.0f);
+        MomentBlock &blk = mv_by_param_ptr[key];
+        if (blk.m.size() < n)
+            blk.m.resize(n, 0.0f);
+        if (blk.v.size() < n)
+            blk.v.resize(n, 0.0f);
         return blk;
     }
-    
+
     // Calcule le learning rate actuel avec decay
     float getCurrentLR() const {
         const size_t wu = warmup_steps > 0 ? static_cast<size_t>(warmup_steps) : 0ULL;
@@ -126,71 +130,76 @@ struct Optimizer {
             // Warmup linéaire (évite LR=0 au tout premier step)
             return initial_lr * (static_cast<float>(step + 1) / static_cast<float>(wu));
         }
-        
+
         const int safe_warmup = std::max(0, warmup_steps);
         const int effective_step = std::max(0, static_cast<int>(step) - safe_warmup);
         int effective_total = total_steps - safe_warmup;
-        if (effective_total <= 0) effective_total = 1;
+        if (effective_total <= 0)
+            effective_total = 1;
         const int safe_decay_steps = std::max(1, decay_steps);
-        
+
         switch (decay_strategy) {
-            case LRDecayStrategy::NONE:
-                return initial_lr;
-                
-            case LRDecayStrategy::COSINE: {
-                // Cosine annealing: lr = min_lr + 0.5 * (initial_lr - min_lr) * (1 + cos(π * t / T))
-                float progress = std::min(1.0f, static_cast<float>(effective_step) / effective_total);
-                float cosine = 0.5f * (1.0f + std::cos(3.14159265359f * progress));
-                return min_lr + (initial_lr - min_lr) * cosine;
-            }
-            
-            case LRDecayStrategy::STEP: {
-                // Step decay: lr *= decay_rate chaque decay_steps
-                int num_decays = effective_step / safe_decay_steps;
-                return std::max(min_lr, initial_lr * std::pow(decay_rate, static_cast<float>(num_decays)));
-            }
-            
-            case LRDecayStrategy::EXPONENTIAL: {
-                // Exponential decay: lr = initial_lr * decay_rate^(step / decay_steps)
-                float exponent = static_cast<float>(effective_step) / static_cast<float>(safe_decay_steps);
-                return std::max(min_lr, initial_lr * std::pow(decay_rate, exponent));
-            }
-            
-            case LRDecayStrategy::LINEAR: {
-                // Linear decay: lr décroit linéairement de initial_lr à min_lr
-                float progress = std::min(1.0f, static_cast<float>(effective_step) / effective_total);
-                return initial_lr - (initial_lr - min_lr) * progress;
-            }
-            
-            default:
-                return initial_lr;
+        case LRDecayStrategy::NONE:
+            return initial_lr;
+
+        case LRDecayStrategy::COSINE: {
+            // Cosine annealing: lr = min_lr + 0.5 * (initial_lr - min_lr) * (1 + cos(π * t / T))
+            float progress = std::min(1.0f, static_cast<float>(effective_step) / effective_total);
+            float cosine = 0.5f * (1.0f + std::cos(3.14159265359f * progress));
+            return min_lr + (initial_lr - min_lr) * cosine;
+        }
+
+        case LRDecayStrategy::STEP: {
+            // Step decay: lr *= decay_rate chaque decay_steps
+            int num_decays = effective_step / safe_decay_steps;
+            return std::max(min_lr,
+                            initial_lr * std::pow(decay_rate, static_cast<float>(num_decays)));
+        }
+
+        case LRDecayStrategy::EXPONENTIAL: {
+            // Exponential decay: lr = initial_lr * decay_rate^(step / decay_steps)
+            float exponent =
+                static_cast<float>(effective_step) / static_cast<float>(safe_decay_steps);
+            return std::max(min_lr, initial_lr * std::pow(decay_rate, exponent));
+        }
+
+        case LRDecayStrategy::LINEAR: {
+            // Linear decay: lr décroit linéairement de initial_lr à min_lr
+            float progress = std::min(1.0f, static_cast<float>(effective_step) / effective_total);
+            return initial_lr - (initial_lr - min_lr) * progress;
+        }
+
+        default:
+            return initial_lr;
         }
     }
 };
 
-bool optimizerTypeFromString(const std::string& name, OptimizerType& type);
-const char* optimizerTypeName(OptimizerType type);
-void configureOptimizerFromJson(Optimizer& optimizer, const json& config);
+bool optimizerTypeFromString(const std::string &name, OptimizerType &type);
+const char *optimizerTypeName(OptimizerType type);
+void configureOptimizerFromJson(Optimizer &optimizer, const json &config);
 
 // -------------------- Model class --------------------
 class Model {
-public:
+  public:
     virtual std::shared_ptr<SkipConnectionControl> skipConnectionControl();
     std::shared_ptr<LiveModelConfig> runtimeConfiguration() { return runtime_config_; }
-    void publishRuntimeConfiguration(Optimizer* optimizer = nullptr);
-    void applyRuntimeConfiguration(Optimizer* optimizer = nullptr);
-    void applyRuntimeOptimizerConfiguration(Optimizer& optimizer);
+    void publishRuntimeConfiguration(Optimizer *optimizer = nullptr);
+    void applyRuntimeConfiguration(Optimizer *optimizer = nullptr);
+    void applyRuntimeOptimizerConfiguration(Optimizer &optimizer);
 
     Model();
     virtual ~Model();
     // Owned CPU buffers and measured host layer execution, without faulting weights in.
     virtual MimirViz::ComponentUsages componentUsage() const;
     virtual MimirViz::ComponentUsages componentUsageDetails() const;
-protected:
+
+  protected:
     MimirViz::ComponentUsages collectComponentUsage(bool detailed) const;
-public:
+
+  public:
     std::vector<double> component_forward_ms_, component_backward_ms_;
-    bool component_usage_accumulate_=false;
+    bool component_usage_accumulate_ = false;
 
     // Freeze/unfreeze parameters: when frozen, any training operation that would
     // mutate params/gradients (backward/optimizer/weight init) is blocked.
@@ -198,24 +207,28 @@ public:
     bool parametersFrozen() const { return params_frozen_; }
 
     // One adapter set per model. Base parameters (including biases) stay fixed.
-    void createAdapters(const json& options = json::object());
+    void createAdapters(const json &options = json::object());
     bool hasAdapters() const { return !low_rank_adapters_.empty(); }
-    const std::vector<Mimir::Adapters::LowRankAdapter>& getAdapters() const { return low_rank_adapters_; }
+    const std::vector<Mimir::Adapters::LowRankAdapter> &getAdapters() const {
+        return low_rank_adapters_;
+    }
     void installAdapters(std::vector<Mimir::Adapters::LowRankAdapter> states);
     void clearAdapters(bool merge = false);
     json adapterInfo() const;
-    bool saveAdapter(const std::string& path, bool save_optimizer = false, std::string* error = nullptr);
-    bool loadAdapter(const std::string& path, bool load_optimizer = false, std::string* error = nullptr);
+    bool saveAdapter(const std::string &path, bool save_optimizer = false,
+                     std::string *error = nullptr);
+    bool loadAdapter(const std::string &path, bool load_optimizer = false,
+                     std::string *error = nullptr);
 
     void setDensity(double d);
     double getDensity() const;
 
     // Default storage dtype propagated to every layer. FP16/BF16 accumulate
     // in FP32; FP64 accumulates in FP64. Integer/bool models are forward-only.
-    void setDefaultDType(const std::string& dtype);
-    const std::string& getDefaultDType() const { return default_dtype_; }
-    void setAutocastDType(const std::string& dtype);
-    const std::string& getAutocastDType() const { return autocast_dtype_; }
+    void setDefaultDType(const std::string &dtype);
+    const std::string &getDefaultDType() const { return default_dtype_; }
+    void setAutocastDType(const std::string &dtype);
+    const std::string &getAutocastDType() const { return autocast_dtype_; }
 
     void build();
     void autoBuildFromDataset(const std::string &dataset_dir);
@@ -235,36 +248,39 @@ public:
     size_t totalParamCount() const;
     void allocateParams();
     void initializeWeights(const std::string &method = "xavier", unsigned int seed = 0);
-    
+
     // Nouveau forward/backward pass complet
     std::vector<float> forwardPass(const std::vector<float> &input, bool training = true);
 
     // Variante "view": évite la copie/allocation du std::vector de sortie.
     // Le buffer retourné appartient au TensorStore interne (valide jusqu'au prochain forward).
-    const std::vector<float>& forwardPassView(const std::vector<float> &input, bool training = true);
+    const std::vector<float> &forwardPassView(const std::vector<float> &input,
+                                              bool training = true);
 
     // Convenience: forward with explicit (encoded prompt, image) and a seed.
     // The seed is used to make stochastic ops (e.g. Dropout in training) deterministic.
-    std::vector<float> forwardPromptImageSeed(const std::vector<float>& prompt_vec,
-                                              const std::vector<float>& image_vec,
-                                              uint32_t seed,
+    std::vector<float> forwardPromptImageSeed(const std::vector<float> &prompt_vec,
+                                              const std::vector<float> &image_vec, uint32_t seed,
                                               bool training = false);
     // Forward en entrée tokens int: délègue au chemin float après conversion des ids.
     std::vector<float> forwardPass(const std::vector<int> &input_ids, bool training = true);
 
     // Variante "view": conserve la même délégation au chemin float.
-    const std::vector<float>& forwardPassView(const std::vector<int> &input_ids, bool training = true);
+    const std::vector<float> &forwardPassView(const std::vector<int> &input_ids,
+                                              bool training = true);
 
     // Nouveau: forward multi-entrées (floats + ids) via TensorStore.
     // Utile pour des archis qui combinent des tenseurs float (ex: latent) et des ids int (ex: texte).
-    std::vector<float> forwardPassNamed(const std::unordered_map<std::string, std::vector<float>>& float_inputs,
-                                        const std::unordered_map<std::string, std::vector<int>>& int_inputs,
-                                        bool training = true);
+    std::vector<float>
+    forwardPassNamed(const std::unordered_map<std::string, std::vector<float>> &float_inputs,
+                     const std::unordered_map<std::string, std::vector<int>> &int_inputs,
+                     bool training = true);
 
     // Variante "view": évite la copie/allocation du std::vector de sortie.
-    virtual const std::vector<float>& forwardPassNamedView(const std::unordered_map<std::string, std::vector<float>>& float_inputs,
-                                                   const std::unordered_map<std::string, std::vector<int>>& int_inputs,
-                                                   bool training = true);
+    virtual const std::vector<float> &
+    forwardPassNamedView(const std::unordered_map<std::string, std::vector<float>> &float_inputs,
+                         const std::unordered_map<std::string, std::vector<int>> &int_inputs,
+                         bool training = true);
 
     // KV cache pour décodage auto-régressif (SelfAttention en inférence).
     void setKVCacheEnabled(bool enabled);
@@ -291,7 +307,8 @@ public:
     };
 
     void setVizTapsEnabled(bool enabled) {
-        if (viz_taps_enabled_ == enabled) return;
+        if (viz_taps_enabled_ == enabled)
+            return;
         viz_taps_enabled_ = enabled;
         viz_tips_init_done_ = false;
         viz_tips_custom_enabled_ = false;
@@ -324,45 +341,47 @@ public:
     virtual mimir::viz::LiveWeightNetworkSnapshot captureLiveWeightNetworkSnapshot() const;
     // Copies actual parameter/activation vectors at a model-thread boundary.
     // The returned snapshot owns its samples; the Viz worker performs the PCA.
-    virtual mimir::viz::LatentSpaceRawSnapshot captureLatentSpaceSnapshot(
-        size_t optimizer_step, size_t max_token_vectors = 48,
-        size_t max_sequence_positions = 64, size_t max_vectors_per_matrix = 3) const;
+    virtual mimir::viz::LatentSpaceRawSnapshot
+    captureLatentSpaceSnapshot(size_t optimizer_step, size_t max_token_vectors = 48,
+                               size_t max_sequence_positions = 64,
+                               size_t max_vectors_per_matrix = 3) const;
     // One bounded observation of actual internal activations. Feature identities
     // are stable across sequence/spatial lengths; no parameter is sampled here.
-    virtual mimir::viz::LatentCorrelationObservation captureLatentCorrelationObservation(
-        size_t optimizer_step, uint64_t forward_serial, bool training) const;
+    virtual mimir::viz::LatentCorrelationObservation
+    captureLatentCorrelationObservation(size_t optimizer_step, uint64_t forward_serial,
+                                        bool training) const;
     void bindLatentSpaceControl(std::shared_ptr<mimir::viz::LatentSpaceControl> control);
     void captureRequestedLatentSpace(size_t optimizer_step, bool force = false);
     size_t latentSpaceOptimizerStep() const { return latent_space_optimizer_step_; }
-    std::vector<std::shared_ptr<const mimir::viz::LatentSpaceProjection>> reportProjectionSnapshots() const {
-        return latent_space_control_ ? latent_space_control_->reportProjectionSnapshots()
-            : std::vector<std::shared_ptr<const mimir::viz::LatentSpaceProjection>>{};
+    std::vector<std::shared_ptr<const mimir::viz::LatentSpaceProjection>>
+    reportProjectionSnapshots() const {
+        return latent_space_control_
+                   ? latent_space_control_->reportProjectionSnapshots()
+                   : std::vector<std::shared_ptr<const mimir::viz::LatentSpaceProjection>>{};
     }
 
     // Hooks de personnalisation des tips Viz (par modèle enfant).
     // Par défaut: désactivés (retournent false / ne modifient rien).
     virtual bool InitVizTips();
-    virtual bool UpdateVizTips(const Layer& layer, VizFrame& frame);
+    virtual bool UpdateVizTips(const Layer &layer, VizFrame &frame);
     // Borrow the output already produced by the runtime. In particular, a
     // fused suffix may not materialize its input in TensorStore.
-    virtual bool UpdateVizTips(const Layer& layer, VizFrame& frame, const std::vector<float>& output) {
+    virtual bool UpdateVizTips(const Layer &layer, VizFrame &frame,
+                               const std::vector<float> &output) {
         (void)output;
-        return UpdateVizTips(layer,frame);
+        return UpdateVizTips(layer, frame);
     }
 
-    enum class TrainStepMode {
-        Optimize,
-        Accumulate
-    };
+    enum class TrainStepMode { Optimize, Accumulate };
 
     struct TrainStepRequest {
-        std::unordered_map<std::string, const std::vector<float>*> float_inputs;
-        std::unordered_map<std::string, const std::vector<int>*> int_inputs;
-        const std::vector<float>* target = nullptr;
-        const std::vector<float>* loss_weights = nullptr;
-        const std::vector<SpatialRelation>* relations = nullptr;
-        const json* annotation = nullptr; // Optional structured dataset annotation.
-        Optimizer* optimizer = nullptr;
+        std::unordered_map<std::string, const std::vector<float> *> float_inputs;
+        std::unordered_map<std::string, const std::vector<int> *> int_inputs;
+        const std::vector<float> *target = nullptr;
+        const std::vector<float> *loss_weights = nullptr;
+        const std::vector<SpatialRelation> *relations = nullptr;
+        const json *annotation = nullptr; // Optional structured dataset annotation.
+        Optimizer *optimizer = nullptr;
         float learning_rate = 0.0f;
         TrainStepMode mode = TrainStepMode::Optimize;
         float grad_scale = 1.0f;
@@ -378,30 +397,32 @@ public:
     };
 
     // Optional high-level training hook. Models without a training contract return nullopt.
-    virtual std::optional<TrainStepResult> trainStep(const TrainStepRequest& request);
+    virtual std::optional<TrainStepResult> trainStep(const TrainStepRequest &request);
     Gradients backwardPass(const std::vector<float> &loss_gradient);
     // Differentiate an internal graph tensor without changing the public output.
-    Gradients backwardPassFromTensor(const std::vector<float>& loss_gradient,
-                                    const std::string& output_tensor);
+    Gradients backwardPassFromTensor(const std::vector<float> &loss_gradient,
+                                     const std::string &output_tensor);
     // Gradient d'entrée capturé au dernier backward (si l'architecture route "__input__")
     bool hasLastInputGradient() const { return has_last_input_gradient_; }
-    const std::vector<float>& getLastInputGradient() const { return last_input_gradient_; }
-    void zeroGradients();  // Réinitialise tous les gradients à zéro
+    const std::vector<float> &getLastInputGradient() const { return last_input_gradient_; }
+    void zeroGradients(); // Réinitialise tous les gradients à zéro
     void releaseTrainingWorkingSet(size_t completed_step);
-    Gradients getGradients() const;  // Récupère les gradients actuels
-    float computeLoss(const std::vector<float> &prediction, const std::vector<float> &target, const std::string &loss_type = "mse");
-    std::vector<float> computeLossGradient(const std::vector<float> &prediction, const std::vector<float> &target, const std::string &loss_type = "mse");
+    Gradients getGradients() const; // Récupère les gradients actuels
+    float computeLoss(const std::vector<float> &prediction, const std::vector<float> &target,
+                      const std::string &loss_type = "mse");
+    std::vector<float> computeLossGradient(const std::vector<float> &prediction,
+                                           const std::vector<float> &target,
+                                           const std::string &loss_type = "mse");
 
     // Version in-place: réutilise le buffer de sortie (évite les allocations répétées).
     void computeLossGradientInto(const std::vector<float> &prediction,
-                                 const std::vector<float> &target,
-                                 std::vector<float> &gradient,
+                                 const std::vector<float> &target, std::vector<float> &gradient,
                                  const std::string &loss_type = "mse");
-    
+
     void push(const std::string &name, const std::string &type, size_t params_count);
-    void optimizerStep(Optimizer &opt, float learning_rate, const Gradients* gradients = nullptr);
+    void optimizerStep(Optimizer &opt, float learning_rate, const Gradients *gradients = nullptr);
     float getLastAppliedLearningRate() const { return last_applied_learning_rate_; }
-    
+
     // Fonctions obsolètes (conservées pour compatibilité temporaire)
     void updateWeightsWithNoise(float learning_rate, float noise_std = 0.01f);
     void forward(std::vector<uint8_t> &) const;
@@ -414,21 +435,22 @@ public:
         std::vector<float> logits;
     };
 
-
-
-        // Optional training state (for checkpoint/debug)
-        void setSerializedOptimizer(Optimizer opt);
-        Optimizer optimizerSnapshot(const Optimizer& opt) const;
-        void restoreOptimizerState(Optimizer& opt) const;
-        const Optimizer* getSerializedOptimizer() const { return serialized_optimizer_ ? &(*serialized_optimizer_) : nullptr; }
-        Optimizer* getMutableSerializedOptimizer() { return serialized_optimizer_ ? &(*serialized_optimizer_) : nullptr; }
-        void clearSerializedOptimizer() { serialized_optimizer_.reset(); }
+    // Optional training state (for checkpoint/debug)
+    void setSerializedOptimizer(Optimizer opt);
+    Optimizer optimizerSnapshot(const Optimizer &opt) const;
+    void restoreOptimizerState(Optimizer &opt) const;
+    const Optimizer *getSerializedOptimizer() const {
+        return serialized_optimizer_ ? &(*serialized_optimizer_) : nullptr;
+    }
+    Optimizer *getMutableSerializedOptimizer() {
+        return serialized_optimizer_ ? &(*serialized_optimizer_) : nullptr;
+    }
+    void clearSerializedOptimizer() { serialized_optimizer_.reset(); }
     DecoderOutput eval(const std::vector<uint8_t> &target) const;
     void setLastEncoding(const std::vector<float> &e);
 
-
-        std::optional<Optimizer> serialized_optimizer_;
-        float last_applied_learning_rate_ = 0.f;
+    std::optional<Optimizer> serialized_optimizer_;
+    float last_applied_learning_rate_ = 0.f;
     // accessors used elsewhere
     int width() const { return tw; }
     int height() const { return th; }
@@ -436,10 +458,10 @@ public:
     Tokenizer &getMutableTokenizer() { return tokenizer; }
     const ConditioningEncoder &getEncoder() const { return encoder; }
     ConditioningEncoder &getMutableEncoder() { return encoder; }
-    
+
     // Serialization-friendly accessors
-    const std::vector<Layer>& getLayers() const { return layers; }
-    std::vector<Layer>& getMutableLayers() { return layers; }
+    const std::vector<Layer> &getLayers() const { return layers; }
+    std::vector<Layer> &getMutableLayers() { return layers; }
     // Serialized graph replacements must not reuse a plan for the previous graph.
     void invalidateGraphCaches() noexcept {
         static_plan_ = {};
@@ -457,13 +479,16 @@ public:
     bool getHasTokenizer() const { return hasTokenizer; }
     void setHasTokenizer(bool val) { hasTokenizer = val; }
     void setHasEncoder(bool val) { hasEncoder = val; }
-    const std::string& getModelName() const { return model_name; }
-    void setModelName(const std::string& name) { model_name = name; }
+    const std::string &getModelName() const { return model_name; }
+    void setModelName(const std::string &name) { model_name = name; }
 
     // static helpers for saving/loading
-    bool saveCheckpoint(const Tokenizer &tokenizer, const std::vector<MagicToken> &magic_tokens, const fs::path &dir, int epoch);
-    bool packToSafetensor(const fs::path &outpath, const std::unordered_map<std::string, std::vector<float>> &tensors) const;
-    bool tryLoadExistingModel(const fs::path &ckdir, const fs::path &safep, Tokenizer &outTok, ConditioningEncoder &outEnc, std::vector<MagicToken> &outMagic);
+    bool saveCheckpoint(const Tokenizer &tokenizer, const std::vector<MagicToken> &magic_tokens,
+                        const fs::path &dir, int epoch);
+    bool packToSafetensor(const fs::path &outpath,
+                          const std::unordered_map<std::string, std::vector<float>> &tensors) const;
+    bool tryLoadExistingModel(const fs::path &ckdir, const fs::path &safep, Tokenizer &outTok,
+                              ConditioningEncoder &outEnc, std::vector<MagicToken> &outMagic);
     bool hasOpenCLCompute() const;
     bool initializeOpenCLComputeEngine();
     void shutdownOpenCLComputeEngine();
@@ -483,42 +508,39 @@ public:
     // =============================
 
     // fonction utilitaire : convertit Weight (uint16) -> float [-1,1]
-    static inline float weightToFloat(uint16_t w)
-    {
+    static inline float weightToFloat(uint16_t w) {
         return (static_cast<float>(w) / 65535.0f) * 2.0f - 1.0f;
     }
 
     static inline float sigmoidf(float v) { return 1.0f / (1.0f + std::exp(-v)); }
-    
+
     // =============================
     // Hardware Acceleration
     // =============================
-    
+
     // Détection des capacités CPU au runtime
     static bool hasAVX2();
     static bool hasFMA();
     static bool hasF16C();
     static bool hasBMI2();
-    
+
     bool hasVulkanCompute() const;
     bool initializeComputeEngine();
     void shutdownComputeEngine();
-    
+
     // =============================
     // Branch Operations (pour résiduals, skip connections, etc.)
     // =============================
-    
+
     // Détection et exécution automatique des branches pendant forward/backward
     void detectAndSetupBranches();
-    void executeBranchComputation(int layer_idx, 
-                                  std::vector<std::vector<float>>& layer_outputs,
+    void executeBranchComputation(int layer_idx, std::vector<std::vector<float>> &layer_outputs,
                                   bool training = false);
-    
+
     // Gestion des gradients pour les branches pendant le backward pass
-    void backpropThroughBranch(int layer_idx,
-                              const std::vector<float>& grad_output,
-                              std::vector<std::vector<float>>& layer_gradients);
-    
+    void backpropThroughBranch(int layer_idx, const std::vector<float> &grad_output,
+                               std::vector<std::vector<float>> &layer_gradients);
+
     static void setFrameworkLogsSuppressed(bool enable);
     static bool frameworkLogsSuppressed();
 
@@ -535,13 +557,10 @@ public:
     bool has_last_input_gradient_ = false;
 
     // Chaque layer a son propre bloc de poids (weight_block)
-    std::vector<tensor> layer_weight_blocks;  // 1 tensor = tous les poids d'un layer
+    std::vector<tensor> layer_weight_blocks; // 1 tensor = tous les poids d'un layer
 
-    void setName(std::string name) {
+    void setName(std::string name) { model_name = name; }
 
-        model_name = name;
-    }
-    
     // Activations du forward pass (pour le backward)
     struct ForwardState {
         // Legacy: premier input seulement (conservé pour compatibilité/debug)
@@ -565,7 +584,7 @@ public:
         std::vector<float> final_output;
         bool skip_connections_enabled = true;
         bool is_valid = false;
-        
+
         void clear() {
             layer_inputs.clear();
             layer_inputs_multi.clear();
@@ -581,7 +600,8 @@ public:
     ForwardState forward_state;
     bool training_forward_started_ = false;
     bool training_backward_started_ = false;
-    std::shared_ptr<SkipConnectionControl> skip_control_ = std::make_shared<SkipConnectionControl>();
+    std::shared_ptr<SkipConnectionControl> skip_control_ =
+        std::make_shared<SkipConnectionControl>();
     bool skip_control_initialized_ = false;
     std::shared_ptr<mimir::viz::LatentSpaceControl> latent_space_control_;
     uint64_t latent_space_bound_generation_ = 0;
@@ -590,11 +610,11 @@ public:
     json runtime_config_published_model_;
     std::vector<double> runtime_config_published_controls_;
     bool runtime_config_published_ = false;
-    
+
     // ========================================================================
     // TENSOR STORE (Multi-input/Branch Support)
     // ========================================================================
-    
+
     // TensorStore : stockage nommé des tensors pour routing
     std::unordered_map<std::string, std::vector<float>> tensor_store;
     // Materialized typed snapshots. getTypedTensor() creates an owned snapshot
@@ -607,48 +627,48 @@ public:
     // Entrées additionnelles (utilisées par forwardPassNamed, consommées par forwardPass(float)).
     std::optional<std::unordered_map<std::string, std::vector<float>>> pending_float_inputs_;
     std::optional<std::unordered_map<std::string, std::vector<int>>> pending_int_inputs_;
-    
-    // Helper pour récupérer un tensor (avec erreur explicite si manquant)
-    const std::vector<float>& getTensor(const std::string& name) const;
-    std::vector<float>& getTensorMutable(const std::string& name);
-    const Mimir::TypedTensor& getTypedTensor(const std::string& name) const;
-    bool hasTypedTensor(const std::string& name) const;
 
-    const std::vector<int>& getTensorInt(const std::string& name) const;
-    std::vector<int>& getTensorIntMutable(const std::string& name);
+    // Helper pour récupérer un tensor (avec erreur explicite si manquant)
+    const std::vector<float> &getTensor(const std::string &name) const;
+    std::vector<float> &getTensorMutable(const std::string &name);
+    const Mimir::TypedTensor &getTypedTensor(const std::string &name) const;
+    bool hasTypedTensor(const std::string &name) const;
+
+    const std::vector<int> &getTensorInt(const std::string &name) const;
+    std::vector<int> &getTensorIntMutable(const std::string &name);
 
     // Safe existence checks (évite les logs d'erreur dans getTensor*).
-    bool hasTensor(const std::string& name) const;
-    bool hasTensorInt(const std::string& name) const;
-    
-    // Helper pour stocker un tensor
-    void storeTensor(const std::string& name, const std::vector<float>& data);
-    void storeTensor(const std::string& name, std::vector<float>&& data);
+    bool hasTensor(const std::string &name) const;
+    bool hasTensorInt(const std::string &name) const;
 
-    void storeTensorInt(const std::string& name, const std::vector<int>& data);
-    void storeTensorInt(const std::string& name, std::vector<int>&& data);
-    
+    // Helper pour stocker un tensor
+    void storeTensor(const std::string &name, const std::vector<float> &data);
+    void storeTensor(const std::string &name, std::vector<float> &&data);
+
+    void storeTensorInt(const std::string &name, const std::vector<int> &data);
+    void storeTensorInt(const std::string &name, std::vector<int> &&data);
+
     // Debug : liste tous les tensors disponibles
     std::vector<std::string> getAvailableTensors() const;
     std::vector<std::string> getAvailableIntTensors() const;
-    
+
     // Clear tensor store (appelé au début de chaque forward)
     void clearTensorStore();
     void clearTensorStoreInt();
-    
+
     // Helper pour récupérer un layer par nom
-    Layer* getLayerByName(const std::string& name);
+    Layer *getLayerByName(const std::string &name);
 
     // Buffers scratch pour éviter les allocations dans les hot paths (forward/train step)
-    std::vector<const std::vector<float>*> scratch_input_ptrs_;
+    std::vector<const std::vector<float> *> scratch_input_ptrs_;
     std::vector<float> scratch_embedding_ids_tmp_;
     std::vector<int> scratch_embedding_ids_fallback_;
     std::vector<float> scratch_loss_grad_;
 
     // Registre des tips Viz (layer.name -> label tip personnalisé)
     void clearVizTipsRegistry();
-    void registerVizTip(const std::string& layer_name, const std::string& tip_label);
-    bool applyVizTipByLayerName(const Layer& layer, VizFrame& frame) const;
+    void registerVizTip(const std::string &layer_name, const std::string &tip_label);
+    bool applyVizTipByLayerName(const Layer &layer, VizFrame &frame) const;
 
     // Viz taps state
     bool viz_taps_enabled_ = false;
@@ -659,7 +679,7 @@ public:
     bool viz_tips_custom_enabled_ = false;
     std::unordered_map<std::string, std::string> viz_tips_by_layer_name_;
 
-protected:
+  protected:
     uint64_t latent_correlation_forward_serial_ = 0;
     bool latent_correlation_last_forward_training_ = false;
     void observeCompletedForwardCorrelations(bool training);
@@ -672,7 +692,7 @@ protected:
     std::vector<float> lastEncoding;
     double densityFactor = 1.0;
     std::string model_name;
-    
+
     // =============================
     // STRICT MODE: Memory Management
     // =============================
@@ -704,7 +724,7 @@ protected:
     // Cache du résultat de graph_uses_mag_mod() — recalculé à chaque push().
     // Évite le scan O(layers*inputs) à chaque forward pass.
     mutable bool uses_mag_mod_cached_ = false;
-    mutable bool uses_mag_mod_         = false;
+    mutable bool uses_mag_mod_ = false;
 
     struct KVCacheEntry {
         int embed_dim = 0;
@@ -727,10 +747,10 @@ protected:
     bool kv_cache_enabled_ = false;
     std::unordered_map<size_t, KVCacheEntry> kv_cache_by_layer_;
 
-private:
+  private:
     std::vector<Mimir::Adapters::LowRankAdapter> low_rank_adapters_;
     void validateAdapterTopology() const;
-    void adapterOptimizerStep(Optimizer& opt, float learning_rate);
-    Optimizer adapterOptimizerSnapshot(const Optimizer& source) const;
-    void restoreAdapterOptimizerState(Optimizer& opt) const;
+    void adapterOptimizerStep(Optimizer &opt, float learning_rate);
+    Optimizer adapterOptimizerSnapshot(const Optimizer &source) const;
+    void restoreAdapterOptimizerState(Optimizer &opt) const;
 };

@@ -328,13 +328,13 @@ Voir : `docs/02-User-Guide/03-Predefined-Architectures.md`.
 
 ### Tests Lua (présents dans le repo)
 
-Les tests/scripts de validation sont dans `scripts/tests/` (ex: `test_lua_api.lua`, `test_serialization_formats.lua`, `test_memory_safety.lua`).
+Les tests/scripts de validation sont dans `scripts/lua/tests/` (ex: `test_lua_api.lua`, `test_serialization_formats.lua`, `test_memory_safety.lua`).
 
 ### Scripts de Validation
 
 ```bash
 # Exemple : lancer un test Lua
-./bin/mimir --lua scripts/tests/test_lua_api.lua
+./bin/mimir --lua scripts/lua/tests/test_lua_api.lua
 ```
 
 ---

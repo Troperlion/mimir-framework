@@ -171,7 +171,7 @@ Après compilation, les binaires sont dans `bin/` :
 
 ```bash
 # Exécuter Mímir avec un script Lua
-./bin/mimir --lua scripts/train_llm.lua
+./bin/mimir --lua scripts/lua/train_llm.lua
 
 # Démonstration des architectures
 ./bin/model_architectures_demo

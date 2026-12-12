@@ -20,8 +20,8 @@ méthodes, avec des appels natifs réels et des variantes `Results` conservant l
 tuples Lua. La façade est également injectée dans les scripts C#.
 
 ```sh
-./bin/mimir --csharp scripts/examples/bridge_smoke.csx
-./bin/mimir --csharp scripts/examples/bridge_onnx.csx
+./bin/mimir --csharp scripts/csharp/examples/bridge_smoke.csx
+./bin/mimir --csharp scripts/csharp/examples/bridge_onnx.csx
 ```
 
 Les fichiers `.csx` contiennent des instructions C# de premier niveau ; les
@@ -89,7 +89,7 @@ Le séparateur CLI `--` est consommé. `CONF`, `CONF_PATH`, `CONF_DIR` et
 `htop`, `Viz`, `viz` et `Serialization` sont disponibles directement.
 
 ```json
-{"csharp":{"scripts":[{"script":"scripts/examples/bridge_smoke.csx","args":["exemple"]}]}}
+{"csharp":{"scripts":[{"script":"scripts/csharp/examples/bridge_smoke.csx","args":["exemple"]}]}}
 ```
 
 Le mode `--conf` accepte aussi `csharp.script`, `run.csharp` et les blocs de

@@ -304,7 +304,7 @@ et le [pipeline interne](../04-Architecture-Internals/04-Monitoring-Htop-Visuali
 ### Rapport HTML du run
 
 Dans **Pilotage**, **Générer le rapport HTML** lance
-`scripts/tools/show-graph.lua` en arrière-plan. Le modèle, l'optimiseur, les
+`scripts/lua/tools/show-graph.lua` en arrière-plan. Le modèle, l'optimiseur, les
 réglages de validation et le dossier de sortie viennent de la configuration
 active. Le générateur reçoit `--strict-context` et un snapshot des métriques du
 moniteur ; il ne complète pas les champs absents avec la configuration d'un
@@ -557,7 +557,7 @@ et le texte d'aide fourni par le script.
 
 ```lua
 assert(Mimir.Viz.create({visualization={enabled=true}}))
-local UI = dofile(ROOTWORK.."/scripts/modules/viz_ui.lua")
+local UI = dofile(ROOTWORK.."/scripts/lua/modules/viz_ui.lua")
 local ui = UI.new({
   panels={{id=2, title="Aperçu", x=20,y=100,w=800,h=500,visible=true}},
   controls={{id="apply",label="Appliquer",x=20,y=20,w=160,h=40}},
@@ -612,14 +612,14 @@ widgets Qt/GTK natifs.
 ### Éditeur d'image VAEConv
 
 ```bash
-./run_mimir.sh --lua scripts/inferences/generate_edit_vae_conv.lua -- \
+./run_mimir.sh --lua scripts/lua/inferences/generate_edit_vae_conv.lua -- \
   --checkpoint checkpoint/vae/epoch_0010 \
   --input photo.ppm --output outputs/edition.ppm
 ```
 
 Le script accepte un checkpoint `vae_conv` entraîné en **raw_folder** ou en
 **SafeTensors natif**, et une image PNG/JPEG/BMP ou PPM P3/P6 RGB. Il partage
-`scripts/modules/vae_conv_inference.lua` avec `infer_vae_conv_generate.lua` : la
+`scripts/lua/modules/vae_conv_inference.lua` avec `infer_vae_conv_generate.lua` : la
 configuration et les couches sauvegardées déterminent la géométrie et le
 graphe C++ construit par le registre. Pour un ancien SafeTensors sans
 architecture intégrée, `--config chemin/config_du_checkpoint.json` doit
@@ -671,7 +671,7 @@ le checkpoint.
 
 ### Préparer une inférence Lumen dans Viz
 
-Le script `scripts/inferences/lumen_text2img_generate.lua` ouvre automatiquement un panneau
+Le script `scripts/lua/inferences/lumen_text2img_generate.lua` ouvre automatiquement un panneau
 de génération si un backend Viz utilisable est disponible. Le checkpoint Lumen,
 son tokenizer et son VAE sont chargés avant l’ouverture de ce panneau. Les
 options `--prompt`, `--seed`, `--steps`, `--guidance` et `--out` préremplissent

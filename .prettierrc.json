@@ -1,0 +1,11 @@
+{
+  "plugins": ["./scripts/js/tools/prettier-plugin-cpp.cjs"],
+  "overrides": [
+    {
+      "files": ["*.{c,cc,cpp,cxx,h,hh,hpp,hxx,ipp,tpp,inl,cu,cuh}"],
+      "options": {
+        "parser": "mimir-cpp"
+      }
+    }
+  ]
+}

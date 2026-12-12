@@ -71,7 +71,7 @@ les identifiants des anciens types. Les mathématiques restent dans les runtimes
 La géométrie vérifiée est dans `src/runtimes/CausalSequenceGeometry.hpp` et les
 kernels CPU dans `src/runtimes/cpu/CausalSequenceKernels.hpp`. Les kernels
 OpenCL/Vulkan sont générés depuis `src/runtimes/cuda/CudaCausalSequenceOps.cuh`
-via `scripts/dev/generate_portable_reference.py`. Cette source de génération
+via `scripts/python/dev/generate_portable_reference.py`. Cette source de génération
 n’annonce pas de capacité native CUDA ou ROCm pour ces types.
 
 Le routage CPU et Portable valide les formes et la finitude avant publication.
@@ -278,7 +278,7 @@ Les tests `RuntimeTest.SimdDispatch` comparent les résultats bit à bit entre l
 Pour contrôler la frontière entre le modèle et les runtimes et enregistrer l'inventaire des sources et appels système :
 
 ```bash
-python3 scripts/dev/audit_runtime_dispatch.py --output build/runtime_dispatch_audit.json
+python3 scripts/python/dev/audit_runtime_dispatch.py --output build/runtime_dispatch_audit.json
 ctest --test-dir build --output-on-failure -R 'RuntimeTest\.(ConvND|SimdDispatch|DispatchBoundary)|LuaTest.ConvND'
 ```
 

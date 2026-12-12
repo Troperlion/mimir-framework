@@ -50,7 +50,10 @@ int main() {
         TASSERT_TRUE(short_padded.back() == tok.getEosId());
         bool has_pad = false;
         for (size_t i = 0; i < short_padded.size(); ++i) {
-            if (short_padded[i] == tok.getPadId()) { has_pad = true; break; }
+            if (short_padded[i] == tok.getPadId()) {
+                has_pad = true;
+                break;
+            }
         }
         TASSERT_TRUE(has_pad);
     }

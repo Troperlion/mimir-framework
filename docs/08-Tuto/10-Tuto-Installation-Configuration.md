@@ -83,7 +83,7 @@ Un build habituel sous `build/` produit `bin/mimir` et ne demande pas cet export
 
 ```bash
 ./run_mimir.sh --help
-./run_mimir.sh --lua scripts/tools/inspect_architectures.lua -- --show-archs
+./run_mimir.sh --lua scripts/lua/tools/inspect_architectures.lua -- --show-archs
 ```
 
 Vérifiez la version affichée et la présence de `basic_mlp`. Le registre associe
@@ -162,10 +162,10 @@ partager un modèle via une variable globale. Utilisez un checkpoint entre étap
 Le premier `--` sépare les options du binaire de celles du script :
 
 ```bash
-./run_mimir.sh --lua scripts/training/train_causal_lm.lua -- --help
+./run_mimir.sh --lua scripts/lua/training/train_causal_lm.lua -- --help
 ```
 
-Un script lit ses options avec `scripts/modules/args.lua` et la table standard
+Un script lit ses options avec `scripts/lua/modules/args.lua` et la table standard
 `arg`. Une valeur JSON n'a d'effet que si le script ou le moteur la consomme.
 Pour plusieurs tâches et les overrides, poursuivez avec le
 [guide de configuration](../02-User-Guide/08-Config-Driven-Scripting.md).

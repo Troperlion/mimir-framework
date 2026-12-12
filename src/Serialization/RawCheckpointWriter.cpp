@@ -22,14 +22,17 @@ namespace Serialization {
 namespace {
 struct StagedRawFolder {
     fs::path target, temporary, backup;
-    explicit StagedRawFolder(const fs::path& path) : target(path) {
-        if (fs::exists(target) && (!fs::is_directory(target) ||
-            (!fs::is_empty(target) && !fs::exists(target / "manifest.json")))) {
-            throw std::runtime_error("Refusing to replace a non-checkpoint directory: " + target.string());
+    explicit StagedRawFolder(const fs::path &path) : target(path) {
+        if (fs::exists(target) &&
+            (!fs::is_directory(target) ||
+             (!fs::is_empty(target) && !fs::exists(target / "manifest.json")))) {
+            throw std::runtime_error("Refusing to replace a non-checkpoint directory: " +
+                                     target.string());
         }
         static std::atomic<unsigned long long> sequence{0};
-        const auto suffix = std::to_string(std::chrono::steady_clock::now().time_since_epoch().count()) +
-            "-" + std::to_string(sequence++);
+        const auto suffix =
+            std::to_string(std::chrono::steady_clock::now().time_since_epoch().count()) + "-" +
+            std::to_string(sequence++);
         temporary = target.string() + ".writing-" + suffix;
         backup = target.string() + ".previous-" + suffix;
     }
@@ -39,62 +42,62 @@ struct StagedRawFolder {
     }
     void commit() {
         const bool existed = fs::exists(target);
-        if (existed) fs::rename(target, backup);
+        if (existed)
+            fs::rename(target, backup);
         try {
             fs::rename(temporary, target);
         } catch (...) {
-            if (existed) fs::rename(backup, target);
+            if (existed)
+                fs::rename(backup, target);
             throw;
         }
         std::error_code ignored;
-        if (existed) fs::remove_all(backup, ignored);
+        if (existed)
+            fs::remove_all(backup, ignored);
     }
 };
 } // namespace
 
-RawCheckpointWriter::RawCheckpointWriter() {
-}
+RawCheckpointWriter::RawCheckpointWriter() {}
 
-RawCheckpointWriter::~RawCheckpointWriter() {
-}
+RawCheckpointWriter::~RawCheckpointWriter() {}
 
-bool RawCheckpointWriter::save(
-    Model& model,
-    const std::string& path,
-    const SaveOptions& requested_options,
-    std::string* error,
-    const std::function<void(const std::string&)>& before_publish
-) {
+bool RawCheckpointWriter::save(Model &model, const std::string &path,
+                               const SaveOptions &requested_options, std::string *error,
+                               const std::function<void(const std::string &)> &before_publish) {
     if (model.hasAdapters()) {
-        if (error) *error = "Active LoRA/DoRA adapter: use save_adapter, or merge_adapter before saving a full checkpoint";
+        if (error)
+            *error =
+                "Active LoRA/DoRA adapter: use save_adapter, or merge_adapter before saving a full checkpoint";
         return false;
     }
     const auto options = effective_save_options(model, requested_options);
     try {
         auto destination = fs::path(path).lexically_normal();
-        if (destination.filename().empty()) destination = destination.parent_path();
+        if (destination.filename().empty())
+            destination = destination.parent_path();
         StagedRawFolder staged(destination);
         const fs::path root = staged.temporary;
         std::cerr << "[serialization] raw save path=" << root.string()
                   << " save_tokenizer=" << options.save_tokenizer
                   << " save_encoder=" << options.save_encoder
                   << " save_optimizer=" << options.save_optimizer << std::endl;
-        
+
         // Create directory structure
         if (!create_structure(root.string(), error)) {
             return false;
         }
-        
+
         // Collect tensors
         std::vector<TensorData> tensors = collect_tensors(model, options);
-        
+
         // Save each tensor
-        for (const auto& tensor : tensors) {
+        for (const auto &tensor : tensors) {
             if (!save_tensor(root.string(), tensor, error)) {
                 return false;
             }
         }
-        
+
         // Save architecture
         if (!save_architecture(root.string(), model, error)) {
             return false;
@@ -106,31 +109,32 @@ bool RawCheckpointWriter::save(
                 return false;
             }
         }
-        
+
         // Save tokenizer if requested
         if (options.save_tokenizer) {
             if (!save_tokenizer(root.string(), model, error)) {
                 return false;
             }
         }
-        
+
         // Save encoder if requested
         if (options.save_encoder && model.getHasEncoder()) {
             if (!save_encoder(root.string(), model, error)) {
                 return false;
             }
         }
-        
+
         // Save manifest
         if (!save_manifest(root.string(), tensors, options, error)) {
             return false;
         }
-        
-        if(before_publish)before_publish(root.string());
+
+        if (before_publish)
+            before_publish(root.string());
         staged.commit();
         return true;
-        
-    } catch (const std::exception& e) {
+
+    } catch (const std::exception &e) {
         if (error) {
             *error = std::string("Raw checkpoint write error: ") + e.what();
         }
@@ -138,22 +142,20 @@ bool RawCheckpointWriter::save(
     }
 }
 
-bool RawCheckpointWriter::create_structure(
-    const std::string& root,
-    std::string* error
-) {
+bool RawCheckpointWriter::create_structure(const std::string &root, std::string *error) {
     try {
         fs::path root_path(root);
-        std::cerr << "[serialization] raw create_structure root=" << root_path.string() << std::endl;
-        
+        std::cerr << "[serialization] raw create_structure root=" << root_path.string()
+                  << std::endl;
+
         // Create directories
         fs::create_directories(root_path);
         fs::create_directories(root_path / "tensors");
         fs::create_directories(root_path / "model");
-        
+
         return true;
-        
-    } catch (const std::exception& e) {
+
+    } catch (const std::exception &e) {
         if (error) {
             *error = std::string("Failed to create directory structure: ") + e.what();
         }
@@ -161,10 +163,8 @@ bool RawCheckpointWriter::create_structure(
     }
 }
 
-std::vector<RawCheckpointWriter::TensorData> RawCheckpointWriter::collect_tensors(
-    Model& model,
-    const SaveOptions& options
-) {
+std::vector<RawCheckpointWriter::TensorData>
+RawCheckpointWriter::collect_tensors(Model &model, const SaveOptions &options) {
     std::vector<TensorData> tensors;
 
     owned_f32_buffers_.clear();
@@ -183,11 +183,10 @@ std::vector<RawCheckpointWriter::TensorData> RawCheckpointWriter::collect_tensor
         float_storage = DType::Float32;
     }
 
-    auto push_float_tensor = [&](const std::string& name,
-                                 const std::vector<size_t>& shape,
-                                 const float* data_ptr,
-                                 size_t count) {
-        if (!data_ptr || count == 0) return;
+    auto push_float_tensor = [&](const std::string &name, const std::vector<size_t> &shape,
+                                 const float *data_ptr, size_t count) {
+        if (!data_ptr || count == 0)
+            return;
 
         TensorData td;
         td.name = name;
@@ -195,20 +194,23 @@ std::vector<RawCheckpointWriter::TensorData> RawCheckpointWriter::collect_tensor
 
         if (float_storage == DType::Float16) {
             owned_u16_buffers_.emplace_back(count);
-            if (!Mimir::fpgaEncode16(owned_u16_buffers_.back().data(), data_ptr, count, false)) HardwareOpt::fp32_to_fp16_f16c(owned_u16_buffers_.back().data(), data_ptr, count);
+            if (!Mimir::fpgaEncode16(owned_u16_buffers_.back().data(), data_ptr, count, false))
+                HardwareOpt::fp32_to_fp16_f16c(owned_u16_buffers_.back().data(), data_ptr, count);
             td.dtype = DType::Float16;
             td.byte_size = count * sizeof(uint16_t);
             td.data_ptr = owned_u16_buffers_.back().data();
         } else if (float_storage == DType::BFloat16) {
             owned_u16_buffers_.emplace_back(count);
-            if (!Mimir::fpgaEncode16(owned_u16_buffers_.back().data(), data_ptr, count, true)) HardwareOpt::fp32_to_bf16(owned_u16_buffers_.back().data(), data_ptr, count);
+            if (!Mimir::fpgaEncode16(owned_u16_buffers_.back().data(), data_ptr, count, true))
+                HardwareOpt::fp32_to_bf16(owned_u16_buffers_.back().data(), data_ptr, count);
             td.dtype = DType::BFloat16;
             td.byte_size = count * sizeof(uint16_t);
             td.data_ptr = owned_u16_buffers_.back().data();
         } else if (float_storage == DType::Float64) {
             owned_f64_buffers_.emplace_back(count);
-            auto& buf = owned_f64_buffers_.back();
-            for (size_t i = 0; i < count; ++i) buf[i] = static_cast<double>(data_ptr[i]);
+            auto &buf = owned_f64_buffers_.back();
+            for (size_t i = 0; i < count; ++i)
+                buf[i] = static_cast<double>(data_ptr[i]);
             td.dtype = DType::Float64;
             td.byte_size = count * sizeof(double);
             td.data_ptr = buf.data();
@@ -220,55 +222,55 @@ std::vector<RawCheckpointWriter::TensorData> RawCheckpointWriter::collect_tensor
 
         tensors.push_back(std::move(td));
     };
-    
-    const auto& layers = model.getLayers();
-    
+
+    const auto &layers = model.getLayers();
+
     // Collect layer weight blocks (modern allocation)
     for (size_t layer_idx = 0; layer_idx < layers.size(); ++layer_idx) {
-        const auto& layer = layers[layer_idx];
+        const auto &layer = layers[layer_idx];
 
         if (!layer.shared_weights_from.empty()) {
             continue;
         }
-        
+
         if (!layer.weight_block) {
-            continue;  // Layer has no weights
+            continue; // Layer has no weights
         }
-        
-        const float* data_ptr = layer.weight_block->getData();
+
+        const float *data_ptr = layer.weight_block->getData();
         size_t size = layer.weight_block->getSize();
-        
+
         if (data_ptr == nullptr || size == 0) {
-            continue;  // Skip empty
+            continue; // Skip empty
         }
-        
+
         push_float_tensor(layer.name + "_weights", {size}, data_ptr, size);
     }
-    
+
     // Add encoder embeddings
     if (options.save_encoder && model.getHasEncoder()) {
-        const auto& enc = model.getEncoder();
+        const auto &enc = model.getEncoder();
         if (!enc.token_embeddings.empty()) {
-            push_float_tensor(
-                "encoder_token_embeddings",
-                {static_cast<size_t>(enc.vocab_size), static_cast<size_t>(enc.dim)},
-                enc.token_embeddings.data(),
-                enc.token_embeddings.size());
+            push_float_tensor("encoder_token_embeddings",
+                              {static_cast<size_t>(enc.vocab_size), static_cast<size_t>(enc.dim)},
+                              enc.token_embeddings.data(), enc.token_embeddings.size());
         }
     }
 
     // Optimizer state tensors (debug/resume): m and v
     if (options.save_optimizer) {
-        if (const Optimizer* live = model.getSerializedOptimizer()) {
+        if (const Optimizer *live = model.getSerializedOptimizer()) {
             auto snapshot = model.optimizerSnapshot(*live);
             optimizer_metadata_ = optimizer_metadata(snapshot);
-            auto add_state = [&](const std::string& name, std::vector<float>& values) {
-                if (values.empty()) return;
+            auto add_state = [&](const std::string &name, std::vector<float> &values) {
+                if (values.empty())
+                    return;
                 owned_f32_buffers_.push_back(std::move(values));
-                const auto& data = owned_f32_buffers_.back();
+                const auto &data = owned_f32_buffers_.back();
                 TensorData td;
                 td.name = name;
-                td.dtype = DType::Float32; // Optimizer arithmetic is F32, even for F16/BF16 weights.
+                td.dtype =
+                    DType::Float32; // Optimizer arithmetic is F32, even for F16/BF16 weights.
                 td.shape = {data.size()};
                 td.byte_size = data.size() * sizeof(float);
                 td.data_ptr = data.data();
@@ -282,26 +284,26 @@ std::vector<RawCheckpointWriter::TensorData> RawCheckpointWriter::collect_tensor
     // Gradient snapshot tensors (debug only).
     if (options.include_gradients) {
         // Generic: layer grad_weights snapshots
-        for (const auto& layer : layers) {
-            if (layer.grad_weights.empty()) continue;
-            push_float_tensor("grads/" + layer.name + "/weights", {layer.grad_weights.size()}, layer.grad_weights.data(), layer.grad_weights.size());
+        for (const auto &layer : layers) {
+            if (layer.grad_weights.empty())
+                continue;
+            push_float_tensor("grads/" + layer.name + "/weights", {layer.grad_weights.size()},
+                              layer.grad_weights.data(), layer.grad_weights.size());
         }
     }
-    
+
     return tensors;
 }
 
-bool RawCheckpointWriter::save_training(
-    const std::string& root,
-    Model& model,
-    std::string* error
-) {
+bool RawCheckpointWriter::save_training(const std::string &root, Model &model, std::string *error) {
     try {
         fs::path training_path = fs::path(root) / "model" / "training.json";
 
         json j = optimizer_metadata_;
-        if (!j.contains("has_optimizer")) j["has_optimizer"] = false;
-        if (model.modelConfig.contains("training_state")) j["loop"] = model.modelConfig["training_state"];
+        if (!j.contains("has_optimizer"))
+            j["has_optimizer"] = false;
+        if (model.modelConfig.contains("training_state"))
+            j["loop"] = model.modelConfig["training_state"];
 
         std::ofstream file(training_path);
         if (!file) {
@@ -312,9 +314,9 @@ bool RawCheckpointWriter::save_training(
         }
 
         file << std::setw(2) << j;
-        CheckpointFileIO::closeChecked(file,training_path);
+        CheckpointFileIO::closeChecked(file, training_path);
         return true;
-    } catch (const std::exception& e) {
+    } catch (const std::exception &e) {
         if (error) {
             *error = std::string("Training save error: ") + e.what();
         }
@@ -322,23 +324,20 @@ bool RawCheckpointWriter::save_training(
     }
 }
 
-bool RawCheckpointWriter::save_tensor(
-    const std::string& root,
-    const TensorData& tensor,
-    std::string* error
-) {
+bool RawCheckpointWriter::save_tensor(const std::string &root, const TensorData &tensor,
+                                      std::string *error) {
     try {
         fs::path root_path(root);
         fs::path bin_path = root_path / "tensors" / (tensor.name + ".bin");
         fs::path json_path = root_path / "tensors" / (tensor.name + ".json");
         std::cerr << "[serialization] raw save_tensor name=" << tensor.name
-                  << " dtype=" << dtype_to_string(tensor.dtype)
-                  << " bytes=" << tensor.byte_size << std::endl;
+                  << " dtype=" << dtype_to_string(tensor.dtype) << " bytes=" << tensor.byte_size
+                  << std::endl;
 
         // Ensure directories exist (tensor.name may contain subpaths like "vae/enc_fc0_weights")
         fs::create_directories(bin_path.parent_path());
         fs::create_directories(json_path.parent_path());
-        
+
         // Write binary data
         std::ofstream bin_file(bin_path, std::ios::binary);
         if (!bin_file) {
@@ -347,13 +346,13 @@ bool RawCheckpointWriter::save_tensor(
             }
             return false;
         }
-        
-        bin_file.write(static_cast<const char*>(tensor.data_ptr), tensor.byte_size);
-        CheckpointFileIO::closeChecked(bin_file,bin_path);
-        
+
+        bin_file.write(static_cast<const char *>(tensor.data_ptr), tensor.byte_size);
+        CheckpointFileIO::closeChecked(bin_file, bin_path);
+
         // Calculate checksum
         std::string checksum = calculate_checksum(tensor.data_ptr, tensor.byte_size);
-        
+
         // Write JSON metadata
         json tensor_json;
         tensor_json["name"] = tensor.name;
@@ -363,7 +362,7 @@ bool RawCheckpointWriter::save_tensor(
         tensor_json["checksum"] = checksum;
         tensor_json["checksum_algo"] = "sha256";
         tensor_json["data_file"] = tensor.name + ".bin";
-        
+
         std::ofstream json_file(json_path);
         if (!json_file) {
             if (error) {
@@ -371,13 +370,13 @@ bool RawCheckpointWriter::save_tensor(
             }
             return false;
         }
-        
+
         json_file << std::setw(2) << tensor_json;
-        CheckpointFileIO::closeChecked(json_file,json_path);
-        
+        CheckpointFileIO::closeChecked(json_file, json_path);
+
         return true;
-        
-    } catch (const std::exception& e) {
+
+    } catch (const std::exception &e) {
         if (error) {
             *error = std::string("Tensor save error: ") + e.what();
         }
@@ -385,15 +384,13 @@ bool RawCheckpointWriter::save_tensor(
     }
 }
 
-bool RawCheckpointWriter::save_architecture(
-    const std::string& root,
-    Model& model,
-    std::string* error
-) {
+bool RawCheckpointWriter::save_architecture(const std::string &root, Model &model,
+                                            std::string *error) {
     try {
         fs::path arch_path = fs::path(root) / "model" / "architecture.json";
-        std::cerr << "[serialization] raw save_architecture path=" << arch_path.string() << std::endl;
-        
+        std::cerr << "[serialization] raw save_architecture path=" << arch_path.string()
+                  << std::endl;
+
         json arch;
         arch["model_name"] = model.getModelName();
         arch["total_params"] = model.totalParamCount();
@@ -407,15 +404,18 @@ bool RawCheckpointWriter::save_architecture(
         }
         {
             DType dt = DType::Float32;
-            try { dt = string_to_dtype(model.getDefaultDType()); } catch (...) {}
+            try {
+                dt = string_to_dtype(model.getDefaultDType());
+            } catch (...) {
+            }
             if (dt != DType::Float16 && dt != DType::BFloat16 && dt != DType::Float64)
                 dt = DType::Float32;
             arch["model_config"]["dtype"] = dtype_to_string(dt);
         }
-        
+
         // Save layer info
         json layers_array = json::array();
-        for (const auto& layer : model.getLayers()) {
+        for (const auto &layer : model.getLayers()) {
             json layer_obj;
             LayerMetadata::writeCommon(layer_obj, layer);
             layer_obj["weights_size"] = layer.getWeightsSize();
@@ -423,7 +423,7 @@ bool RawCheckpointWriter::save_architecture(
         }
         arch["layers"] = layers_array;
         arch["layer_metadata_version"] = LayerMetadata::version;
-        
+
         std::ofstream file(arch_path);
         if (!file) {
             if (error) {
@@ -431,13 +431,13 @@ bool RawCheckpointWriter::save_architecture(
             }
             return false;
         }
-        
+
         file << std::setw(2) << arch;
-        CheckpointFileIO::closeChecked(file,arch_path);
-        
+        CheckpointFileIO::closeChecked(file, arch_path);
+
         return true;
-        
-    } catch (const std::exception& e) {
+
+    } catch (const std::exception &e) {
         if (error) {
             *error = std::string("Architecture save error: ") + e.what();
         }
@@ -445,19 +445,16 @@ bool RawCheckpointWriter::save_architecture(
     }
 }
 
-bool RawCheckpointWriter::save_tokenizer(
-    const std::string& root,
-    Model& model,
-    std::string* error
-) {
+bool RawCheckpointWriter::save_tokenizer(const std::string &root, Model &model,
+                                         std::string *error) {
     try {
         fs::path tok_path = fs::path(root) / "tokenizer" / "tokenizer.json";
         std::cerr << "[serialization] raw save_tokenizer path=" << tok_path.string() << std::endl;
-        
+
         fs::create_directories(tok_path.parent_path());
-        const auto& tokenizer = model.getTokenizer();
+        const auto &tokenizer = model.getTokenizer();
         json tok_json = tokenizer.to_json();
-        
+
         std::ofstream file(tok_path);
         if (!file) {
             if (error) {
@@ -465,13 +462,13 @@ bool RawCheckpointWriter::save_tokenizer(
             }
             return false;
         }
-        
+
         file << std::setw(2) << tok_json;
-        CheckpointFileIO::closeChecked(file,tok_path);
-        
+        CheckpointFileIO::closeChecked(file, tok_path);
+
         return true;
-        
-    } catch (const std::exception& e) {
+
+    } catch (const std::exception &e) {
         if (error) {
             *error = std::string("Tokenizer save error: ") + e.what();
         }
@@ -479,19 +476,15 @@ bool RawCheckpointWriter::save_tokenizer(
     }
 }
 
-bool RawCheckpointWriter::save_encoder(
-    const std::string& root,
-    Model& model,
-    std::string* error
-) {
+bool RawCheckpointWriter::save_encoder(const std::string &root, Model &model, std::string *error) {
     try {
         fs::path enc_path = fs::path(root) / "encoder" / "encoder.json";
         std::cerr << "[serialization] raw save_encoder path=" << enc_path.string() << std::endl;
-        
+
         fs::create_directories(enc_path.parent_path());
-        const auto& encoder = model.getEncoder();
+        const auto &encoder = model.getEncoder();
         json enc_json = encoder.to_json();
-        
+
         std::ofstream file(enc_path);
         if (!file) {
             if (error) {
@@ -499,13 +492,13 @@ bool RawCheckpointWriter::save_encoder(
             }
             return false;
         }
-        
+
         file << std::setw(2) << enc_json;
-        CheckpointFileIO::closeChecked(file,enc_path);
-        
+        CheckpointFileIO::closeChecked(file, enc_path);
+
         return true;
-        
-    } catch (const std::exception& e) {
+
+    } catch (const std::exception &e) {
         if (error) {
             *error = std::string("ConditioningEncoder save error: ") + e.what();
         }
@@ -513,32 +506,29 @@ bool RawCheckpointWriter::save_encoder(
     }
 }
 
-bool RawCheckpointWriter::save_manifest(
-    const std::string& root,
-    const std::vector<TensorData>& tensors,
-    const SaveOptions& options,
-    std::string* error
-) {
+bool RawCheckpointWriter::save_manifest(const std::string &root,
+                                        const std::vector<TensorData> &tensors,
+                                        const SaveOptions &options, std::string *error) {
     try {
         fs::path manifest_path = fs::path(root) / "manifest.json";
         std::cerr << "[serialization] raw save_manifest path=" << manifest_path.string()
                   << " tensors=" << tensors.size() << std::endl;
-        
+
         json manifest;
         manifest["format"] = "mimir_raw_checkpoint";
         manifest["format_version"] = "1.0.0";
         manifest["mimir_version"] = get_mimir_version();
-        
+
         if (options.include_git_info) {
             std::string git_commit = get_git_commit();
             if (!git_commit.empty()) {
                 manifest["git_commit"] = git_commit;
             }
         }
-        
+
         auto now = std::time(nullptr);
         manifest["created_at"] = static_cast<long long>(now);
-        
+
         // List all components
         json components;
         components["tensors"] = tensors.size();
@@ -547,10 +537,10 @@ bool RawCheckpointWriter::save_manifest(
         components["encoder"] = options.save_encoder;
         components["optimizer"] = options.save_optimizer;
         manifest["components"] = components;
-        
+
         // Tensor index
         json tensor_index = json::array();
-        for (const auto& tensor : tensors) {
+        for (const auto &tensor : tensors) {
             json t_entry;
             t_entry["name"] = tensor.name;
             t_entry["bin_file"] = "tensors/" + tensor.name + ".bin";
@@ -558,7 +548,7 @@ bool RawCheckpointWriter::save_manifest(
             tensor_index.push_back(t_entry);
         }
         manifest["tensor_index"] = tensor_index;
-        
+
         std::ofstream file(manifest_path);
         if (!file) {
             if (error) {
@@ -566,13 +556,13 @@ bool RawCheckpointWriter::save_manifest(
             }
             return false;
         }
-        
+
         file << std::setw(2) << manifest;
-        CheckpointFileIO::closeChecked(file,manifest_path);
-        
+        CheckpointFileIO::closeChecked(file, manifest_path);
+
         return true;
-        
-    } catch (const std::exception& e) {
+
+    } catch (const std::exception &e) {
         if (error) {
             *error = std::string("Manifest save error: ") + e.what();
         }
@@ -580,12 +570,9 @@ bool RawCheckpointWriter::save_manifest(
     }
 }
 
-std::string RawCheckpointWriter::calculate_checksum(
-    const void* data,
-    size_t size
-) {
+std::string RawCheckpointWriter::calculate_checksum(const void *data, size_t size) {
     // Use SHA256 for checksums
-    std::string input(static_cast<const char*>(data), size);
+    std::string input(static_cast<const char *>(data), size);
     return sha256(input);
 }
 

@@ -94,7 +94,7 @@ Le code convertit `SaveOptions` → `DebugJsonOptions` (voir `Serialization.cpp`
 
 - Choisir une clé stable (nom) compatible entre versions.
 - Mettre à jour writer + reader (SafeTensors et/ou RawFolder).
-- Mettre à jour le smoke Lua `scripts/tests/test_serialization_smoke.lua` et les
+- Mettre à jour le smoke Lua `scripts/lua/tests/test_serialization_smoke.lua` et les
   tests C++ `SerializationTest.*` concernés.
 - Si l’état est gros, prévoir options “include_*” plutôt qu’un dump systématique.
 

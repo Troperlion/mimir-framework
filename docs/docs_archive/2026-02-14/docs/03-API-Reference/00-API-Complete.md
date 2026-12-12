@@ -1367,7 +1367,7 @@ Mimir.Viz.update()
 
 - **Code source** : `/src/LuaScripting.cpp`, `/src/LuaScripting.hpp`
 - **Stub IDE** : `mimir-api.lua`
-- **Exemples** : `/scripts/*.lua`
+- **Exemples** : `/scripts/lua/*.lua`
 - **Documentation** : `/docs/LUA_API.md`, `/docs/PIPELINE_API.md`
 
 ---

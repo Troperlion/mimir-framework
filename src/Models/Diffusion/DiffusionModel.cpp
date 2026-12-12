@@ -8,16 +8,17 @@ DiffusionModel::DiffusionModel() {
     setHasEncoder(false);
 }
 
-void DiffusionModel::buildFromConfig(const Config& cfg) {
+void DiffusionModel::buildFromConfig(const Config &cfg) {
     cfg_ = cfg;
     buildInto(*this, cfg_);
 }
 
-void DiffusionModel::buildInto(Model& model, const Config& cfg) {
-    const auto selected_sampling=Mimir::Sampling::Registry::resolve({{"sampler",cfg.sampler},{"scheduler",cfg.scheduler}});
+void DiffusionModel::buildInto(Model &model, const Config &cfg) {
+    const auto selected_sampling = Mimir::Sampling::Registry::resolve(
+        {{"sampler", cfg.sampler}, {"scheduler", cfg.scheduler}});
     model.getMutableLayers().clear();
-    model.modelConfig["sampler"]=Mimir::Sampling::name(selected_sampling.sampler);
-    model.modelConfig["scheduler"]=Mimir::Sampling::name(selected_sampling.scheduler);
+    model.modelConfig["sampler"] = Mimir::Sampling::name(selected_sampling.sampler);
+    model.modelConfig["scheduler"] = Mimir::Sampling::name(selected_sampling.scheduler);
     model.setModelName("DiffusionModel");
     model.modelConfig["type"] = "diffusion";
 
@@ -40,13 +41,15 @@ void DiffusionModel::buildInto(Model& model, const Config& cfg) {
     model.modelConfig["output_dim"] = image_dim;
 
     model.push("diff/raw_in", "Identity", 0);
-    if (auto* L = model.getLayerByName("diff/raw_in")) {
+    if (auto *L = model.getLayerByName("diff/raw_in")) {
         L->inputs = {"__input__"};
         L->output = "diff/in";
     }
 
-    model.push("diff/fc1", "Linear", static_cast<size_t>(in_dim) * static_cast<size_t>(hidden) + static_cast<size_t>(hidden));
-    if (auto* L = model.getLayerByName("diff/fc1")) {
+    model.push("diff/fc1", "Linear",
+               static_cast<size_t>(in_dim) * static_cast<size_t>(hidden) +
+                   static_cast<size_t>(hidden));
+    if (auto *L = model.getLayerByName("diff/fc1")) {
         L->inputs = {"diff/in"};
         L->output = "diff/h1";
         L->in_features = in_dim;
@@ -55,14 +58,14 @@ void DiffusionModel::buildInto(Model& model, const Config& cfg) {
     }
 
     model.push("diff/act1", "GELU", 0);
-    if (auto* L = model.getLayerByName("diff/act1")) {
+    if (auto *L = model.getLayerByName("diff/act1")) {
         L->inputs = {"diff/h1"};
         L->output = "diff/h1_act";
     }
 
     if (cfg.dropout > 0.0f) {
         model.push("diff/drop", "Dropout", 0);
-        if (auto* L = model.getLayerByName("diff/drop")) {
+        if (auto *L = model.getLayerByName("diff/drop")) {
             L->inputs = {"diff/h1_act"};
             L->output = "diff/h1_drop";
             L->dropout_p = std::clamp(cfg.dropout, 0.0f, 0.95f);
@@ -71,8 +74,10 @@ void DiffusionModel::buildInto(Model& model, const Config& cfg) {
 
     const std::string mid = (cfg.dropout > 0.0f) ? "diff/h1_drop" : "diff/h1_act";
 
-    model.push("diff/out", "Linear", static_cast<size_t>(hidden) * static_cast<size_t>(image_dim) + static_cast<size_t>(image_dim));
-    if (auto* L = model.getLayerByName("diff/out")) {
+    model.push("diff/out", "Linear",
+               static_cast<size_t>(hidden) * static_cast<size_t>(image_dim) +
+                   static_cast<size_t>(image_dim));
+    if (auto *L = model.getLayerByName("diff/out")) {
         L->inputs = {mid};
         L->output = "x";
         L->in_features = hidden;

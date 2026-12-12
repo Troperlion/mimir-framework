@@ -4,8 +4,10 @@
 
 namespace {
 static size_t sat_mul_local(size_t a, size_t b) {
-    if (a == 0 || b == 0) return 0;
-    if (a > (static_cast<size_t>(-1) / b)) return static_cast<size_t>(-1);
+    if (a == 0 || b == 0)
+        return 0;
+    if (a > (static_cast<size_t>(-1) / b))
+        return static_cast<size_t>(-1);
     return a * b;
 }
 }
@@ -15,12 +17,12 @@ HFSDXLTransformerBlockModel::HFSDXLTransformerBlockModel() {
     setHasEncoder(true);
 }
 
-void HFSDXLTransformerBlockModel::buildFromConfig(const Config& cfg) {
+void HFSDXLTransformerBlockModel::buildFromConfig(const Config &cfg) {
     cfg_ = cfg;
     buildInto(*this, cfg_);
 }
 
-void HFSDXLTransformerBlockModel::buildInto(Model& model, const Config& cfg) {
+void HFSDXLTransformerBlockModel::buildInto(Model &model, const Config &cfg) {
     model.getMutableLayers().clear();
     model.setModelName("HFSDXLTransformerBlockModel");
     model.modelConfig["type"] = "hf_sdxl_transformer_block";
@@ -47,13 +49,13 @@ void HFSDXLTransformerBlockModel::buildInto(Model& model, const Config& cfg) {
     model.modelConfig["output_dim"] = q_dim;
 
     model.push("sdxl/transformer_block/in", "Identity", 0);
-    if (auto* L = model.getLayerByName("sdxl/transformer_block/in")) {
+    if (auto *L = model.getLayerByName("sdxl/transformer_block/in")) {
         L->inputs = {"__input__"};
         L->output = "sdxl/transformer_block/packed";
     }
 
     model.push("sdxl/transformer_block/split", "Split", 0);
-    if (auto* L = model.getLayerByName("sdxl/transformer_block/split")) {
+    if (auto *L = model.getLayerByName("sdxl/transformer_block/split")) {
         L->inputs = {"sdxl/transformer_block/packed"};
         L->output = "sdxl/transformer_block/split";
         L->split_sizes = {q_dim, kv_dim};
@@ -63,9 +65,10 @@ void HFSDXLTransformerBlockModel::buildInto(Model& model, const Config& cfg) {
     const std::string q = "sdxl/transformer_block/split_0";
     const std::string kv = "sdxl/transformer_block/split_1";
 
-    auto add_ln = [&](const std::string& name, const std::string& input, const std::string& output) {
+    auto add_ln = [&](const std::string &name, const std::string &input,
+                      const std::string &output) {
         model.push(name, "LayerNorm", static_cast<size_t>(2) * static_cast<size_t>(d_model));
-        if (auto* L = model.getLayerByName(name)) {
+        if (auto *L = model.getLayerByName(name)) {
             L->inputs = {input};
             L->output = output;
             L->affine = true;
@@ -77,11 +80,14 @@ void HFSDXLTransformerBlockModel::buildInto(Model& model, const Config& cfg) {
 
     add_ln("sdxl/transformer_block/norm1", q, "sdxl/transformer_block/norm1_out");
 
-    size_t self_attn_params = static_cast<size_t>(4) * sat_mul_local(static_cast<size_t>(d_model), static_cast<size_t>(d_model));
-    if (cfg.self_attn_qkv_bias) self_attn_params += static_cast<size_t>(3) * static_cast<size_t>(d_model);
-    if (cfg.self_attn_out_bias) self_attn_params += static_cast<size_t>(d_model);
+    size_t self_attn_params = static_cast<size_t>(4) * sat_mul_local(static_cast<size_t>(d_model),
+                                                                     static_cast<size_t>(d_model));
+    if (cfg.self_attn_qkv_bias)
+        self_attn_params += static_cast<size_t>(3) * static_cast<size_t>(d_model);
+    if (cfg.self_attn_out_bias)
+        self_attn_params += static_cast<size_t>(d_model);
     model.push("sdxl/transformer_block/attn1", "SelfAttention", self_attn_params);
-    if (auto* L = model.getLayerByName("sdxl/transformer_block/attn1")) {
+    if (auto *L = model.getLayerByName("sdxl/transformer_block/attn1")) {
         L->inputs = {"sdxl/transformer_block/norm1_out"};
         L->output = "sdxl/transformer_block/attn1_out";
         L->seq_len = q_len;
@@ -91,19 +97,23 @@ void HFSDXLTransformerBlockModel::buildInto(Model& model, const Config& cfg) {
     }
 
     model.push("sdxl/transformer_block/add1", "Add", 0);
-    if (auto* L = model.getLayerByName("sdxl/transformer_block/add1")) {
+    if (auto *L = model.getLayerByName("sdxl/transformer_block/add1")) {
         L->inputs = {q, "sdxl/transformer_block/attn1_out"};
         L->output = "sdxl/transformer_block/res1";
     }
 
-    add_ln("sdxl/transformer_block/norm2", "sdxl/transformer_block/res1", "sdxl/transformer_block/norm2_out");
+    add_ln("sdxl/transformer_block/norm2", "sdxl/transformer_block/res1",
+           "sdxl/transformer_block/norm2_out");
 
-    size_t cross_attn_params = sat_mul_local(static_cast<size_t>(d_model), static_cast<size_t>(d_model));
-    cross_attn_params += sat_mul_local(static_cast<size_t>(context_dim), static_cast<size_t>(2 * d_model));
+    size_t cross_attn_params =
+        sat_mul_local(static_cast<size_t>(d_model), static_cast<size_t>(d_model));
+    cross_attn_params +=
+        sat_mul_local(static_cast<size_t>(context_dim), static_cast<size_t>(2 * d_model));
     cross_attn_params += sat_mul_local(static_cast<size_t>(d_model), static_cast<size_t>(d_model));
-    if (cfg.cross_attn_out_bias) cross_attn_params += static_cast<size_t>(d_model);
+    if (cfg.cross_attn_out_bias)
+        cross_attn_params += static_cast<size_t>(d_model);
     model.push("sdxl/transformer_block/attn2", "CrossAttention", cross_attn_params);
-    if (auto* L = model.getLayerByName("sdxl/transformer_block/attn2")) {
+    if (auto *L = model.getLayerByName("sdxl/transformer_block/attn2")) {
         L->inputs = {"sdxl/transformer_block/norm2_out", kv};
         L->output = "sdxl/transformer_block/attn2_out";
         L->embed_dim = d_model;
@@ -113,16 +123,18 @@ void HFSDXLTransformerBlockModel::buildInto(Model& model, const Config& cfg) {
     }
 
     model.push("sdxl/transformer_block/add2", "Add", 0);
-    if (auto* L = model.getLayerByName("sdxl/transformer_block/add2")) {
+    if (auto *L = model.getLayerByName("sdxl/transformer_block/add2")) {
         L->inputs = {"sdxl/transformer_block/res1", "sdxl/transformer_block/attn2_out"};
         L->output = "sdxl/transformer_block/res2";
     }
 
-    add_ln("sdxl/transformer_block/norm3", "sdxl/transformer_block/res2", "sdxl/transformer_block/norm3_out");
+    add_ln("sdxl/transformer_block/norm3", "sdxl/transformer_block/res2",
+           "sdxl/transformer_block/norm3_out");
 
     model.push("sdxl/transformer_block/ff_proj", "Linear",
-               sat_mul_local(static_cast<size_t>(d_model), static_cast<size_t>(2 * ff_hidden)) + static_cast<size_t>(2 * ff_hidden));
-    if (auto* L = model.getLayerByName("sdxl/transformer_block/ff_proj")) {
+               sat_mul_local(static_cast<size_t>(d_model), static_cast<size_t>(2 * ff_hidden)) +
+                   static_cast<size_t>(2 * ff_hidden));
+    if (auto *L = model.getLayerByName("sdxl/transformer_block/ff_proj")) {
         L->inputs = {"sdxl/transformer_block/norm3_out"};
         L->output = "sdxl/transformer_block/ff_proj_out";
         L->seq_len = q_len;
@@ -132,7 +144,7 @@ void HFSDXLTransformerBlockModel::buildInto(Model& model, const Config& cfg) {
     }
 
     model.push("sdxl/transformer_block/geglu", "GEGLU", 0);
-    if (auto* L = model.getLayerByName("sdxl/transformer_block/geglu")) {
+    if (auto *L = model.getLayerByName("sdxl/transformer_block/geglu")) {
         L->inputs = {"sdxl/transformer_block/ff_proj_out"};
         L->output = "sdxl/transformer_block/geglu_out";
         L->seq_len = q_len;
@@ -140,8 +152,9 @@ void HFSDXLTransformerBlockModel::buildInto(Model& model, const Config& cfg) {
     }
 
     model.push("sdxl/transformer_block/ff_out", "Linear",
-               sat_mul_local(static_cast<size_t>(ff_hidden), static_cast<size_t>(d_model)) + static_cast<size_t>(d_model));
-    if (auto* L = model.getLayerByName("sdxl/transformer_block/ff_out")) {
+               sat_mul_local(static_cast<size_t>(ff_hidden), static_cast<size_t>(d_model)) +
+                   static_cast<size_t>(d_model));
+    if (auto *L = model.getLayerByName("sdxl/transformer_block/ff_out")) {
         L->inputs = {"sdxl/transformer_block/geglu_out"};
         L->output = "sdxl/transformer_block/ff_out_out";
         L->seq_len = q_len;
@@ -151,13 +164,13 @@ void HFSDXLTransformerBlockModel::buildInto(Model& model, const Config& cfg) {
     }
 
     model.push("sdxl/transformer_block/add3", "Add", 0);
-    if (auto* L = model.getLayerByName("sdxl/transformer_block/add3")) {
+    if (auto *L = model.getLayerByName("sdxl/transformer_block/add3")) {
         L->inputs = {"sdxl/transformer_block/res2", "sdxl/transformer_block/ff_out_out"};
         L->output = "sdxl/transformer_block/out";
     }
 
     model.push("sdxl/transformer_block/out_id", "Identity", 0);
-    if (auto* L = model.getLayerByName("sdxl/transformer_block/out_id")) {
+    if (auto *L = model.getLayerByName("sdxl/transformer_block/out_id")) {
         L->inputs = {"sdxl/transformer_block/out"};
         L->output = "x";
     }

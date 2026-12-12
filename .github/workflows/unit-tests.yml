@@ -63,9 +63,9 @@ jobs:
 
       - name: Verify configuration and documentation
         run: |
-          python3 scripts/tests/test_config_cli.py
-          python3 scripts/tools/verify_docs.py
-          ./scripts/tools/verify_api_sync.sh
+          python3 scripts/python/tests/test_config_cli.py
+          python3 scripts/python/tools/verify_docs.py
+          ./scripts/bash/tools/verify_api_sync.sh
 
       - name: Upload CTest logs
         if: always()
@@ -115,7 +115,7 @@ jobs:
 
       - name: Prepare verified Lua download mirror
         run: |
-          python3 scripts/ci/prepare_vcpkg_lua_mirror.py \
+          python3 scripts/python/ci/prepare_vcpkg_lua_mirror.py \
             --vcpkg-root "$VCPKG_ROOT" --overlay "$RUNNER_TEMP/mimir-vcpkg-overlays"
 
       - name: Install Windows target dependencies (vcpkg)

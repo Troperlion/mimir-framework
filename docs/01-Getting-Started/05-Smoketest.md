@@ -27,7 +27,7 @@ cmake --build build --parallel 2
 ## 3) Exécuter un exemple minimal (Lua)
 
 ```bash
-./run_mimir.sh --lua scripts/examples/inspect_vae_conv.lua
+./run_mimir.sh --lua scripts/lua/examples/inspect_vae_conv.lua
 ```
 
 ## 4) Tester une surface API un peu plus large
@@ -35,13 +35,13 @@ cmake --build build --parallel 2
 ### Registre
 
 ```bash
-./bin/mimir --lua scripts/tools/inspect_architectures.lua -- -a
+./bin/mimir --lua scripts/lua/tools/inspect_architectures.lua -- -a
 ```
 
 ### Sérialisation
 
 ```bash
-./bin/mimir --lua scripts/tests/test_serialization_smoke.lua
+./bin/mimir --lua scripts/lua/tests/test_serialization_smoke.lua
 ```
 
 ## 5) Vérifier les contrats natifs sans dataset

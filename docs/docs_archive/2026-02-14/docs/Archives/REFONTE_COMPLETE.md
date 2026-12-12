@@ -60,7 +60,7 @@ J'ai analysé et préparé une refonte complète du framework Mímir pour le ren
   - Métriques de succès
 
 ### 6. **Automatisation** ✅
-- **[scripts/generate_op_coverage.sh](scripts/generate_op_coverage.sh)**:
+- **[scripts/bash/generate_op_coverage.sh](scripts/bash/generate_op_coverage.sh)**:
   - Génère rapport de couverture automatiquement
   - Compte pass-through + allocations non gérées
   - Intégrable dans CI/CD
@@ -94,7 +94,7 @@ cd . # depuis la racine du depot
 # - docs/OP_COVERAGE.md ✅
 # - docs/MIGRATION_STRICT_MODE.md ✅
 # - docs/STRICT_MODE_SWITCH_PATCH.cpp ✅
-# - scripts/generate_op_coverage.sh ✅
+# - scripts/bash/generate_op_coverage.sh ✅
 ```
 
 #### Étape 2: Modifier Model.hpp

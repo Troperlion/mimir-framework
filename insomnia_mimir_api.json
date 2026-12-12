@@ -8,7 +8,7 @@
       "_id": "wrk_mimir_lua_api",
       "_type": "workspace",
       "name": "Mímir HTTP + WebSocket API",
-      "description": "Serveur scripts/modules/api_ws_server.lua ; démarrer avec ./bin/mimir --lua scripts/modules/api_ws_server.lua -- --host 127.0.0.1 --port 8088. Cycle modèle : create → allocate_params → init_weights → forward/backward/optimizer_step. /rpc expose les bindings publics JSON, /capabilities leur disponibilité. Auth off par défaut : activer les headers désactivés Authorization ou X-API-Key si le serveur est lancé avec --auth. TLS : choisir l’environnement HTTPS/WSS et fournir --tls-cert/--tls-key. Le serveur est mono-client : déconnecter le WebSocket avant d’envoyer des requêtes HTTP. DELETE /model et /allocator font uniquement un GC Lua ; aucun reset natif.",
+      "description": "Serveur scripts/lua/modules/api_ws_server.lua ; démarrer avec ./bin/mimir --lua scripts/lua/modules/api_ws_server.lua -- --host 127.0.0.1 --port 8088. Cycle modèle : create → allocate_params → init_weights → forward/backward/optimizer_step. /rpc expose les bindings publics JSON, /capabilities leur disponibilité. Auth off par défaut : activer les headers désactivés Authorization ou X-API-Key si le serveur est lancé avec --auth. TLS : choisir l’environnement HTTPS/WSS et fournir --tls-cert/--tls-key. Le serveur est mono-client : déconnecter le WebSocket avant d’envoyer des requêtes HTTP. DELETE /model et /allocator font uniquement un GC Lua ; aucun reset natif.",
       "scope": "collection"
     },
     {

@@ -16,9 +16,9 @@ struct ParsedTensorHeader {
     std::vector<size_t> shape;
 };
 
-static uint64_t read_u64_le(std::ifstream& f) {
+static uint64_t read_u64_le(std::ifstream &f) {
     uint8_t bytes[8] = {0, 0, 0, 0, 0, 0, 0, 0};
-    f.read(reinterpret_cast<char*>(bytes), 8);
+    f.read(reinterpret_cast<char *>(bytes), 8);
     uint64_t value = 0;
     for (int i = 7; i >= 0; --i) {
         value = (value << 8) | static_cast<uint64_t>(bytes[i]);
@@ -26,7 +26,7 @@ static uint64_t read_u64_le(std::ifstream& f) {
     return value;
 }
 
-static std::vector<ParsedTensorHeader> parse_safetensors_header(const std::string& path) {
+static std::vector<ParsedTensorHeader> parse_safetensors_header(const std::string &path) {
     std::ifstream file(path, std::ios::binary);
     if (!file) {
         throw std::runtime_error("Failed to open SafeTensors file: " + path);
@@ -47,9 +47,12 @@ static std::vector<ParsedTensorHeader> parse_safetensors_header(const std::strin
     std::vector<ParsedTensorHeader> tensors;
     tensors.reserve(header.size());
     for (auto it = header.begin(); it != header.end(); ++it) {
-        if (it.key() == "__metadata__") continue;
-        if (!it.value().is_object()) continue;
-        if (!it.value().contains("shape") || !it.value().contains("dtype")) continue;
+        if (it.key() == "__metadata__")
+            continue;
+        if (!it.value().is_object())
+            continue;
+        if (!it.value().contains("shape") || !it.value().contains("dtype"))
+            continue;
 
         ParsedTensorHeader tensor;
         tensor.name = it.key();
@@ -60,10 +63,11 @@ static std::vector<ParsedTensorHeader> parse_safetensors_header(const std::strin
     return tensors;
 }
 
-static size_t safe_numel(const std::vector<size_t>& shape) {
+static size_t safe_numel(const std::vector<size_t> &shape) {
     size_t total = 1;
     for (size_t dim : shape) {
-        if (dim == 0) return 0;
+        if (dim == 0)
+            return 0;
         if (total > (static_cast<size_t>(-1) / dim)) {
             throw std::runtime_error("Tensor shape overflow while computing numel");
         }
@@ -72,33 +76,34 @@ static size_t safe_numel(const std::vector<size_t>& shape) {
     return total;
 }
 
-static bool starts_with_any(const std::string& s, const std::vector<std::string>& prefixes) {
-    if (prefixes.empty()) return true;
-    for (const std::string& p : prefixes) {
-        if (!p.empty() && s.rfind(p, 0) == 0) return true;
+static bool starts_with_any(const std::string &s, const std::vector<std::string> &prefixes) {
+    if (prefixes.empty())
+        return true;
+    for (const std::string &p : prefixes) {
+        if (!p.empty() && s.rfind(p, 0) == 0)
+            return true;
     }
     return false;
 }
 
-static bool excluded_by_any(const std::string& s, const std::vector<std::string>& prefixes) {
-    for (const std::string& p : prefixes) {
-        if (!p.empty() && s.rfind(p, 0) == 0) return true;
+static bool excluded_by_any(const std::string &s, const std::vector<std::string> &prefixes) {
+    for (const std::string &p : prefixes) {
+        if (!p.empty() && s.rfind(p, 0) == 0)
+            return true;
     }
     return false;
 }
 
 } // namespace
 
-ExternalSafeTensorsModel::ExternalSafeTensorsModel() {
-    setModelName("ExternalSafeTensorsBase");
-}
+ExternalSafeTensorsModel::ExternalSafeTensorsModel() { setModelName("ExternalSafeTensorsBase"); }
 
-void ExternalSafeTensorsModel::buildFromConfig(const Config& cfg) {
+void ExternalSafeTensorsModel::buildFromConfig(const Config &cfg) {
     cfg_ = cfg;
     buildInto(*this, cfg_);
 }
 
-void ExternalSafeTensorsModel::buildInto(Model& model, const Config& cfg) {
+void ExternalSafeTensorsModel::buildInto(Model &model, const Config &cfg) {
     if (cfg.source_safetensors.empty()) {
         throw std::runtime_error("ExternalSafeTensorsModel: source_safetensors is required");
     }
@@ -116,14 +121,17 @@ void ExternalSafeTensorsModel::buildInto(Model& model, const Config& cfg) {
 
     int selected_count = 0;
     size_t selected_params = 0;
-    for (const ParsedTensorHeader& tensor : tensors) {
-        if (!starts_with_any(tensor.name, cfg.include_prefixes)) continue;
-        if (excluded_by_any(tensor.name, cfg.exclude_prefixes)) continue;
-        if (cfg.max_tensors > 0 && selected_count >= cfg.max_tensors) break;
+    for (const ParsedTensorHeader &tensor : tensors) {
+        if (!starts_with_any(tensor.name, cfg.include_prefixes))
+            continue;
+        if (excluded_by_any(tensor.name, cfg.exclude_prefixes))
+            continue;
+        if (cfg.max_tensors > 0 && selected_count >= cfg.max_tensors)
+            break;
 
         const size_t params_count = safe_numel(tensor.shape);
         model.push(tensor.name, "Identity", params_count);
-        if (auto* layer = model.getLayerByName(tensor.name)) {
+        if (auto *layer = model.getLayerByName(tensor.name)) {
             layer->inputs = {"__input__"};
             layer->output = tensor.name;
         }
@@ -132,11 +140,12 @@ void ExternalSafeTensorsModel::buildInto(Model& model, const Config& cfg) {
     }
 
     if (selected_count <= 0) {
-        throw std::runtime_error("ExternalSafeTensorsModel: no tensor selected from " + cfg.source_safetensors);
+        throw std::runtime_error("ExternalSafeTensorsModel: no tensor selected from " +
+                                 cfg.source_safetensors);
     }
 
     model.push("external_safetensors_base/out", "Identity", 0);
-    if (auto* layer = model.getLayerByName("external_safetensors_base/out")) {
+    if (auto *layer = model.getLayerByName("external_safetensors_base/out")) {
         layer->inputs = {"__input__"};
         layer->output = "x";
     }

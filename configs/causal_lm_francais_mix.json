@@ -9,7 +9,7 @@
   "$schema": "./conf.schema.json",
   "lua": {
     "scripts": [
-      "scripts/training/train_causal_lm.lua"
+      "scripts/lua/training/train_causal_lm.lua"
     ]
   },
   "model": {

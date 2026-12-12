@@ -6,7 +6,11 @@
 //   3. Verifie le contexte C++ (modele cree, params alloues).
 //
 #define MIMIR_ASSERT(cond, msg) TASSERT_TRUE((cond))
-#define MIMIR_FAIL(msg)  do { std::cerr << "FAIL: " << (msg) << "\n"; return false; } while(0)
+#define MIMIR_FAIL(msg)                                                                            \
+    do {                                                                                           \
+        std::cerr << "FAIL: " << (msg) << "\n";                                                    \
+        return false;                                                                              \
+    } while (0)
 #include "test_utils.hpp"
 
 #include "include/json.hpp"
@@ -41,18 +45,20 @@ namespace fs = std::filesystem;
 // Helpers
 // ---------------------------------------------------------------------------
 
-[[maybe_unused]] static bool commandAvailable(const char* cmd) {
+[[maybe_unused]] static bool commandAvailable(const char *cmd) {
     return std::system((std::string("command -v ") + cmd + " >/dev/null 2>&1").c_str()) == 0;
 }
 
 [[maybe_unused]] static bool dotnetRuntimeAvailable() {
-    if (const char* root = std::getenv("DOTNET_ROOT")) {
+    if (const char *root = std::getenv("DOTNET_ROOT")) {
         const fs::path fxr = fs::path(root) / "host" / "fxr";
-        if (fs::exists(fxr)) return true;
+        if (fs::exists(fxr))
+            return true;
     }
-    if (const char* home = std::getenv("HOME")) {
+    if (const char *home = std::getenv("HOME")) {
         const fs::path fxr = fs::path(home) / ".dotnet" / "host" / "fxr";
-        if (fs::exists(fxr)) return true;
+        if (fs::exists(fxr))
+            return true;
     }
     return false;
 }
@@ -65,7 +71,8 @@ static int currentPid() {
 #endif
 }
 
-[[maybe_unused]] static fs::path writeTempScript(const std::string& ext, const std::string& content) {
+[[maybe_unused]] static fs::path writeTempScript(const std::string &ext,
+                                                 const std::string &content) {
     const auto tmp = fs::temp_directory_path() /
                      ("mimir_test_bridge" + std::to_string(currentPid()) + "." + ext);
     std::ofstream f(tmp);
@@ -77,7 +84,8 @@ static int currentPid() {
 // Assertions communes apres execution bridge
 // ---------------------------------------------------------------------------
 
-[[maybe_unused]] static bool assertModelCreated(const ScriptingContext& ctx, const std::string& label) {
+[[maybe_unused]] static bool assertModelCreated(const ScriptingContext &ctx,
+                                                const std::string &label) {
     if (!ctx.currentModel) {
         MIMIR_FAIL(label + ": currentModel == nullptr apres bridge");
         return false;
@@ -89,10 +97,11 @@ static int currentPid() {
     return true;
 }
 
-[[maybe_unused]] static bool assertParamsAllocated(const ScriptingContext& ctx, const std::string& label) {
-    if (!ctx.currentModel) { 
-        MIMIR_FAIL(label + ": no model"); 
-        return false; 
+[[maybe_unused]] static bool assertParamsAllocated(const ScriptingContext &ctx,
+                                                   const std::string &label) {
+    if (!ctx.currentModel) {
+        MIMIR_FAIL(label + ": no model");
+        return false;
     }
     const size_t n = ctx.currentModel->totalParamCount();
     if (n == 0) {
@@ -107,7 +116,7 @@ static int currentPid() {
 // ---------------------------------------------------------------------------
 
 static int testBridgeCommonData() {
-    const char* previous_rootwork = std::getenv(ScriptingBridgeCommon::kEnvRootWork);
+    const char *previous_rootwork = std::getenv(ScriptingBridgeCommon::kEnvRootWork);
     const std::string saved_rootwork = previous_rootwork ? previous_rootwork : "";
     const fs::path configured_root = fs::temp_directory_path() / "mimir bridge root";
 #if defined(_WIN32)
@@ -121,8 +130,10 @@ static int testBridgeCommonData() {
 #if defined(_WIN32)
     _putenv_s(ScriptingBridgeCommon::kEnvRootWork, saved_rootwork.c_str());
 #else
-    if (previous_rootwork) setenv(ScriptingBridgeCommon::kEnvRootWork, saved_rootwork.c_str(), 1);
-    else unsetenv(ScriptingBridgeCommon::kEnvRootWork);
+    if (previous_rootwork)
+        setenv(ScriptingBridgeCommon::kEnvRootWork, saved_rootwork.c_str(), 1);
+    else
+        unsetenv(ScriptingBridgeCommon::kEnvRootWork);
 #endif
 
     const std::string avail = ScriptingBridgeCommon::buildAvailableJson();
@@ -136,25 +147,22 @@ static int testBridgeCommonData() {
 
     // Normalisation: aliases doit etre un array ([ au lieu d'une string "...)
     const std::string dtypes = ScriptingBridgeCommon::buildDtypesJson();
-    MIMIR_ASSERT(dtypes.find("float32") != std::string::npos,
-                 "buildDtypesJson sans 'float32'");
+    MIMIR_ASSERT(dtypes.find("float32") != std::string::npos, "buildDtypesJson sans 'float32'");
     MIMIR_ASSERT(dtypes.find("\"aliases\":[") != std::string::npos,
                  "aliases n'est pas un array JSON (normalisation manquante)");
-    MIMIR_ASSERT(dtypes.find("\"bytes\":4") != std::string::npos,
-                 "bytes=4 absent pour float32");
-    MIMIR_ASSERT(dtypes.find("\"kind\":\"float\"") != std::string::npos,
-                 "kind=float absent");
+    MIMIR_ASSERT(dtypes.find("\"bytes\":4") != std::string::npos, "bytes=4 absent pour float32");
+    MIMIR_ASSERT(dtypes.find("\"kind\":\"float\"") != std::string::npos, "kind=float absent");
 
     // Verifier la structure complete du premier dtype via parse JSON.
     const json dts = json::parse(dtypes);
     MIMIR_ASSERT(dts.is_array() && dts.size() == 13, "dtypes: 13 entrees attendues");
-    const json& f32 = dts[0];  // float32 est le premier.
+    const json &f32 = dts[0]; // float32 est le premier.
     MIMIR_ASSERT(f32["name"].get<std::string>() == "float32", "f32 name != float32");
-    MIMIR_ASSERT(f32["aliases"].is_array(),                   "f32 aliases n'est pas un array");
-    MIMIR_ASSERT(f32["aliases"].size() >= 2,                  "f32 aliases trop court");
+    MIMIR_ASSERT(f32["aliases"].is_array(), "f32 aliases n'est pas un array");
+    MIMIR_ASSERT(f32["aliases"].size() >= 2, "f32 aliases trop court");
     MIMIR_ASSERT(f32["aliases"][0].get<std::string>() == "float", "f32 aliases[0] != 'float'");
-    MIMIR_ASSERT(f32["bytes"].get<int>() == 4,                "f32 bytes != 4");
-    MIMIR_ASSERT(f32["kind"].get<std::string>() == "float",   "f32 kind != 'float'");
+    MIMIR_ASSERT(f32["bytes"].get<int>() == 4, "f32 bytes != 4");
+    MIMIR_ASSERT(f32["kind"].get<std::string>() == "float", "f32 kind != 'float'");
 
     // Cache: premiere lecture donne un JSON object valide (possiblement vide).
     const std::string cache = ScriptingBridgeCommon::loadArchCacheJson();
@@ -169,8 +177,8 @@ static int testBridgeCommonData() {
 
 static int testBridgeDirectCommands() {
     // Simuler l'ecriture d'un fichier de commandes et sa lecture par processBridgeCommands.
-    const auto cmd_file = fs::temp_directory_path() /
-                          ("mimir_test_cmds_" + std::to_string(currentPid()) + ".cmd");
+    const auto cmd_file =
+        fs::temp_directory_path() / ("mimir_test_cmds_" + std::to_string(currentPid()) + ".cmd");
 
     {
         std::ofstream f(cmd_file);
@@ -181,8 +189,7 @@ static int testBridgeDirectCommands() {
     }
 
     // Utiliser un contexte runtime disponible comme contexte generique.
-#if !defined(MIMIR_ENABLE_SCRIPTING_JS) && \
-    !defined(MIMIR_ENABLE_SCRIPTING_CSHARP) && \
+#if !defined(MIMIR_ENABLE_SCRIPTING_JS) && !defined(MIMIR_ENABLE_SCRIPTING_CSHARP) &&              \
     !defined(MIMIR_ENABLE_SCRIPTING_RUST)
     std::cerr << "[SKIP] BridgeTest.Direct: aucun bridge script activé\n";
     {
@@ -192,11 +199,11 @@ static int testBridgeDirectCommands() {
     return 0;
 #else
 #if defined(MIMIR_ENABLE_SCRIPTING_JS)
-    JSContext& ctx = JSContext::getInstance();
+    JSContext &ctx = JSContext::getInstance();
 #elif defined(MIMIR_ENABLE_SCRIPTING_CSHARP)
-    CSharpContext& ctx = CSharpContext::getInstance();
+    CSharpContext &ctx = CSharpContext::getInstance();
 #else
-    RustContext& ctx = RustContext::getInstance();
+    RustContext &ctx = RustContext::getInstance();
 #endif
 
     ctx.resetRuntimeState();
@@ -206,8 +213,10 @@ static int testBridgeDirectCommands() {
     fs::remove(cmd_file, ec);
 
     MIMIR_ASSERT(ok, "processBridgeCommands a retourne false");
-    if (!assertModelCreated(ctx, "bridge direct")) return 1;
-    if (!assertParamsAllocated(ctx, "bridge direct")) return 1;
+    if (!assertModelCreated(ctx, "bridge direct"))
+        return 1;
+    if (!assertParamsAllocated(ctx, "bridge direct"))
+        return 1;
 
     ctx.resetRuntimeState();
     return 0;
@@ -228,14 +237,12 @@ static int testJsBridge() {
         return 0;
     }
 
-    const auto script = writeTempScript("mjs",
-        "Model.create('basic_mlp', {});\n"
-        "Model.allocate_params();\n"
-        "Model.init_weights('he', 0);\n"
-        "Model.total_params();\n"
-    );
+    const auto script = writeTempScript("mjs", "Model.create('basic_mlp', {});\n"
+                                               "Model.allocate_params();\n"
+                                               "Model.init_weights('he', 0);\n"
+                                               "Model.total_params();\n");
 
-    JSContext& ctx = JSContext::getInstance();
+    JSContext &ctx = JSContext::getInstance();
     ctx.resetRuntimeState();
 
     JSScripting js;
@@ -247,17 +254,19 @@ static int testJsBridge() {
     fs::remove(script, ec);
 
     MIMIR_ASSERT(ok, "JS bridge script a echoue");
-    if (!assertModelCreated(ctx, "JS bridge")) return 1;
-    if (!assertParamsAllocated(ctx, "JS bridge")) return 1;
+    if (!assertModelCreated(ctx, "JS bridge"))
+        return 1;
+    if (!assertParamsAllocated(ctx, "JS bridge"))
+        return 1;
 
-    const auto artifacts = fs::temp_directory_path() /
-        ("mimir js artifacts_" + std::to_string(currentPid()));
+    const auto artifacts =
+        fs::temp_directory_path() / ("mimir js artifacts_" + std::to_string(currentPid()));
     fs::create_directories(artifacts / "dataset");
     {
         std::ofstream image(artifacts / "dataset" / "sample.ppm", std::ios::binary);
         image << "P6\n2 1\n255\n";
         const unsigned char pixels[] = {255, 0, 0, 0, 255, 0};
-        image.write(reinterpret_cast<const char*>(pixels), sizeof(pixels));
+        image.write(reinterpret_cast<const char *>(pixels), sizeof(pixels));
         std::ofstream text(artifacts / "dataset" / "sample.txt");
         text << "bonjour monde";
     }
@@ -267,16 +276,20 @@ static int testJsBridge() {
     const auto readonly_script = readonly_dir / "source.mjs";
     {
         std::ofstream source(readonly_script);
-        source << "#!/usr/bin/env node\n"
-                  "import {fileURLToPath} from 'node:url';\n"
-                  "if (fileURLToPath(import.meta.url) !== process.argv[1]) throw new Error('identity');\n"
-                  "if (Mimir.Model.total_params() <= 0) throw new Error('API unavailable');\n";
+        source
+            << "#!/usr/bin/env node\n"
+               "import {fileURLToPath} from 'node:url';\n"
+               "if (fileURLToPath(import.meta.url) !== process.argv[1]) throw new Error('identity');\n"
+               "if (Mimir.Model.total_params() <= 0) throw new Error('API unavailable');\n";
     }
     {
         struct RestorePermissions {
             fs::path path;
             fs::perms original;
-            ~RestorePermissions() { std::error_code ec; fs::permissions(path, original, ec); }
+            ~RestorePermissions() {
+                std::error_code ec;
+                fs::permissions(path, original, ec);
+            }
         } permissions{readonly_dir, fs::status(readonly_dir).permissions()};
         fs::permissions(readonly_dir, fs::perms::owner_read | fs::perms::owner_exec);
         js.setArgs(readonly_script.string(), {});
@@ -285,20 +298,21 @@ static int testJsBridge() {
     {
         const auto commonjs = artifacts / "source.cjs";
         std::ofstream source(commonjs);
-        source << "const fs = require('node:fs');\n"
-                  "if (__filename !== process.argv[1] || typeof fs.readFileSync !== 'function') throw new Error('CommonJS');\n"
-                  "if (Model.total_params() <= 0) throw new Error('API unavailable');\n";
+        source
+            << "const fs = require('node:fs');\n"
+               "if (__filename !== process.argv[1] || typeof fs.readFileSync !== 'function') throw new Error('CommonJS');\n"
+               "if (Model.total_params() <= 0) throw new Error('API unavailable');\n";
         source.close();
         js.setArgs(commonjs.string(), {});
         MIMIR_ASSERT(js.loadScript(commonjs.string()), "CommonJS source failed");
     }
     // Exercise live results, the entire registered surface, closures, tuples,
     // exceptions and state persistence across executeScript calls.
-    auto& lua_ctx = LuaContext::getInstance();
+    auto &lua_ctx = LuaContext::getInstance();
     const auto original_lua_model = lua_ctx.currentModel;
     struct RestoreContexts {
-        JSContext& js;
-        LuaContext& lua;
+        JSContext &js;
+        LuaContext &lua;
         std::shared_ptr<Model> original_model;
         ~RestoreContexts() {
             js.resetRuntimeState();
@@ -307,9 +321,13 @@ static int testJsBridge() {
     } restore_contexts{ctx, lua_ctx, original_lua_model};
     lua_ctx.currentModel = ctx.currentModel;
     const auto saved_lua_model = lua_ctx.currentModel;
-    { std::ofstream dependency(artifacts / "dependency.mjs"); dependency << "export const value = 42;\n"; }
+    {
+        std::ofstream dependency(artifacts / "dependency.mjs");
+        dependency << "export const value = 42;\n";
+    }
     js.setArgs((artifacts / "main.mjs").string(), {"argument with spaces", "é漢字"});
-    js.setSystemConfig(json{{"marker", 42}, {"artifacts", artifacts.string()}}, "/tmp/conf.json", "/tmp");
+    js.setSystemConfig(json{{"marker", 42}, {"artifacts", artifacts.string()}}, "/tmp/conf.json",
+                       "/tmp");
     MIMIR_ASSERT(js.executeScript(R"JS(
       import fs from 'node:fs';
       import { value } from './dependency.mjs';
@@ -385,7 +403,8 @@ static int testJsBridge() {
       check(read_json(CONF.artifacts + '/data.json').large.length === 90000, 'large UTF-8 frames');
       check(typeof Viz.backend() === 'string', 'Viz backend');
       console.log('[PASS] JS synchronous surface');
-    )JS"), "JS synchronous surface failed");
+    )JS"),
+                 "JS synchronous surface failed");
     {
         std::ifstream file(artifacts / "data.json");
         json stored;
@@ -394,10 +413,14 @@ static int testJsBridge() {
         const auto actual = stored.at("integralFloat").get<std::vector<float>>();
         MIMIR_ASSERT(actual.size() == reference.size(), "JS/native forward shape mismatch");
         for (size_t i = 0; i < actual.size(); ++i)
-            MIMIR_ASSERT(std::abs(actual[i] - reference[i]) < 1e-6f, "JS/native floating input mismatch");
+            MIMIR_ASSERT(std::abs(actual[i] - reference[i]) < 1e-6f,
+                         "JS/native floating input mismatch");
     }
-    MIMIR_ASSERT(ctx.currentTokenizer != nullptr, "JS tokenizer state lost before model replacement");
-    MIMIR_ASSERT(js.executeScript("if (Tokenizer.vocab_size() <= 0) throw new Error('lost state');"), "JS state persistence");
+    MIMIR_ASSERT(ctx.currentTokenizer != nullptr,
+                 "JS tokenizer state lost before model replacement");
+    MIMIR_ASSERT(
+        js.executeScript("if (Tokenizer.vocab_size() <= 0) throw new Error('lost state');"),
+        "JS state persistence");
     MIMIR_ASSERT(js.executeScript(R"JS(
       import fs from 'node:fs';
       Model.create_empty('js_onnx', {dtype: 'float32'});
@@ -431,21 +454,27 @@ static int testJsBridge() {
         throw new Error('ONNX predictions changed after load');
       write_json(CONF.artifacts + '/onnx.json', {expected, actual});
       console.log('[PASS] JS ONNX native round trip and errors');
-    )JS"), "JS ONNX round trip failed");
+    )JS"),
+                 "JS ONNX round trip failed");
     {
         std::ifstream file(artifacts / "onnx.json");
         json stored;
         file >> stored;
-        const auto reference = ctx.currentModel->forwardPass(std::vector<float>{1, 2, 3, 3, 2, 1}, false);
+        const auto reference =
+            ctx.currentModel->forwardPass(std::vector<float>{1, 2, 3, 3, 2, 1}, false);
         const auto actual = stored.at("actual").get<std::vector<float>>();
         MIMIR_ASSERT(actual.size() == reference.size(), "JS ONNX/native shape mismatch");
         for (size_t i = 0; i < actual.size(); ++i)
-            MIMIR_ASSERT(std::abs(actual[i] - reference[i]) < 1e-6f, "JS ONNX/native prediction mismatch");
+            MIMIR_ASSERT(std::abs(actual[i] - reference[i]) < 1e-6f,
+                         "JS ONNX/native prediction mismatch");
     }
     MIMIR_ASSERT(lua_ctx.currentModel == saved_lua_model, "Lua state changed by JS");
-    MIMIR_ASSERT(ctx.currentTokenizer == nullptr, "ONNX retained a tokenizer absent from the imported graph");
-    MIMIR_ASSERT(!js.executeScript("throw new Error('intentional JS failure');"), "uncaught JS error accepted");
-    MIMIR_ASSERT(js.executeScript("if (Model.total_params() <= 0) throw new Error('lost model');"), "recovery after failure");
+    MIMIR_ASSERT(ctx.currentTokenizer == nullptr,
+                 "ONNX retained a tokenizer absent from the imported graph");
+    MIMIR_ASSERT(!js.executeScript("throw new Error('intentional JS failure');"),
+                 "uncaught JS error accepted");
+    MIMIR_ASSERT(js.executeScript("if (Model.total_params() <= 0) throw new Error('lost model');"),
+                 "recovery after failure");
     lua_ctx.currentModel = original_lua_model;
     fs::remove_all(artifacts);
     ctx.resetRuntimeState();
@@ -467,14 +496,12 @@ static int testCSharpBridge() {
         return 0;
     }
 
-    const auto script = writeTempScript("csx",
-        "Model.create(\"basic_mlp\");\n"
-        "Model.allocate_params();\n"
-        "Model.init_weights(\"he\", 0);\n"
-        "long p = (long)Model.total_params();\n"
-    );
+    const auto script = writeTempScript("csx", "Model.create(\"basic_mlp\");\n"
+                                               "Model.allocate_params();\n"
+                                               "Model.init_weights(\"he\", 0);\n"
+                                               "long p = (long)Model.total_params();\n");
 
-    CSharpContext& ctx = CSharpContext::getInstance();
+    CSharpContext &ctx = CSharpContext::getInstance();
     ctx.resetRuntimeState();
 
     CSharpScripting cs;
@@ -486,8 +513,10 @@ static int testCSharpBridge() {
     fs::remove(script, ec);
 
     MIMIR_ASSERT(ok, "C# bridge script a echoue");
-    if (!assertModelCreated(ctx, "CSharp bridge")) return 1;
-    if (!assertParamsAllocated(ctx, "CSharp bridge")) return 1;
+    if (!assertModelCreated(ctx, "CSharp bridge"))
+        return 1;
+    if (!assertParamsAllocated(ctx, "CSharp bridge"))
+        return 1;
 
     ctx.resetRuntimeState();
     return 0;
@@ -508,14 +537,12 @@ static int testRustBridge() {
         return 0;
     }
 
-    const auto script = writeTempScript("rs",
-        "Model::create(&[\"basic_mlp\".into()])?;\n"
-        "Model::allocate_params(&[])?;\n"
-        "Model::init_weights(&[\"he\".into(), 0.into()])?;\n"
-        "let _p = Model::total_params(&[])?;\n"
-    );
+    const auto script = writeTempScript("rs", "Model::create(&[\"basic_mlp\".into()])?;\n"
+                                              "Model::allocate_params(&[])?;\n"
+                                              "Model::init_weights(&[\"he\".into(), 0.into()])?;\n"
+                                              "let _p = Model::total_params(&[])?;\n");
 
-    RustContext& ctx = RustContext::getInstance();
+    RustContext &ctx = RustContext::getInstance();
     ctx.resetRuntimeState();
 
     RustScripting rs;
@@ -527,8 +554,10 @@ static int testRustBridge() {
     fs::remove(script, ec);
 
     MIMIR_ASSERT(ok, "Rust bridge script a echoue");
-    if (!assertModelCreated(ctx, "Rust bridge")) return 1;
-    if (!assertParamsAllocated(ctx, "Rust bridge")) return 1;
+    if (!assertModelCreated(ctx, "Rust bridge"))
+        return 1;
+    if (!assertParamsAllocated(ctx, "Rust bridge"))
+        return 1;
 
     ctx.resetRuntimeState();
     return 0;
@@ -540,8 +569,8 @@ static int testRustBridge() {
 // ---------------------------------------------------------------------------
 
 static int testBridgeCreateWithConfig() {
-    const auto cmd_file = fs::temp_directory_path() /
-                          ("mimir_test_cfg_" + std::to_string(currentPid()) + ".cmd");
+    const auto cmd_file =
+        fs::temp_directory_path() / ("mimir_test_cfg_" + std::to_string(currentPid()) + ".cmd");
     {
         std::ofstream f(cmd_file);
         // Config minimale valide pour basic_mlp
@@ -549,8 +578,7 @@ static int testBridgeCreateWithConfig() {
         f << "Model.allocate_params\n";
     }
 
-#if !defined(MIMIR_ENABLE_SCRIPTING_JS) && \
-    !defined(MIMIR_ENABLE_SCRIPTING_CSHARP) && \
+#if !defined(MIMIR_ENABLE_SCRIPTING_JS) && !defined(MIMIR_ENABLE_SCRIPTING_CSHARP) &&              \
     !defined(MIMIR_ENABLE_SCRIPTING_RUST)
     std::cerr << "[SKIP] BridgeTest.CreateWithConfig: aucun bridge script activé\n";
     {
@@ -560,11 +588,11 @@ static int testBridgeCreateWithConfig() {
     return 0;
 #else
 #if defined(MIMIR_ENABLE_SCRIPTING_JS)
-    JSContext& ctx = JSContext::getInstance();
+    JSContext &ctx = JSContext::getInstance();
 #elif defined(MIMIR_ENABLE_SCRIPTING_CSHARP)
-    CSharpContext& ctx = CSharpContext::getInstance();
+    CSharpContext &ctx = CSharpContext::getInstance();
 #else
-    RustContext& ctx = RustContext::getInstance();
+    RustContext &ctx = RustContext::getInstance();
 #endif
 
     ctx.resetRuntimeState();
@@ -574,7 +602,8 @@ static int testBridgeCreateWithConfig() {
     fs::remove(cmd_file, ec);
 
     MIMIR_ASSERT(ok, "bridge create+cfg a echoue");
-    if (!assertModelCreated(ctx, "bridge create+cfg")) return 1;
+    if (!assertModelCreated(ctx, "bridge create+cfg"))
+        return 1;
 
     ctx.resetRuntimeState();
     return 0;

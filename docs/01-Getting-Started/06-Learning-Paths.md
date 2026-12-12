@@ -44,7 +44,7 @@ Depuis la racine du dépôt, avec le binaire compilé :
 
 ```bash
 ./run_mimir.sh --help
-./run_mimir.sh --lua scripts/tools/inspect_architectures.lua -- --show-archs
+./run_mimir.sh --lua scripts/lua/tools/inspect_architectures.lua -- --show-archs
 ```
 
 Écrivez ensuite [votre script Lua avec un entraînement synthétique](../08-Tuto/03-Tuto-Coder-Script.md),
@@ -176,7 +176,7 @@ port GPU ; chaque atelier indique la preuve supplémentaire à produire.
 | Quelles architectures existent ? | `src/Models/Registry/ModelArchitectures.cpp` |
 | Qui définit le graphe ? | La classe dérivée sous `src/Models/`, ou les modules JS construits en graphe natif par `Mimir.nn` |
 | Quelle API de script est disponible ? | `src/scriptings/Lua/luaScripting/` et `ide/lua/mimir-api.lua` |
-| Comment sont lus les arguments ? | `scripts/modules/args.lua` et global standard `arg` |
+| Comment sont lus les arguments ? | `scripts/lua/modules/args.lua` et global standard `arg` |
 | Quel runtime exécute une couche ? | `src/runtimes/RuntimeRouter.cpp` et les traces du run |
 | Où sont les calculs CPU ? | `src/runtimes/cpu/RuntimeLayerDispatch.hpp` et ses kernels |
 | Comment sont restaurés les poids ? | `src/Serialization/` et le résolveur du script |

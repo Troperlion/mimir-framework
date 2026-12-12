@@ -63,7 +63,7 @@ Accessible globalement dans tous les scripts Lua :
 ```
 
 ### 2. Test Complet
-**Fichier** : `scripts/tests/test_flux_complete.lua`
+**Fichier** : `scripts/lua/tests/test_flux_complete.lua`
 
 Ce script est un artefact historique : il détecte l'absence de `Mimir.FluxModel` dans l'API Lua v2.3 et fait un **skip propre**.
 
@@ -75,7 +75,7 @@ Ce script est un artefact historique : il détecte l'absence de `Mimir.FluxModel
 |---------|---------------|-----------------|
 | `src/LuaScripting.hpp` | Déclarations fonctions | +4 |
 | `src/LuaScripting.cpp` | Implémentations + table MemoryGuard | +45 |
-| `scripts/tests/test_flux_complete.lua` | Test legacy (skip si FluxModel absent) | - |
+| `scripts/lua/tests/test_flux_complete.lua` | Test legacy (skip si FluxModel absent) | - |
 | `scripts/demos/demo_10gb_limit.lua` | Démo limite mémoire | - |
 
 ### Compilation
@@ -307,7 +307,7 @@ Le système de limitation RAM à 10 Go est maintenant :
 
 **Commencer maintenant** :
 ```bash
-./bin/mimir --lua scripts/demo_10gb_limit.lua
+./bin/mimir --lua scripts/lua/demo_10gb_limit.lua
 ```
 
 ---

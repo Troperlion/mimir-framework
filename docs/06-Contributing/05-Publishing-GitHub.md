@@ -39,9 +39,9 @@ privé ne l'est pas.
 
 ```bash
 jq empty configs/*.json
-./scripts/tools/verify_api_sync.sh
-./scripts/tools/verify_docs.py
-python3 scripts/tests/test_verify_docs.py
+./scripts/bash/tools/verify_api_sync.sh
+./scripts/python/tools/verify_docs.py
+python3 scripts/python/tests/test_verify_docs.py
 cmake --build build -j"$(nproc)"
 ctest --test-dir build --output-on-failure
 ```

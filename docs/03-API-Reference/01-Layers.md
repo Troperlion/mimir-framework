@@ -262,7 +262,7 @@ model.backwardPass({1.f, 1.f});
 Les contrats runtime, gradients et limites numériques sont détaillés dans
 [Layers et opérations](../04-Architecture-Internals/14-Layers-And-Ops.md#primitives-issues-de-létude-primer).
 L'accès aux nouvelles primitives ne modifie pas automatiquement les architectures
-existantes. `scripts/tests/test_primer_ops.lua` exerce les bindings internes
+existantes. `scripts/lua/tests/test_primer_ops.lua` exerce les bindings internes
 utilisés par les tests et l'import MPK ; il ne constitue pas un modèle de
 définition d'architecture depuis Lua. MPK reste expérimental et partiel pour
 la production.

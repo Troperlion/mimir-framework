@@ -9,25 +9,25 @@ BasicMLPModel::BasicMLPModel() {
     setHasEncoder(false);
 }
 
-void BasicMLPModel::buildFromConfig(const Config& cfg) {
+void BasicMLPModel::buildFromConfig(const Config &cfg) {
     cfg_ = cfg;
     buildInto(*this, cfg_);
 }
 
-BasicMLPModel::StepStats BasicMLPModel::trainStep(const std::vector<float>& input,
-                                                  const std::vector<float>& target,
-                                                  Optimizer& opt,
+BasicMLPModel::StepStats BasicMLPModel::trainStep(const std::vector<float> &input,
+                                                  const std::vector<float> &target, Optimizer &opt,
                                                   float learning_rate) {
     if (layers.empty()) {
         throw std::runtime_error("BasicMLPModel::trainStep: model not built");
     }
     if (layer_weight_blocks.empty()) {
-        throw std::runtime_error("BasicMLPModel::trainStep: weights not allocated (call allocateParams/initWeights)");
+        throw std::runtime_error(
+            "BasicMLPModel::trainStep: weights not allocated (call allocateParams/initWeights)");
     }
 
     zeroGradients();
 
-    const std::vector<float>& prediction = forwardPassView(input, true);
+    const std::vector<float> &prediction = forwardPassView(input, true);
 
     StepStats stats;
     stats.loss = computeLoss(prediction, target, "mse");
@@ -38,11 +38,12 @@ BasicMLPModel::StepStats BasicMLPModel::trainStep(const std::vector<float>& inpu
 
     double sum_sq = 0.0;
     float max_abs = 0.0f;
-    for (const auto& layer : layers) {
+    for (const auto &layer : layers) {
         for (float g : layer.grad_weights) {
             sum_sq += static_cast<double>(g) * static_cast<double>(g);
             const float a = std::abs(g);
-            if (a > max_abs) max_abs = a;
+            if (a > max_abs)
+                max_abs = a;
         }
     }
     stats.grad_norm = static_cast<float>(std::sqrt(sum_sq));
@@ -52,15 +53,16 @@ BasicMLPModel::StepStats BasicMLPModel::trainStep(const std::vector<float>& inpu
     return stats;
 }
 
-std::optional<Model::TrainStepResult> BasicMLPModel::trainStep(const TrainStepRequest& request) {
+std::optional<Model::TrainStepResult> BasicMLPModel::trainStep(const TrainStepRequest &request) {
     if (request.optimizer == nullptr || request.target == nullptr) {
         return std::nullopt;
     }
 
-    const std::vector<float>* input = nullptr;
+    const std::vector<float> *input = nullptr;
     if (const auto it = request.float_inputs.find("__input__"); it != request.float_inputs.end()) {
         input = it->second;
-    } else if (const auto it = request.float_inputs.find("input"); it != request.float_inputs.end()) {
+    } else if (const auto it = request.float_inputs.find("input");
+               it != request.float_inputs.end()) {
         input = it->second;
     }
     if (input == nullptr) {
@@ -68,7 +70,8 @@ std::optional<Model::TrainStepResult> BasicMLPModel::trainStep(const TrainStepRe
     }
 
     if (request.mode == TrainStepMode::Optimize) {
-        const StepStats stats = trainStep(*input, *request.target, *request.optimizer, request.learning_rate);
+        const StepStats stats =
+            trainStep(*input, *request.target, *request.optimizer, request.learning_rate);
         TrainStepResult result;
         result.loss = stats.loss;
         result.grad_norm = stats.grad_norm;
@@ -81,10 +84,11 @@ std::optional<Model::TrainStepResult> BasicMLPModel::trainStep(const TrainStepRe
         throw std::runtime_error("BasicMLPModel::trainStep: model not built");
     }
     if (layer_weight_blocks.empty()) {
-        throw std::runtime_error("BasicMLPModel::trainStep: weights not allocated (call allocateParams/initWeights)");
+        throw std::runtime_error(
+            "BasicMLPModel::trainStep: weights not allocated (call allocateParams/initWeights)");
     }
 
-    const std::vector<float>& prediction = forwardPassView(*input, true);
+    const std::vector<float> &prediction = forwardPassView(*input, true);
     TrainStepResult result;
     result.loss = computeLoss(prediction, *request.target, "mse");
     result.metrics["mse"] = result.loss;
@@ -92,12 +96,13 @@ std::optional<Model::TrainStepResult> BasicMLPModel::trainStep(const TrainStepRe
     static thread_local std::vector<float> loss_grad;
     computeLossGradientInto(prediction, *request.target, loss_grad, "mse");
     if (request.grad_scale != 1.0f) {
-        for (float& gradient : loss_grad) gradient *= request.grad_scale;
+        for (float &gradient : loss_grad)
+            gradient *= request.grad_scale;
     }
     backwardPass(loss_grad);
 
     double sum_sq = 0.0;
-    for (const auto& layer : layers) {
+    for (const auto &layer : layers) {
         for (float gradient : layer.grad_weights) {
             sum_sq += static_cast<double>(gradient) * static_cast<double>(gradient);
             result.grad_max_abs = std::max(result.grad_max_abs, std::abs(gradient));
@@ -107,7 +112,7 @@ std::optional<Model::TrainStepResult> BasicMLPModel::trainStep(const TrainStepRe
     return result;
 }
 
-void BasicMLPModel::buildInto(Model& model, const Config& cfg) {
+void BasicMLPModel::buildInto(Model &model, const Config &cfg) {
     model.getMutableLayers().clear();
     model.setModelName("BasicMLPModel");
     model.modelConfig["type"] = "basic_mlp";
@@ -127,7 +132,7 @@ void BasicMLPModel::buildInto(Model& model, const Config& cfg) {
 
     // Routing input: __input__ -> basic/in
     model.push("basic_mlp/raw_in", "Identity", 0);
-    if (auto* L = model.getLayerByName("basic_mlp/raw_in")) {
+    if (auto *L = model.getLayerByName("basic_mlp/raw_in")) {
         L->inputs = {"__input__"};
         L->output = "basic_mlp/in";
     }
@@ -140,8 +145,10 @@ void BasicMLPModel::buildInto(Model& model, const Config& cfg) {
         const std::string h = "basic_mlp/h" + std::to_string(i + 1);
         const std::string act = h + "_act";
 
-        model.push(fc, "Linear", static_cast<size_t>(cur_dim) * static_cast<size_t>(hidden) + static_cast<size_t>(hidden));
-        if (auto* L = model.getLayerByName(fc)) {
+        model.push(fc, "Linear",
+                   static_cast<size_t>(cur_dim) * static_cast<size_t>(hidden) +
+                       static_cast<size_t>(hidden));
+        if (auto *L = model.getLayerByName(fc)) {
             L->inputs = {cur_tensor};
             L->output = h;
             L->in_features = cur_dim;
@@ -150,7 +157,7 @@ void BasicMLPModel::buildInto(Model& model, const Config& cfg) {
         }
 
         model.push(fc + "/gelu", "GELU", 0);
-        if (auto* L = model.getLayerByName(fc + "/gelu")) {
+        if (auto *L = model.getLayerByName(fc + "/gelu")) {
             L->inputs = {h};
             L->output = act;
         }
@@ -159,7 +166,7 @@ void BasicMLPModel::buildInto(Model& model, const Config& cfg) {
             const std::string dn = fc + "/drop";
             const std::string dout = act + "_drop";
             model.push(dn, "Dropout", 0);
-            if (auto* L = model.getLayerByName(dn)) {
+            if (auto *L = model.getLayerByName(dn)) {
                 L->inputs = {act};
                 L->output = dout;
                 L->dropout_p = drop;
@@ -172,8 +179,10 @@ void BasicMLPModel::buildInto(Model& model, const Config& cfg) {
         cur_dim = hidden;
     }
 
-    model.push("basic_mlp/out", "Linear", static_cast<size_t>(cur_dim) * static_cast<size_t>(out_dim) + static_cast<size_t>(out_dim));
-    if (auto* L = model.getLayerByName("basic_mlp/out")) {
+    model.push("basic_mlp/out", "Linear",
+               static_cast<size_t>(cur_dim) * static_cast<size_t>(out_dim) +
+                   static_cast<size_t>(out_dim));
+    if (auto *L = model.getLayerByName("basic_mlp/out")) {
         L->inputs = {cur_tensor};
         L->output = "x";
         L->in_features = cur_dim;

@@ -1,5 +1,5 @@
 #!/usr/bin/env lua5.3
-local Help = dofile(ROOTWORK.."/scripts/modules/help_cli.lua")
+local Help = dofile(ROOTWORK.."/scripts/lua/modules/help_cli.lua")
 Help.auto_exit_help()
 
 -- ============================================================================
@@ -217,6 +217,6 @@ log("")
 log("📚 Pour plus d'infos:")
 log("   • docs/MULTI_INPUT_SUPPORT.md - Guide complet")
 log("   • examples/residual_block_demo.lua - Démo exécutable")
-log("   • scripts/tests/test_branches.lua - Tests fonctionnels")
+log("   • scripts/lua/tests/test_mpk_dynamic_graph.lua - Tests fonctionnels")
 log("")
 log("════════════════════════════════════════════════════════════════════")

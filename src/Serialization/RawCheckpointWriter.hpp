@@ -31,27 +31,23 @@ using json = nlohmann::json;
  *     encoder.json
  */
 class RawCheckpointWriter {
-public:
+  public:
     RawCheckpointWriter();
     ~RawCheckpointWriter();
-    
+
     /**
      * Save model to raw checkpoint format.
      */
-    bool save(
-        Model& model,
-        const std::string& path,
-        const SaveOptions& options,
-        std::string* error = nullptr,
-        const std::function<void(const std::string&)>& before_publish = {}
-    );
-    
-private:
+    bool save(Model &model, const std::string &path, const SaveOptions &options,
+              std::string *error = nullptr,
+              const std::function<void(const std::string &)> &before_publish = {});
+
+  private:
     struct TensorData {
         std::string name;
         DType dtype;
         std::vector<size_t> shape;
-        const void* data_ptr;
+        const void *data_ptr;
         size_t byte_size;
     };
 
@@ -62,79 +58,52 @@ private:
 
     // Owned FP64 payloads for float tensors when saving as Float64.
     std::vector<std::vector<double>> owned_f64_buffers_;
-    
+
     /**
      * Create checkpoint directory structure.
      */
-    bool create_structure(const std::string& root, std::string* error);
-    
+    bool create_structure(const std::string &root, std::string *error);
+
     /**
      * Collect tensors from model.
      */
-    std::vector<TensorData> collect_tensors(
-        Model& model,
-        const SaveOptions& options
-    );
-    
+    std::vector<TensorData> collect_tensors(Model &model, const SaveOptions &options);
+
     /**
      * Save tensor to .bin and .json files.
      */
-    bool save_tensor(
-        const std::string& root,
-        const TensorData& tensor,
-        std::string* error
-    );
-    
+    bool save_tensor(const std::string &root, const TensorData &tensor, std::string *error);
+
     /**
      * Save model architecture.
      */
-    bool save_architecture(
-        const std::string& root,
-        Model& model,
-        std::string* error
-    );
+    bool save_architecture(const std::string &root, Model &model, std::string *error);
 
     /**
      * Save training state (optimizer).
      */
-    bool save_training(
-        const std::string& root,
-        Model& model,
-        std::string* error
-    );
-    
+    bool save_training(const std::string &root, Model &model, std::string *error);
+
     /**
      * Save tokenizer.
      */
-    bool save_tokenizer(
-        const std::string& root,
-        Model& model,
-        std::string* error
-    );
-    
+    bool save_tokenizer(const std::string &root, Model &model, std::string *error);
+
     /**
      * Save encoder.
      */
-    bool save_encoder(
-        const std::string& root,
-        Model& model,
-        std::string* error
-    );
-    
+    bool save_encoder(const std::string &root, Model &model, std::string *error);
+
     /**
      * Create manifest.json.
      */
-    bool save_manifest(
-        const std::string& root,
-        const std::vector<TensorData>& tensors,
-        const SaveOptions& options,
-        std::string* error
-    );
-    
+    bool save_manifest(const std::string &root, const std::vector<TensorData> &tensors,
+                       const SaveOptions &options, std::string *error);
+
     /**
      * Calculate checksum (xxhash64 or sha256).
      */
-    std::string calculate_checksum(const void* data, size_t size);
+    std::string calculate_checksum(const void *data, size_t size);
 };
 
 } // namespace Serialization

@@ -1,6 +1,6 @@
 #pragma once
 namespace mimir::viz::web {
-inline constexpr const char* renderer = R"JS(
+inline constexpr const char *renderer = R"JS(
 // Native Canvas2D renderer: the server sends geometry and image assets, never UI screenshots.
 window.renderVizScene=async function(canvas,scene){
  const ctx=canvas.getContext('2d');

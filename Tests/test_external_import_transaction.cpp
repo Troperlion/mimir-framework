@@ -33,13 +33,13 @@ int main() {
     model.setModelName("existing-native-model");
     model.modelConfig = {{"type", "existing"}, {"sentinel", 42}};
     model.push("existing/linear", "Linear", 8);
-    auto& linear = model.getMutableLayers()[0];
+    auto &linear = model.getMutableLayers()[0];
     linear.in_features = 3;
     linear.out_features = 2;
     linear.use_bias = true;
     model.push("existing/relu", "ReLU", 0);
     model.allocateParams();
-    auto& original = model.getMutableLayers()[0];
+    auto &original = model.getMutableLayers()[0];
     for (size_t i = 0; i < original.getWeightsSize(); ++i)
         original.getWeights()[i] = static_cast<float>(i + 1) * .125f;
     original.grad_weights.assign(8, .37f);
@@ -48,10 +48,10 @@ int main() {
     const auto expected = model.forwardPass(input, true);
     const auto old_config = model.modelConfig;
     const auto old_name = model.getModelName();
-    const auto* old_layers = model.getLayers().data();
-    const auto* old_block = model.getLayers()[0].weight_block;
-    const auto* old_values = model.getLayers()[0].getWeights();
-    const auto* old_block_vector = model.layer_weight_blocks.data();
+    const auto *old_layers = model.getLayers().data();
+    const auto *old_block = model.getLayers()[0].weight_block;
+    const auto *old_values = model.getLayers()[0].getWeights();
+    const auto *old_block_vector = model.layer_weight_blocks.data();
     const auto old_gradients = model.getLayers()[0].grad_weights;
     const auto old_bias_gradients = model.getLayers()[0].grad_bias;
     const std::vector<float> old_weights(old_values, old_values + 8);
@@ -100,7 +100,8 @@ int main() {
             CheckpointLoadTransaction::replaceTopology(model, importedLayers());
             model.allocateParams();
             throw std::runtime_error("late tensor failure");
-        } catch (const std::runtime_error&) {}
+        } catch (const std::runtime_error &) {
+        }
     }
     TASSERT_TRUE(model.getLayers().data() == old_layers);
     TASSERT_TRUE(model.layer_weight_blocks.data() == old_block_vector);
@@ -119,6 +120,8 @@ int main() {
     TASSERT_TRUE(model.getLayers().size() == 3);
     const auto result = model.forwardPass(std::vector<float>{1, 2, 3, 4}, false);
     TASSERT_TRUE(result.size() == 3);
-    for (const float value : result) TASSERT_TRUE(std::isfinite(value));
-    std::cout << "EXTERNAL_IMPORT_TRANSACTION_OK topology blocks gradients cached-forward nested rollback commit\n";
+    for (const float value : result)
+        TASSERT_TRUE(std::isfinite(value));
+    std::cout
+        << "EXTERNAL_IMPORT_TRANSACTION_OK topology blocks gradients cached-forward nested rollback commit\n";
 }

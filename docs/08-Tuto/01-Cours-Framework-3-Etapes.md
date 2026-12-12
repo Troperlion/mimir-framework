@@ -36,7 +36,7 @@ comprendre la différence entre son architecture et sa configuration de run.
 ### 1. Examiner le registre
 
 ```bash
-./bin/mimir --lua scripts/tools/inspect_architectures.lua -- -a
+./bin/mimir --lua scripts/lua/tools/inspect_architectures.lua -- -a
 ```
 
 Retrouvez `basic_mlp`. Son nom correspond à une factory C++ qui crée
@@ -46,7 +46,7 @@ partielles ou expérimentales : l'inventaire n'est pas une garantie de maturité
 ### 2. Configurer une instance sans dataset
 
 ```bash
-./bin/mimir --lua scripts/templates/template_pipeline_args.lua -- \
+./bin/mimir --lua scripts/lua/templates/template_pipeline_args.lua -- \
   --from-registry --arch basic_mlp --no-train \
   --override input_dim=4 --override hidden_dim=8 --override output_dim=2
 ```
@@ -77,12 +77,12 @@ entraînement réel demande en plus de la simple construction du modèle.
 ### 1. Sauvegarder un petit modèle natif
 
 ```bash
-./bin/mimir --lua scripts/templates/template_pipeline_args.lua -- \
+./bin/mimir --lua scripts/lua/templates/template_pipeline_args.lua -- \
   --from-registry --arch basic_mlp --no-train \
   --override input_dim=4 --override hidden_dim=8 --override output_dim=2 \
   --seed 42 --save /tmp/mimir_course_basic_mlp.safetensors
 
-./bin/mimir --lua scripts/tools/analyze_model.lua -- \
+./bin/mimir --lua scripts/lua/tools/analyze_model.lua -- \
   --in /tmp/mimir_course_basic_mlp.safetensors
 ```
 

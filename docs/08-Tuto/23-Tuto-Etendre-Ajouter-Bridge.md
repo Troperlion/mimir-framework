@@ -160,8 +160,8 @@ façades typées doivent aussi suivre : ajoutez la documentation/signature dans
 `ide/lua/mimir-api.lua`, puis utilisez le générateur avec le binaire modifié :
 
 ```bash
-python3 scripts/tools/generate_ide_helpers.py --binary ./bin/mimir
-python3 scripts/tools/generate_ide_helpers.py --binary ./bin/mimir --check
+python3 scripts/python/tools/generate_ide_helpers.py --binary ./bin/mimir
+python3 scripts/python/tools/generate_ide_helpers.py --binary ./bin/mimir --check
 ctest --test-dir build --output-on-failure -R 'LuaTest.ApiBasics|BridgeTest.API|BridgeTest.IDEHelpers'
 ```
 

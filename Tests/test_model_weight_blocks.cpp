@@ -5,29 +5,27 @@
 #include <cstddef>
 
 int main() {
-    json cfg = {
-        {"input_dim", 4},
-        {"hidden_dim", 8},
-        {"output_dim", 2},
-        {"hidden_layers", 2},
-        {"dropout", 0.0}
-    };
+    json cfg = {{"input_dim", 4},
+                {"hidden_dim", 8},
+                {"output_dim", 2},
+                {"hidden_layers", 2},
+                {"dropout", 0.0}};
 
     auto model = ModelArchitectures::create("basic_mlp", cfg);
     TASSERT_TRUE(model != nullptr);
 
     // Basic invariants before allocation.
-    const auto& layers0 = model->getLayers();
+    const auto &layers0 = model->getLayers();
     TASSERT_TRUE(!layers0.empty());
     TASSERT_TRUE(model->totalParamCount() > 0);
 
     model->allocateParams();
 
-    const auto& layers = model->getLayers();
+    const auto &layers = model->getLayers();
     size_t sum_params = 0;
     size_t sum_blocks = 0;
 
-    for (const auto& L : layers) {
+    for (const auto &L : layers) {
         sum_params += L.params_count;
         if (L.params_count > 0) {
             TASSERT_TRUE(L.weight_block != nullptr);

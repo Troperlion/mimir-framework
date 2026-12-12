@@ -1,7 +1,5 @@
 # Static native GPU providers
 
-> **Publication status:** this document specifies the locally implemented provider bridge. Its new source/header files and CMake integration are not included in this documentation-only publication.
-
 The firmware may link developer-provided GPU runtimes as static archives.
 This path implements the framework's `AbstractRuntime` interface directly;
 it does not load an OS Vulkan/OpenCL/CUDA/ROCm library or emulate a GPU with CPU
@@ -16,7 +14,7 @@ Each selected API requires this corresponding factory symbol:
 | CUDA | `extern "C" AbstractRuntime *mimir_baremetal_cuda_runtime_v1()` | `MIMIR_BAREMETAL_DRIVER_CUDA_LIBRARIES` |
 | ROCm | `extern "C" AbstractRuntime *mimir_baremetal_rocm_runtime_v1()` | `MIMIR_BAREMETAL_DRIVER_ROCM_LIBRARIES` |
 
-Include `StaticDrivers.hpp` (`src/runtimes/baremetal/StaticDrivers.hpp`, source locale non publiée) when building the provider.
+Include [`StaticDrivers.hpp`](StaticDrivers.hpp) when building the provider.
 The factory returns a process-lifetime object owned by the archive. Mímir calls
 its `initialize`, `shutdown`, capability and execution methods, but never
 deletes it. Initialization must copy the supplied configuration into

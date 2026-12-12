@@ -1,12 +1,12 @@
 # Métriques des rapports `show-graph.lua`
 
-`scripts/tools/show-graph.lua` transforme un ou plusieurs CSV d'entraînement en
+`scripts/lua/tools/show-graph.lua` transforme un ou plusieurs CSV d'entraînement en
 rapport HTML et, avec `--out-text`, en rapport Markdown ou texte brut. Cette page
 définit les métriques affichées par le rapport à partir des producteurs natifs,
 notamment `src/Models/VAETraining.cpp` et les losses du runtime.
 
 ```bash
-./bin/mimir --lua scripts/tools/show-graph.lua \
+./bin/mimir --lua scripts/lua/tools/show-graph.lua \
   --csv checkpoint/run/loss_history.csv \
   --checkpoint checkpoint/run/final --strict-context \
   --out graph_report.html \
@@ -308,6 +308,6 @@ La hauteur d'une barre est le nombre de valeurs affectées à sa classe.
 - `src/Models/VAETraining.cpp` : moments, KL et diagnostics VAE ;
 - `src/runtimes/ops_loss_and_grad.cpp` et `src/runtimes/losses/LossDispatch.cpp` : délégation des losses au runtime ;
 - `src/Model.hpp` : contrat des structures de métriques ;
-- `scripts/tools/show-graph.lua` : filtrage des validations, statistiques,
+- `scripts/lua/tools/show-graph.lua` : filtrage des validations, statistiques,
   corrélations, histogrammes et rendu des rapports ;
 - `src/Visualizer.cpp` et `src/HtopDisplay.hpp` : colonnes du CSV.

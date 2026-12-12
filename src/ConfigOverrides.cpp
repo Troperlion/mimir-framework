@@ -6,8 +6,7 @@
 namespace Mimir {
 namespace ConfigOverrides {
 
-std::vector<std::string> splitString(const std::string& s, char delim)
-{
+std::vector<std::string> splitString(const std::string &s, char delim) {
     std::vector<std::string> parts;
     std::string cur;
     cur.reserve(s.size());
@@ -23,11 +22,13 @@ std::vector<std::string> splitString(const std::string& s, char delim)
     return parts;
 }
 
-json parseOverrideValue(const std::string& raw)
-{
-    if (raw == "true") return true;
-    if (raw == "false") return false;
-    if (raw == "null") return nullptr;
+json parseOverrideValue(const std::string &raw) {
+    if (raw == "true")
+        return true;
+    if (raw == "false")
+        return false;
+    if (raw == "null")
+        return nullptr;
 
     if (!raw.empty() && (raw.front() == '{' || raw.front() == '[' || raw.front() == '"')) {
         try {
@@ -38,7 +39,7 @@ json parseOverrideValue(const std::string& raw)
     }
 
     {
-        char* end = nullptr;
+        char *end = nullptr;
         errno = 0;
         long long v = std::strtoll(raw.c_str(), &end, 10);
         if (errno == 0 && end && *end == '\0') {
@@ -46,7 +47,7 @@ json parseOverrideValue(const std::string& raw)
         }
     }
     {
-        char* end = nullptr;
+        char *end = nullptr;
         errno = 0;
         double v = std::strtod(raw.c_str(), &end);
         if (errno == 0 && end && *end == '\0') {
@@ -57,8 +58,7 @@ json parseOverrideValue(const std::string& raw)
     return raw;
 }
 
-bool applyOverride(json& target, const std::string& expr, std::string& err)
-{
+bool applyOverride(json &target, const std::string &expr, std::string &err) {
     const auto eq = expr.find('=');
     if (eq == std::string::npos || eq == 0 || eq + 1 >= expr.size()) {
         err = "override invalide (attendu: path.to.key=value): " + expr;
@@ -73,9 +73,9 @@ bool applyOverride(json& target, const std::string& expr, std::string& err)
         return false;
     }
 
-    json* cur = &target;
+    json *cur = &target;
     for (size_t i = 0; i + 1 < keys.size(); ++i) {
-        const std::string& key = keys[i];
+        const std::string &key = keys[i];
         if (key.empty()) {
             err = "override invalide (segment vide): " + expr;
             return false;
@@ -86,7 +86,7 @@ bool applyOverride(json& target, const std::string& expr, std::string& err)
         cur = &(*cur)[key];
     }
 
-    const std::string& leaf = keys.back();
+    const std::string &leaf = keys.back();
     if (leaf.empty()) {
         err = "override invalide (clé finale vide): " + expr;
         return false;

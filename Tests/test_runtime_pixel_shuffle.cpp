@@ -20,7 +20,7 @@ int main() {
     for (size_t index = 0; index < input.size(); ++index) {
         input[index] = static_cast<float>(index + 1);
     }
-    const std::vector<const std::vector<float>*> inputs{&input};
+    const std::vector<const std::vector<float> *> inputs{&input};
     std::vector<std::vector<float>> outputs;
     TASSERT_TRUE(runtime.supportsForwardLayerType(LayerType::PixelShuffle));
     TASSERT_TRUE(runtime.forwardLayer(inputs, outputs, layer, false));
@@ -37,13 +37,14 @@ int main() {
         for (int output_y = 0; output_y < output_height; ++output_y) {
             for (int output_x = 0; output_x < output_width; ++output_x) {
                 const int input_channel = channel * upscale * upscale +
-                    (output_y % upscale) * upscale + output_x % upscale;
+                                          (output_y % upscale) * upscale + output_x % upscale;
                 const size_t input_index =
                     (static_cast<size_t>(input_channel) * input_height + output_y / upscale) *
-                        input_width + output_x / upscale;
+                        input_width +
+                    output_x / upscale;
                 const size_t output_index =
-                    (static_cast<size_t>(channel) * output_height + output_y) *
-                        output_width + output_x;
+                    (static_cast<size_t>(channel) * output_height + output_y) * output_width +
+                    output_x;
                 TASSERT_NEAR(outputs[0][output_index], input[input_index], 1e-6f);
             }
         }
@@ -53,7 +54,7 @@ int main() {
     for (size_t index = 0; index < grad_output.size(); ++index) {
         grad_output[index] = 100.0f + static_cast<float>(index);
     }
-    const std::vector<const std::vector<float>*> grad_outputs{&grad_output};
+    const std::vector<const std::vector<float> *> grad_outputs{&grad_output};
     std::vector<std::vector<float>> grad_inputs;
     TASSERT_TRUE(runtime.supportsBackwardLayerType(LayerType::PixelShuffle));
     TASSERT_TRUE(runtime.backwardLayer(inputs, grad_outputs, grad_inputs, layer, true));
@@ -63,20 +64,21 @@ int main() {
         for (int output_y = 0; output_y < output_height; ++output_y) {
             for (int output_x = 0; output_x < output_width; ++output_x) {
                 const int input_channel = channel * upscale * upscale +
-                    (output_y % upscale) * upscale + output_x % upscale;
+                                          (output_y % upscale) * upscale + output_x % upscale;
                 const size_t input_index =
                     (static_cast<size_t>(input_channel) * input_height + output_y / upscale) *
-                        input_width + output_x / upscale;
+                        input_width +
+                    output_x / upscale;
                 const size_t output_index =
-                    (static_cast<size_t>(channel) * output_height + output_y) *
-                        output_width + output_x;
+                    (static_cast<size_t>(channel) * output_height + output_y) * output_width +
+                    output_x;
                 TASSERT_NEAR(grad_inputs[0][input_index], grad_output[output_index], 1e-6f);
             }
         }
     }
 
     std::vector<float> truncated_input(input.size() - 1, 1.0f);
-    const std::vector<const std::vector<float>*> truncated_inputs{&truncated_input};
+    const std::vector<const std::vector<float> *> truncated_inputs{&truncated_input};
     outputs.clear();
     TASSERT_TRUE(!runtime.forwardLayer(truncated_inputs, outputs, layer, false));
 

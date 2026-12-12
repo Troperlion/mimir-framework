@@ -1,0 +1,18 @@
+# Local data and build products.
+node_modules/
+build*/
+bin/
+generated/
+dataset*/
+checkpoint*/
+outputs/
+logs/
+.mimir/
+examples/evolution/
+
+# Third-party source files retain their upstream formatting.
+src/include/json.hpp
+src/stb_image.h
+**/vendor/**
+**/third_party/**
+**/_deps/**

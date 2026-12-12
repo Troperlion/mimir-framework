@@ -8,19 +8,25 @@
 
 namespace fs = std::filesystem;
 
-static std::string read(const fs::path& path) {
+static std::string read(const fs::path &path) {
     std::ifstream input(path, std::ios::binary);
     return {std::istreambuf_iterator<char>(input), std::istreambuf_iterator<char>()};
 }
 
 int main() {
     const auto root = fs::current_path();
-    const auto directory = fs::temp_directory_path() / ("mimir-mpk-api-" +
-        std::to_string(std::chrono::steady_clock::now().time_since_epoch().count()));
+    const auto directory =
+        fs::temp_directory_path() /
+        ("mimir-mpk-api-" +
+         std::to_string(std::chrono::steady_clock::now().time_since_epoch().count()));
     fs::create_directories(directory);
     struct Cleanup {
         fs::path directory;
-        ~Cleanup() { LuaContext::getInstance().resetRuntimeState(); std::error_code e; fs::remove_all(directory, e); }
+        ~Cleanup() {
+            LuaContext::getInstance().resetRuntimeState();
+            std::error_code e;
+            fs::remove_all(directory, e);
+        }
     } cleanup{directory};
 
     LuaScripting lua;
@@ -29,17 +35,18 @@ int main() {
     lua.setString("MPK_BINARY", (directory / "model.mpk.bin").string());
     lua.setString("BAD_ROOT", (directory / "missing-modules").string());
     const auto failingRoot = directory / "failing-codec";
-    fs::create_directories(failingRoot / "scripts/modules");
-    for (const char* name : {"mpk_tools.lua", "mpk_layers.lua"})
-        fs::copy_file(root / "scripts/modules" / name, failingRoot / "scripts/modules" / name);
+    fs::create_directories(failingRoot / "scripts/lua/modules");
+    for (const char *name : {"mpk_tools.lua", "mpk_layers.lua"})
+        fs::copy_file(root / "scripts/lua/modules" / name,
+                      failingRoot / "scripts/lua/modules" / name);
     {
-        std::ofstream module(failingRoot / "scripts/modules/mpk.lua");
+        std::ofstream module(failingRoot / "scripts/lua/modules/mpk.lua");
         module << "local M=dofile(CODEC_PATH)\n"
                   "M.compile=function() return nil, 'injected compile failure' end\nreturn M\n";
     }
-    lua.setString("CODEC_PATH", (root / "scripts/modules/mpk.lua").string());
+    lua.setString("CODEC_PATH", (root / "scripts/lua/modules/mpk.lua").string());
     lua.setString("FAILING_ROOT", failingRoot.string());
-    auto& ctx = LuaContext::getInstance();
+    auto &ctx = LuaContext::getInstance();
     ctx.resetRuntimeState();
     TASSERT_TRUE(lua.executeScript(R"lua(
         local ok, err = Mimir.Serialization.export_mpk(MPK_PATH)
@@ -48,8 +55,10 @@ int main() {
     TASSERT_TRUE(!fs::exists(directory / "model.mpk"));
 
     auto model = std::make_shared<Model>();
-    model->modelConfig = {{"input_shape", {1, 3}}, {"forward_output_tensor", "prediction"},
-        {"js_module_id", "old-owner"}, {"training_state", {{"step", 17}}}};
+    model->modelConfig = {{"input_shape", {1, 3}},
+                          {"forward_output_tensor", "prediction"},
+                          {"js_module_id", "old-owner"},
+                          {"training_state", {{"step", 17}}}};
     Layer layer;
     layer.name = "projection";
     layer.type = "Linear";
@@ -67,7 +76,7 @@ int main() {
             compile=true, name="Prototyped module", description="Native graph", author="Test"
         })
         assert(ok, err)
-        local MPK = dofile(ROOTWORK.."/scripts/modules/mpk.lua")
+        local MPK = dofile(ROOTWORK.."/scripts/lua/modules/mpk.lua")
         for _, path in ipairs({MPK_PATH, MPK_BINARY}) do
             local pkg, read_error = MPK.read(path)
             assert(pkg, read_error)
@@ -109,7 +118,7 @@ int main() {
     TASSERT_TRUE(read(directory / "model.mpk") == source);
     TASSERT_TRUE(read(directory / "model.mpk.bin") == binary);
     TASSERT_TRUE(ctx.currentModel == model);
-    for (const auto& entry : fs::directory_iterator(directory))
+    for (const auto &entry : fs::directory_iterator(directory))
         TASSERT_TRUE(entry.path().filename().string().find(".writing-") == std::string::npos);
 
     // Both representations go through the public registry-based reload path.

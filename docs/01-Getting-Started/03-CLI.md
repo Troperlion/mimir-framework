@@ -30,8 +30,6 @@ Le binaire principal est `bin/mimir`.
 
 ## Configuration et console bare metal
 
-> **Statut :** cette console appartient à l’implémentation locale non encore publiée ; ce commit diffuse sa documentation uniquement.
-
 Les options `--target`, `--arch`, `--hardware-profile` et `--write-device`
 appartiennent à `./config.sh`, avant la compilation. Elles ne sont pas des
 options du binaire `mimir`. Exemple avec un profil préalablement préparé :
@@ -164,23 +162,23 @@ Les overrides sont appliqués avant l'exécution des scripts, donc les scripts v
 ### Exemple 3: Mode `--lua` avec arguments
 
 ```bash
-./bin/mimir --lua scripts/tools/inspect_architectures.lua -- --list basic_mlp --params
+./bin/mimir --lua scripts/lua/tools/inspect_architectures.lua -- --list basic_mlp --params
 ```
 
 Les arguments après `--` sont accessibles dans `arg[]`. Utilisez
-`scripts/modules/args.lua` pour les analyser.
+`scripts/lua/modules/args.lua` pour les analyser.
 
 ### Exemple 4: Créer votre propre config
 
 Créez un fichier `my_config.json`. Ce template **initialise le modèle et fait
 un forward synthétique** ; il affiche `training` mais ne réalise pas de boucle
-d’entraînement. Utilisez les scripts spécialisés `scripts/training/` pour entraîner.
+d’entraînement. Utilisez les scripts spécialisés `scripts/lua/training/` pour entraîner.
 
 ```json
 {
 	"lua": {
 		"scripts": [
-			"scripts/templates/template_conf_load_and_train.lua"
+			"scripts/lua/templates/template_conf_load_and_train.lua"
 		]
 	},
 	"model": {
@@ -244,14 +242,14 @@ Le programme injecte la table globale `arg`, comme l’interpréteur Lua.
 Exemple :
 
 ```bash
-./bin/mimir --lua scripts/tools/inspect_architectures.lua -- \
+./bin/mimir --lua scripts/lua/tools/inspect_architectures.lua -- \
   --list vae_text --params --layers
 ```
 
 Notes :
 
 - Le séparateur `--` termine les options du CLI Mímir ; les valeurs suivantes sont transmises au script.
-- Dans un script, parsage recommandé : `local Args = dofile(ROOTWORK.."/scripts/modules/args.lua")` puis `Args.parse(arg)`.
+- Dans un script, parsage recommandé : `local Args = dofile(ROOTWORK.."/scripts/lua/modules/args.lua")` puis `Args.parse(arg)`.
 
 ## Options propres au lanceur et MPI
 

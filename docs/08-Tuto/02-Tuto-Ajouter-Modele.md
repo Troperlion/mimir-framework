@@ -11,7 +11,7 @@ avec `nn.Module`, et MPK conserve une architecture séparément de ses poids. Vo
 > **Prérequis**
 >
 > Le projet doit compiler et `./bin/mimir --lua
-> scripts/tools/inspect_architectures.lua -- -a` doit fonctionner.
+> scripts/lua/tools/inspect_architectures.lua -- -a` doit fonctionner.
 
 ## Sur cette page
 
@@ -220,7 +220,7 @@ propage aussi `dtype`.
 ```bash
 cmake --build build -j2
 
-./bin/mimir --lua scripts/tools/inspect_architectures.lua -- \
+./bin/mimir --lua scripts/lua/tools/inspect_architectures.lua -- \
   --list my_simple_model --params --layers --stats
 ```
 

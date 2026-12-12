@@ -12,34 +12,43 @@
 
 int main() {
     // Canonical keys independently control residual blocks and attention.
-    auto registry_vae = ModelArchitectures::create("vae_conv", {
-        {"image_w", 4}, {"image_h", 4}, {"image_c", 1},
-        {"latent_w", 2}, {"latent_h", 2}, {"latent_c", 2},
-        {"base_channels", 8}, {"resnet", true}, {"attention", false},
-        {"enc_norm", "none"}, {"dec_norm", "none"}
-    });
+    auto registry_vae = ModelArchitectures::create("vae_conv", {{"image_w", 4},
+                                                                {"image_h", 4},
+                                                                {"image_c", 1},
+                                                                {"latent_w", 2},
+                                                                {"latent_h", 2},
+                                                                {"latent_c", 2},
+                                                                {"base_channels", 8},
+                                                                {"resnet", true},
+                                                                {"attention", false},
+                                                                {"enc_norm", "none"},
+                                                                {"dec_norm", "none"}});
     bool saw_residual_add = false;
     bool saw_self_attention = false;
-    for (const auto& layer : registry_vae->getLayers()) {
+    for (const auto &layer : registry_vae->getLayers()) {
         saw_residual_add = saw_residual_add || layer.name.find("/res/add") != std::string::npos;
         saw_self_attention = saw_self_attention || layer.type == "SelfAttention";
     }
     TASSERT_TRUE(saw_residual_add);
     TASSERT_TRUE(!saw_self_attention);
 
-    auto legacy_registry_vae = ModelArchitectures::create("vae_conv", {
-        {"image_w", 4}, {"image_h", 4}, {"image_c", 1},
-        {"latent_w", 2}, {"latent_h", 2}, {"latent_c", 2},
-        {"base_channels", 8}, {"use_attention", false},
-        {"use_attn", true}, {"enc_norm", "none"}, {"dec_norm", "none"}
-    });
+    auto legacy_registry_vae = ModelArchitectures::create("vae_conv", {{"image_w", 4},
+                                                                       {"image_h", 4},
+                                                                       {"image_c", 1},
+                                                                       {"latent_w", 2},
+                                                                       {"latent_h", 2},
+                                                                       {"latent_c", 2},
+                                                                       {"base_channels", 8},
+                                                                       {"use_attention", false},
+                                                                       {"use_attn", true},
+                                                                       {"enc_norm", "none"},
+                                                                       {"dec_norm", "none"}});
     bool legacy_saw_residual_add = false;
     bool legacy_saw_self_attention = false;
-    for (const auto& layer : legacy_registry_vae->getLayers()) {
-        legacy_saw_residual_add = legacy_saw_residual_add ||
-                                  layer.name.find("/res/add") != std::string::npos;
-        legacy_saw_self_attention = legacy_saw_self_attention ||
-                                    layer.type == "SelfAttention";
+    for (const auto &layer : legacy_registry_vae->getLayers()) {
+        legacy_saw_residual_add =
+            legacy_saw_residual_add || layer.name.find("/res/add") != std::string::npos;
+        legacy_saw_self_attention = legacy_saw_self_attention || layer.type == "SelfAttention";
     }
     TASSERT_TRUE(!legacy_saw_residual_add);
     TASSERT_TRUE(legacy_saw_self_attention);
@@ -69,16 +78,17 @@ int main() {
     checkpoint_full_model.buildFromConfig(checkpoint_cfg);
     Model checkpoint_decoder_model;
     VAEConvModel::buildDecoderInto(checkpoint_decoder_model, checkpoint_cfg);
-    for (const Layer& full_layer : checkpoint_full_model.getLayers()) {
-        if (full_layer.name.find("vae_conv/dec/") != 0) continue;
-        const Layer* decoder_layer = checkpoint_decoder_model.getLayerByName(full_layer.name);
+    for (const Layer &full_layer : checkpoint_full_model.getLayers()) {
+        if (full_layer.name.find("vae_conv/dec/") != 0)
+            continue;
+        const Layer *decoder_layer = checkpoint_decoder_model.getLayerByName(full_layer.name);
         TASSERT_TRUE(decoder_layer != nullptr);
         TASSERT_TRUE(decoder_layer->params_count == full_layer.params_count);
     }
 
     // Decoder upsampling is selectable while preserving the same output shape.
-    const auto assert_upsample_graph = [&](const std::string& mode,
-                                           const std::string& up_type) -> int {
+    const auto assert_upsample_graph = [&](const std::string &mode,
+                                           const std::string &up_type) -> int {
         VAEConvModel::Config upsample_cfg = rectangular_cfg;
         upsample_cfg.decoder_upsample = mode;
 
@@ -87,12 +97,12 @@ int main() {
         Model decoder_model;
         VAEConvModel::buildDecoderInto(decoder_model, upsample_cfg);
 
-        for (Model* candidate : std::vector<Model*>{&full_model, &decoder_model}) {
-            const Layer* up = candidate->getLayerByName("vae_conv/dec/up1/up");
+        for (Model *candidate : std::vector<Model *>{&full_model, &decoder_model}) {
+            const Layer *up = candidate->getLayerByName("vae_conv/dec/up1/up");
             TASSERT_TRUE(up != nullptr);
             TASSERT_TRUE(up->type == up_type);
 
-            const Layer* conv = candidate->getLayerByName("vae_conv/dec/up1/conv");
+            const Layer *conv = candidate->getLayerByName("vae_conv/dec/up1/conv");
             TASSERT_TRUE(conv != nullptr);
             TASSERT_TRUE(conv->type == "Conv2d");
             if (mode == "pixel_shuffle") {
@@ -104,14 +114,12 @@ int main() {
 
         decoder_model.allocateParams();
         decoder_model.initializeWeights("xavier", 123u);
-        const std::vector<float> latent(
-            static_cast<size_t>(upsample_cfg.latent_w) * upsample_cfg.latent_h *
-                upsample_cfg.latent_c,
-            0.25f);
+        const std::vector<float> latent(static_cast<size_t>(upsample_cfg.latent_w) *
+                                            upsample_cfg.latent_h * upsample_cfg.latent_c,
+                                        0.25f);
         const std::vector<float> decoded = decoder_model.forwardPass(latent, false);
-        TASSERT_TRUE(decoded.size() ==
-                     static_cast<size_t>(upsample_cfg.image_w) * upsample_cfg.image_h *
-                         upsample_cfg.image_c);
+        TASSERT_TRUE(decoded.size() == static_cast<size_t>(upsample_cfg.image_w) *
+                                           upsample_cfg.image_h * upsample_cfg.image_c);
         return 0;
     };
     TASSERT_TRUE(assert_upsample_graph("nearest_conv", "UpsampleNearest") == 0);
@@ -123,8 +131,9 @@ int main() {
     layernorm_cfg.dec_norm = "layernorm";
     Model layernorm_decoder;
     VAEConvModel::buildDecoderInto(layernorm_decoder, layernorm_cfg);
-    for (const Layer& layer : layernorm_decoder.getLayers()) {
-        if (layer.type_enum != LayerType::LayerNorm) continue;
+    for (const Layer &layer : layernorm_decoder.getLayers()) {
+        if (layer.type_enum != LayerType::LayerNorm)
+            continue;
         const int spatial_size = layer.input_height * layer.input_width;
         TASSERT_TRUE(spatial_size > 0);
         TASSERT_TRUE(layer.in_features == spatial_size);
@@ -132,16 +141,15 @@ int main() {
     }
     layernorm_decoder.allocateParams();
     layernorm_decoder.initializeWeights("xavier", 123u);
-    const std::vector<float> layernorm_latent(
-        static_cast<size_t>(layernorm_cfg.latent_w) * layernorm_cfg.latent_h *
-            layernorm_cfg.latent_c,
-        0.25f);
+    const std::vector<float> layernorm_latent(static_cast<size_t>(layernorm_cfg.latent_w) *
+                                                  layernorm_cfg.latent_h * layernorm_cfg.latent_c,
+                                              0.25f);
     const std::vector<float> layernorm_output =
         layernorm_decoder.forwardPass(layernorm_latent, false);
-    TASSERT_TRUE(layernorm_output.size() ==
-                 static_cast<size_t>(layernorm_cfg.image_w) * layernorm_cfg.image_h *
-                     layernorm_cfg.image_c);
-    for (float value : layernorm_output) TASSERT_TRUE(std::isfinite(value));
+    TASSERT_TRUE(layernorm_output.size() == static_cast<size_t>(layernorm_cfg.image_w) *
+                                                layernorm_cfg.image_h * layernorm_cfg.image_c);
+    for (float value : layernorm_output)
+        TASSERT_TRUE(std::isfinite(value));
 
     bool invalid_upsample_rejected = false;
     try {
@@ -149,7 +157,7 @@ int main() {
         invalid_cfg.decoder_upsample = "unknown";
         VAEConvModel invalid_vae;
         invalid_vae.buildFromConfig(invalid_cfg);
-    } catch (const std::runtime_error&) {
+    } catch (const std::runtime_error &) {
         invalid_upsample_rejected = true;
     }
     TASSERT_TRUE(invalid_upsample_rejected);
@@ -165,9 +173,10 @@ int main() {
     decoder_no_norm_vae.buildFromConfig(decoder_no_norm_cfg);
     bool saw_encoder_norm = false;
     bool saw_decoder_norm = false;
-    for (const auto& layer : decoder_no_norm_vae.getLayers()) {
+    for (const auto &layer : decoder_no_norm_vae.getLayers()) {
         const bool is_norm = layer.type == "GroupNorm" || layer.type == "LayerNorm";
-        if (!is_norm) continue;
+        if (!is_norm)
+            continue;
         saw_encoder_norm = saw_encoder_norm || layer.name.rfind("vae_conv/enc/", 0) == 0;
         saw_decoder_norm = saw_decoder_norm || layer.name.rfind("vae_conv/dec/", 0) == 0;
     }
@@ -181,13 +190,12 @@ int main() {
     latent_stats_cfg.resnet = false;
     VAEConvModel latent_stats_vae;
     latent_stats_vae.buildFromConfig(latent_stats_cfg);
-    const Layer* logvar_pre_conv =
-        latent_stats_vae.getLayerByName("vae_conv/enc/logvar_pre_conv");
-    const Layer* logvar_pre_act =
+    const Layer *logvar_pre_conv = latent_stats_vae.getLayerByName("vae_conv/enc/logvar_pre_conv");
+    const Layer *logvar_pre_act =
         latent_stats_vae.getLayerByName("vae_conv/enc/logvar_pre_conv/act");
-    const Layer* logvar_pre_norm =
+    const Layer *logvar_pre_norm =
         latent_stats_vae.getLayerByName("vae_conv/enc/logvar_pre_norm/gn");
-    const Layer* logvar_head = latent_stats_vae.getLayerByName("vae_conv/enc/logvar");
+    const Layer *logvar_head = latent_stats_vae.getLayerByName("vae_conv/enc/logvar");
     TASSERT_TRUE(logvar_pre_conv != nullptr);
     TASSERT_TRUE(logvar_pre_conv->type == "Conv2d");
     TASSERT_TRUE(logvar_pre_conv->kernel_size == 3);
@@ -206,14 +214,14 @@ int main() {
     // receives the exact upstream gradient and is updated by the optimizer.
     Model parameter_model;
     parameter_model.push("learned", "Constant", 3);
-    Layer* learned = parameter_model.getLayerByName("learned");
+    Layer *learned = parameter_model.getLayerByName("learned");
     TASSERT_TRUE(learned != nullptr);
     learned->inputs = {};
     learned->output = "x";
     learned->trainable_parameter = true;
 
     parameter_model.allocateParams();
-    float* learned_weights = learned->getWeights();
+    float *learned_weights = learned->getWeights();
     TASSERT_TRUE(learned_weights != nullptr);
     std::fill(learned_weights, learned_weights + 3, 0.0f);
 
@@ -252,7 +260,7 @@ int main() {
 
     VAEConvModel vae;
     vae.buildFromConfig(cfg);
-    Layer* prior = vae.getLayerByName("vae_conv/z_prior_bias");
+    Layer *prior = vae.getLayerByName("vae_conv/z_prior_bias");
     TASSERT_TRUE(prior != nullptr);
     TASSERT_TRUE(prior->trainable_parameter);
 
@@ -300,7 +308,7 @@ int main() {
     train_request.mode = Model::TrainStepMode::Accumulate;
     train_request.grad_scale = 0.5f;
 
-    Model& generic_vae = vae;
+    Model &generic_vae = vae;
     const auto train_result = generic_vae.trainStep(train_request);
     TASSERT_TRUE(train_result.has_value());
     TASSERT_TRUE(train_result->metrics.count("mse") == 1);
@@ -308,7 +316,7 @@ int main() {
     TASSERT_TRUE(train_optimizer.step == 0);
     TASSERT_TRUE(vae.hasTensor("vae_conv/recon"));
 
-    const auto& trained_recon = vae.getTensor("vae_conv/recon");
+    const auto &trained_recon = vae.getTensor("vae_conv/recon");
     double expected_mse = 0.0;
     for (size_t i = 0; i < target.size(); ++i) {
         const double delta = static_cast<double>(trained_recon[i]) - target[i];
@@ -324,11 +332,12 @@ int main() {
     (void)vae.forwardPass(input, false);
     const auto vae_taps = vae.consumeVizTaps();
     std::unordered_set<std::string> tapped_layers;
-    for (const auto& frame : vae_taps) {
+    for (const auto &frame : vae_taps) {
         const size_t bar = frame.label.find(" | ");
         const std::string base_label = frame.label.substr(0, bar);
         const size_t blocks = base_label.find("/blocks/");
-        if (blocks == std::string::npos) continue; // custom recon/error frames
+        if (blocks == std::string::npos)
+            continue; // custom recon/error frames
         size_t type_sep = base_label.find_last_of('/');
         if (base_label.compare(type_sep + 1, std::string::npos, "vec") == 0) {
             type_sep = base_label.find_last_of('/', type_sep - 1);
@@ -339,10 +348,11 @@ int main() {
     }
     const std::string inference_tensor =
         vae.modelConfig.value("inference_output_tensor", std::string("x"));
-    for (const auto& layer : vae.getLayers()) {
+    for (const auto &layer : vae.getLayers()) {
         TASSERT_TRUE(tapped_layers.find(layer.name) != tapped_layers.end());
         const std::string output_name = layer.output.empty() ? "x" : layer.output;
-        if (output_name == inference_tensor) break;
+        if (output_name == inference_tensor)
+            break;
     }
 
     // Training RGB previews must preserve geometry and channel order through
@@ -374,39 +384,43 @@ int main() {
         }
         (void)rgb_model.forwardPass(rgb_input, true);
         const auto frames = rgb_model.consumeVizTaps();
-        const auto find_frame = [&](const std::string& name) -> const Model::VizFrame* {
-            for (const auto& frame : frames) {
+        const auto find_frame = [&](const std::string &name) -> const Model::VizFrame * {
+            for (const auto &frame : frames) {
                 if (frame.label.find("/blocks/" + name + "/") != std::string::npos)
                     return &frame;
             }
             return nullptr;
         };
-        const auto* raw = find_frame("vae_conv/raw_in");
-        const auto* chw = find_frame("vae_conv/in_to_chw");
-        const auto* tanh = find_frame("vae_conv/dec/tanh");
-        const auto* recon = find_frame("vae_conv/recon_to_hwc");
+        const auto *raw = find_frame("vae_conv/raw_in");
+        const auto *chw = find_frame("vae_conv/in_to_chw");
+        const auto *tanh = find_frame("vae_conv/dec/tanh");
+        const auto *recon = find_frame("vae_conv/recon_to_hwc");
         TASSERT_TRUE(raw && chw && tanh && recon);
-        for (const auto* frame : {raw, chw, tanh, recon}) {
+        for (const auto *frame : {raw, chw, tanh, recon}) {
             TASSERT_TRUE(frame->tensor_sample_channels == 3);
-            TASSERT_TRUE(frame->tensor_values.size() == static_cast<size_t>(frame->w)*frame->h*3);
+            TASSERT_TRUE(frame->tensor_values.size() ==
+                         static_cast<size_t>(frame->w) * frame->h * 3);
             TASSERT_TRUE(frame->tensor_indices.size() == frame->tensor_values.size());
         }
-        TASSERT_NEAR(raw->tensor_values[0],1.f,1e-6f);
-        TASSERT_NEAR(raw->tensor_values[1],0.f,1e-6f);
-        TASSERT_NEAR(raw->tensor_values[2],-1.f,1e-6f);
-        TASSERT_TRUE(chw->tensor_indices[0]==0 && chw->tensor_indices[1]==64 && chw->tensor_indices[2]==128);
-        const auto* feature = find_frame("vae_conv/enc/conv_in");
+        TASSERT_NEAR(raw->tensor_values[0], 1.f, 1e-6f);
+        TASSERT_NEAR(raw->tensor_values[1], 0.f, 1e-6f);
+        TASSERT_NEAR(raw->tensor_values[2], -1.f, 1e-6f);
+        TASSERT_TRUE(chw->tensor_indices[0] == 0 && chw->tensor_indices[1] == 64 &&
+                     chw->tensor_indices[2] == 128);
+        const auto *feature = find_frame("vae_conv/enc/conv_in");
         TASSERT_TRUE(feature != nullptr);
         TASSERT_TRUE(feature->heatmap_kind == 1);
-        TASSERT_TRUE(feature->pixels_real.size() == static_cast<size_t>(feature->w) * feature->h * 3);
+        TASSERT_TRUE(feature->pixels_real.size() ==
+                     static_cast<size_t>(feature->w) * feature->h * 3);
         TASSERT_TRUE(feature->tensor_info.find("Capture: entrainement") != std::string::npos);
         TASSERT_TRUE(feature->tensor_info.find("non finies: 0") != std::string::npos);
         bool distinct_channels = false;
         for (size_t i = 0; i < feature->pixels_real.size(); i += 3)
-            distinct_channels = distinct_channels || feature->pixels_real[i] != feature->pixels_real[i + 1] ||
-                feature->pixels_real[i + 1] != feature->pixels_real[i + 2];
+            distinct_channels = distinct_channels ||
+                                feature->pixels_real[i] != feature->pixels_real[i + 1] ||
+                                feature->pixels_real[i + 1] != feature->pixels_real[i + 2];
         TASSERT_TRUE(distinct_channels);
-        for (const auto* frame : {raw, chw, tanh, recon}) {
+        for (const auto *frame : {raw, chw, tanh, recon}) {
             TASSERT_TRUE(frame->w == 8 && frame->h == 8 && frame->channels == 3);
             TASSERT_TRUE(frame->pixels.size() == 8 * 8 * 3);
             TASSERT_TRUE(frame->pixels_real.empty() || frame->pixels_real.size() == 8 * 8 * 3);
@@ -431,7 +445,10 @@ int main() {
         features.setVizTapsLimits(10, 32);
         std::vector<float> values(32);
         for (size_t i = 0; i < values.size(); i += 4) {
-            values[i] = -1; values[i + 1] = 0; values[i + 2] = 1; values[i + 3] = 0;
+            values[i] = -1;
+            values[i + 1] = 0;
+            values[i + 2] = 1;
+            values[i + 3] = 0;
         }
         (void)features.forwardPass(values, true);
         const auto frames = features.consumeVizTaps();
@@ -440,12 +457,12 @@ int main() {
         TASSERT_TRUE(frames[0].pixels_real.size() == 48);
         TASSERT_TRUE(frames[0].tensor_sample_channels == 4);
         TASSERT_TRUE(frames[0].tensor_values.size() == 64);
-        for (size_t i=0; i<frames[0].tensor_values.size(); ++i) {
+        for (size_t i = 0; i < frames[0].tensor_values.size(); ++i) {
             TASSERT_TRUE(frames[0].tensor_indices[i] < values.size());
-            TASSERT_NEAR(frames[0].tensor_values[i],values[frames[0].tensor_indices[i]],1e-6f);
+            TASSERT_NEAR(frames[0].tensor_values[i], values[frames[0].tensor_indices[i]], 1e-6f);
         }
-        TASSERT_TRUE(frames[0].tensor_indices[0]==0 && frames[0].tensor_indices[16]==0);
-        TASSERT_TRUE(frames[0].tensor_indices[32]==16);
+        TASSERT_TRUE(frames[0].tensor_indices[0] == 0 && frames[0].tensor_indices[16] == 0);
+        TASSERT_TRUE(frames[0].tensor_indices[32] == 16);
         TASSERT_TRUE(frames[0].pixels_real[0] < frames[0].pixels_real[1]);
         TASSERT_TRUE(frames[0].pixels_real[1] < frames[0].pixels_real[2]);
     }
@@ -475,7 +492,7 @@ int main() {
     const auto composed_taps = root.consumeVizTaps();
     bool saw_root = false;
     bool saw_child = false;
-    for (const auto& frame : composed_taps) {
+    for (const auto &frame : composed_taps) {
         saw_root = saw_root || frame.label.find("root_model/blocks/root/layer/") == 0;
         saw_child = saw_child || frame.label.find("child_model/blocks/child/layer/") == 0;
     }

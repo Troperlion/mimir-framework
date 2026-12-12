@@ -52,11 +52,12 @@ epoch_*/
 
 # Outils et environnements virtuels
 tools/
-!scripts/tools/
+!scripts/*/tools/
 venv/
 env/
 .venv/
 *.egg-info/
+node_modules/
 
 # IDEs et éditeurs
 # VSCode
@@ -177,7 +178,7 @@ recon.raw
 
 # Sorties de tests et d'inférence VAE
 exports/vae_conv_samples/
-scripts/tests/tmp_*/
+scripts/*/tests/tmp_*/
 
 # Produits de synthèse FPGA (les sources HDL et contraintes restent suivies)
 fpga/**/*.bit

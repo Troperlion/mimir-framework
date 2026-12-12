@@ -252,13 +252,13 @@ if (inputs.size() < 2) {
 ## 🧪 Testing
 
 ### Test Files
-- `scripts/tests/test_api_simple.lua`: Basic API smoke test ✅
-- `scripts/tests/test_branches.lua`: Comprehensive multi-input tests
+- `scripts/lua/tests/test_api_simple.lua`: Basic API smoke test ✅
+- `scripts/lua/tests/test_branches.lua`: Comprehensive multi-input tests
 
 ### Running Tests
 ```bash
-./bin/mimir --lua scripts/tests/test_api_simple.lua
-./bin/mimir --lua scripts/tests/test_branches.lua
+./bin/mimir --lua scripts/lua/tests/test_api_simple.lua
+./bin/mimir --lua scripts/lua/tests/test_branches.lua
 ```
 
 ## 🔮 Future Work

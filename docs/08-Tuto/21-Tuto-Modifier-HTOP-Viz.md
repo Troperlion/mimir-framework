@@ -99,7 +99,7 @@ suivant du thread d'entraînement, pas au moment où le clavier est lu.
 
 La configuration `viz_config.visualization` règle la fenêtre. Elle ne modifie
 ni la topologie ni l'optimiseur. Dans les scripts qui utilisent le parseur
-commun [args.lua](../../scripts/modules/args.lua), `--htop`, `--viz`,
+commun [args.lua](../../scripts/lua/modules/args.lua), `--htop`, `--viz`,
 `--no-htop`, `--no-viz`, `--csv` et `--csv-path` jouent ce rôle. Ces arguments
 ne sont pas automatiquement interprétés par le petit script ci-dessus.
 

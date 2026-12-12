@@ -87,10 +87,10 @@ Les deux commandes `build_mpk.lua` et `export_arch_mpk.lua` acceptent
 les paramètres de couches disponibles et `model_config`, sans charger les poids.
 
 ```bash
-./bin/mimir --lua scripts/tools/build_mpk.lua -- --checkpoint checkpoints/run --out exports/run.mpk
-./bin/mimir --lua scripts/tools/build_mpk.lua -- --checkpoint model.safetensors --out exports/model.mpk --compile
-./bin/mimir --lua scripts/tools/build_mpk.lua -- --checkpoint debug.json --out exports/debug.mpk
-./bin/mimir --lua scripts/tools/build_mpk.lua -- --register transformer --out exports/transformer.mpk
+./bin/mimir --lua scripts/lua/tools/build_mpk.lua -- --checkpoint checkpoints/run --out exports/run.mpk
+./bin/mimir --lua scripts/lua/tools/build_mpk.lua -- --checkpoint model.safetensors --out exports/model.mpk --compile
+./bin/mimir --lua scripts/lua/tools/build_mpk.lua -- --checkpoint debug.json --out exports/debug.mpk
+./bin/mimir --lua scripts/lua/tools/build_mpk.lua -- --register transformer --out exports/transformer.mpk
 ```
 
 `--format auto` est implicite : `.safetensors`/`.st`, `.json`, sinon dossier.
@@ -122,7 +122,7 @@ SafeTensors ne lit que l'en-tête et le tenseur d'architecture.
 Validation ciblée :
 
 ```bash
-./bin/mimir --lua scripts/tests/test_mpk_checkpoint_export.lua
+./bin/mimir --lua scripts/lua/tests/test_mpk_checkpoint_export.lua
 ```
 
 ## Ce que contient un MPK
@@ -201,7 +201,7 @@ opaques.
 > **Attention**
 > Le format est lisible et modifiable, mais changer directement le payload rend
 > son checksum invalide. Pour écrire ou modifier un MPK, passez normalement par
-> `scripts/modules/mpk.lua`, qui recalcule le checksum et la taille.
+> `scripts/lua/modules/mpk.lua`, qui recalcule le checksum et la taille.
 
 ## Créer un MPK depuis le registre
 
@@ -209,7 +209,7 @@ Pour créer un package léger à partir de la configuration par défaut d’une
 architecture :
 
 ```bash
-./bin/mimir --lua scripts/tools/build_mpk.lua -- \
+./bin/mimir --lua scripts/lua/tools/build_mpk.lua -- \
   --name vae_conv_base \
   --type vae_conv \
   --author votre_nom \
@@ -236,7 +236,7 @@ capturer les couches et routes effectivement construites, utilisez
 ### Depuis une architecture du registre
 
 ```bash
-./bin/mimir --lua scripts/tools/export_arch_mpk.lua -- \
+./bin/mimir --lua scripts/lua/tools/export_arch_mpk.lua -- \
   --arch vae_conv \
   --name vae_conv_export \
   --description "Export complet de VAEConv" \
@@ -250,7 +250,7 @@ L’outil instancie l’architecture, récupère ses couches et produit
 Une configuration d’override peut être fournie :
 
 ```bash
-./bin/mimir --lua scripts/tools/export_arch_mpk.lua -- \
+./bin/mimir --lua scripts/lua/tools/export_arch_mpk.lua -- \
   --arch vae_conv \
   --config-json configs/mon_vae.json \
   --name mon_vae \
@@ -278,7 +278,7 @@ package à sérialiser ; elles ne constituent pas une architecture de production
 Pour générer un package dans un outil ou un script :
 
 ```lua
-local MPK = dofile(ROOTWORK.."/scripts/modules/mpk.lua")
+local MPK = dofile(ROOTWORK.."/scripts/lua/modules/mpk.lua")
 
 local pkg, build_err = MPK.build({
   name = "tiny_mlp",
@@ -331,7 +331,7 @@ Fonctions principales du module :
 Une source MPK moderne peut être compilée après sa création :
 
 ```bash
-./bin/mimir --lua scripts/tools/compile_mpk.lua -- \
+./bin/mimir --lua scripts/lua/tools/compile_mpk.lua -- \
   --in exports/tiny_mlp.mpk \
   --out exports/tiny_mlp.mpk.bin
 ```
@@ -353,7 +353,7 @@ Le binaire utilise la version de conteneur 4. Il peut être lu par `MPK.read`,
 source textuelle :
 
 ```bash
-./bin/mimir --lua scripts/tools/load_mpk.lua -- \
+./bin/mimir --lua scripts/lua/tools/load_mpk.lua -- \
   --in exports/tiny_mlp.mpk.bin \
   --verify-only
 ```
@@ -368,7 +368,7 @@ L’assistant interactif construit des nœuds, leurs entrées/sorties et leurs
 paramètres :
 
 ```bash
-./bin/mimir --lua scripts/tools/mpk_node_wizard.lua -- \
+./bin/mimir --lua scripts/lua/tools/mpk_node_wizard.lua -- \
   --out exports/prototype_graph.mpk
 ```
 
@@ -386,14 +386,14 @@ les paramètres qui ne sont pas une map et les `params_count` négatifs.
 Les types disponibles peuvent être affichés sans lancer le questionnaire :
 
 ```bash
-./bin/mimir --lua scripts/tools/mpk_node_wizard.lua -- --list-layer-types
+./bin/mimir --lua scripts/lua/tools/mpk_node_wizard.lua -- --list-layer-types
 ```
 
 Pour une architecture absente du registre, le chargeur peut créer un modèle
 vide puis appliquer le graphe :
 
 ```bash
-./bin/mimir --lua scripts/tools/load_mpk.lua -- \
+./bin/mimir --lua scripts/lua/tools/load_mpk.lua -- \
   --in exports/prototype_graph.mpk \
   --create \
   --apply-graph \
@@ -417,7 +417,7 @@ La reconstruction reste limitée aux types et paramètres exposés par
 Vérifier le conteneur, sa structure et son checksum sans créer de modèle :
 
 ```bash
-./bin/mimir --lua scripts/tools/load_mpk.lua -- \
+./bin/mimir --lua scripts/lua/tools/load_mpk.lua -- \
   --in exports/vae_conv_export.mpk \
   --verify-only
 ```
@@ -425,7 +425,7 @@ Vérifier le conteneur, sa structure et son checksum sans créer de modèle :
 Afficher également la configuration décodée :
 
 ```bash
-./bin/mimir --lua scripts/tools/load_mpk.lua -- \
+./bin/mimir --lua scripts/lua/tools/load_mpk.lua -- \
   --in exports/vae_conv_export.mpk \
   --show-config \
   --no-create
@@ -466,7 +466,7 @@ assert(Mimir.Model.init_weights("xavier"))
 ### Avec l’outil de chargement
 
 ```bash
-./bin/mimir --lua scripts/tools/load_mpk.lua -- \
+./bin/mimir --lua scripts/lua/tools/load_mpk.lua -- \
   --in exports/vae_conv_export.mpk \
   --create
 ```
@@ -527,7 +527,7 @@ un avertissement `[startup] MPK ignoré: ...` sans interrompre le démarrage.
 > **Note**
 > La racine utilisée est le répertoire courant au lancement de `mimir`.
 > Exécutez les commandes depuis la racine du dépôt pour que `_archi/` et
-> `scripts/modules/mpk.lua` soient résolus correctement.
+> `scripts/lua/modules/mpk.lua` soient résolus correctement.
 
 ### Prototypes vision fournis
 
@@ -543,13 +543,13 @@ Le dépôt fournit quatre architectures MPK de prototypage :
 Ils peuvent être régénérés avec :
 
 ```bash
-./bin/mimir --lua scripts/tools/add_vision_mpk_architectures.lua
+./bin/mimir --lua scripts/lua/tools/add_vision_mpk_architectures.lua
 ```
 
 Et validés avec :
 
 ```bash
-./bin/mimir --lua scripts/tests/test_mpk_vision_architectures.lua
+./bin/mimir --lua scripts/lua/tests/test_mpk_vision_architectures.lua
 ```
 
 > **Limitation**

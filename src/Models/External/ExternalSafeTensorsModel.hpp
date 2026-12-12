@@ -6,7 +6,7 @@
 #include <vector>
 
 class ExternalSafeTensorsModel : public Model {
-public:
+  public:
     struct Config {
         std::string source_safetensors;
         std::vector<std::string> include_prefixes;
@@ -16,11 +16,11 @@ public:
 
     ExternalSafeTensorsModel();
 
-    void buildFromConfig(const Config& cfg);
-    const Config& getConfig() const { return cfg_; }
+    void buildFromConfig(const Config &cfg);
+    const Config &getConfig() const { return cfg_; }
 
-    static void buildInto(Model& model, const Config& cfg);
+    static void buildInto(Model &model, const Config &cfg);
 
-private:
+  private:
     Config cfg_;
 };

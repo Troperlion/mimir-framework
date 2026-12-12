@@ -265,12 +265,12 @@ Ce guide couvre:
 
 Tous les scripts ont été mis à jour pour refléter les bonnes pratiques:
 
-- `scripts/template_new_model.lua` - **Template complet pour créer vos modèles**
-- `scripts/example_simple.lua` - Exemple simple avec configuration correcte
-- `scripts/example_training.lua` - Workflow complet de training
-- `scripts/example_gpt.lua` - GPT/Transformer avec vérifications
-- `scripts/demo_diffusion.lua` - Diffusion models sécurisé
-- `scripts/validate_memory_fixes.lua` - Tests de validation complets
+- `scripts/lua/template_new_model.lua` - **Template complet pour créer vos modèles**
+- `scripts/lua/example_simple.lua` - Exemple simple avec configuration correcte
+- `scripts/lua/example_training.lua` - Workflow complet de training
+- `scripts/lua/example_gpt.lua` - GPT/Transformer avec vérifications
+- `scripts/lua/demo_diffusion.lua` - Diffusion models sécurisé
+- `scripts/lua/validate_memory_fixes.lua` - Tests de validation complets
 
 ### ✅ Checklist Avant d'Exécuter un Script
 
@@ -328,8 +328,8 @@ RAM (MB) = nombre_params * 4 bytes / (1024 * 1024)
 - Architecture: [MEMORY_10GB_IMPLEMENTATION.md](MEMORY_10GB_IMPLEMENTATION.md)
 - Bonnes pratiques: [docs/MEMORY_BEST_PRACTICES.md](docs/MEMORY_BEST_PRACTICES.md)
 - API: [docs/03-API-Reference/Memory-Management.md](docs/03-API-Reference/)
-- Tests: [scripts/test_10gb_limit.lua](../../scripts/tests/test_10gb_limit.lua)
-- Template: [scripts/template_new_model.lua](../../scripts/templates/template_new_model.lua)
+- Tests: [scripts/lua/test_10gb_limit.lua](../../scripts/lua/tests/test_10gb_limit.lua)
+- Template: [scripts/lua/template_new_model.lua](../../scripts/lua/templates/template_new_model.lua)
 
 ---
 

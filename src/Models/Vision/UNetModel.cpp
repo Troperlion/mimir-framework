@@ -7,16 +7,14 @@ UNetModel::UNetModel() {
     setHasEncoder(false);
 }
 
-void UNetModel::buildFromConfig(const Config& cfg) {
+void UNetModel::buildFromConfig(const Config &cfg) {
     cfg_ = cfg;
     buildInto(*this, cfg_);
 }
 
-static inline int conv_out(int in, int k, int s, int p) {
-    return (in + 2 * p - k) / s + 1;
-}
+static inline int conv_out(int in, int k, int s, int p) { return (in + 2 * p - k) / s + 1; }
 
-void UNetModel::buildInto(Model& model, const Config& cfg) {
+void UNetModel::buildInto(Model &model, const Config &cfg) {
     model.getMutableLayers().clear();
     model.setModelName("UNetModel");
     model.modelConfig["type"] = "unet";
@@ -39,23 +37,17 @@ void UNetModel::buildInto(Model& model, const Config& cfg) {
     model.modelConfig["output_dim"] = image_dim;
 
     model.push("unet/raw_in", "Identity", 0);
-    if (auto* L = model.getLayerByName("unet/raw_in")) {
+    if (auto *L = model.getLayerByName("unet/raw_in")) {
         L->inputs = {"__input__"};
         L->output = "unet/in";
     }
 
-    auto add_conv_relu = [&](const std::string& name,
-                             const std::string& in,
-                             const std::string& out,
-                             int in_c,
-                             int out_c,
-                             int in_h,
-                             int in_w,
-                             int k,
-                             int s,
-                             int p) {
-        model.push(name, "Conv2d", static_cast<size_t>(out_c) * static_cast<size_t>(in_c) * static_cast<size_t>(k) * static_cast<size_t>(k));
-        if (auto* L = model.getLayerByName(name)) {
+    auto add_conv_relu = [&](const std::string &name, const std::string &in, const std::string &out,
+                             int in_c, int out_c, int in_h, int in_w, int k, int s, int p) {
+        model.push(name, "Conv2d",
+                   static_cast<size_t>(out_c) * static_cast<size_t>(in_c) * static_cast<size_t>(k) *
+                       static_cast<size_t>(k));
+        if (auto *L = model.getLayerByName(name)) {
             L->inputs = {in};
             L->output = out;
             L->in_channels = in_c;
@@ -68,23 +60,19 @@ void UNetModel::buildInto(Model& model, const Config& cfg) {
             L->use_bias = false;
         }
         model.push(name + "/relu", "ReLU", 0);
-        if (auto* R = model.getLayerByName(name + "/relu")) {
+        if (auto *R = model.getLayerByName(name + "/relu")) {
             R->inputs = {out};
             R->output = out + "_act";
         }
         return out + "_act";
     };
 
-    auto add_upsample = [&](const std::string& name,
-                            const std::string& in,
-                            const std::string& out,
-                            int channels,
-                            int in_h,
-                            int in_w) {
+    auto add_upsample = [&](const std::string &name, const std::string &in, const std::string &out,
+                            int channels, int in_h, int in_w) {
         const int out_h = std::max(1, in_h * 2);
         const int out_w = std::max(1, in_w * 2);
         model.push(name, "UpsampleNearest", 0);
-        if (auto* U = model.getLayerByName(name)) {
+        if (auto *U = model.getLayerByName(name)) {
             U->inputs = {in};
             U->output = out;
             U->in_channels = channels;
@@ -152,7 +140,7 @@ void UNetModel::buildInto(Model& model, const Config& cfg) {
 
         // Concat skip
         model.push(b + "/concat", "Concat", 0);
-        if (auto* L = model.getLayerByName(b + "/concat")) {
+        if (auto *L = model.getLayerByName(b + "/concat")) {
             L->skip_input_index = 1;
             L->inputs = {x, skips[static_cast<size_t>(d)]};
             L->output = b + "/cat";
@@ -162,14 +150,16 @@ void UNetModel::buildInto(Model& model, const Config& cfg) {
         // Reduce channels back
         const int out_c = base * (1 << d);
         const int in_cat_c = cur_c + skip_c[static_cast<size_t>(d)];
-        x = add_conv_relu(b + "/conv1", b + "/cat", b + "/c1", in_cat_c, out_c, cur_h, cur_w, 3, 1, 1);
+        x = add_conv_relu(b + "/conv1", b + "/cat", b + "/c1", in_cat_c, out_c, cur_h, cur_w, 3, 1,
+                          1);
         x = add_conv_relu(b + "/conv2", x, b + "/c2", out_c, out_c, cur_h, cur_w, 3, 1, 1);
         cur_c = out_c;
     }
 
     // Output projection
-    model.push("unet/out", "Conv2d", static_cast<size_t>(C) * static_cast<size_t>(cur_c) * 1ULL * 1ULL);
-    if (auto* L = model.getLayerByName("unet/out")) {
+    model.push("unet/out", "Conv2d",
+               static_cast<size_t>(C) * static_cast<size_t>(cur_c) * 1ULL * 1ULL);
+    if (auto *L = model.getLayerByName("unet/out")) {
         L->inputs = {x};
         L->output = "unet/out_pre";
         L->in_channels = cur_c;
@@ -182,7 +172,7 @@ void UNetModel::buildInto(Model& model, const Config& cfg) {
         L->use_bias = false;
     }
     model.push("unet/out_tanh", "Tanh", 0);
-    if (auto* L = model.getLayerByName("unet/out_tanh")) {
+    if (auto *L = model.getLayerByName("unet/out_tanh")) {
         L->inputs = {"unet/out_pre"};
         L->output = "x";
     }

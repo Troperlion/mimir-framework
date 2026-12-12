@@ -15,7 +15,7 @@
 // - trainStep accepts text_ids with an optional float input/target; reconstruction is typically token CE.
 
 class VAETextModel : public Model {
-public:
+  public:
     struct Config {
         int vocab_size = 32000;
         int padding_idx = 0;
@@ -53,49 +53,53 @@ public:
     };
 
     VAETextModel();
-    void buildFromConfig(const Config& cfg);
-    const Config& getConfig() const { return cfg_; }
+    void buildFromConfig(const Config &cfg);
+    const Config &getConfig() const { return cfg_; }
 
     struct ValidationResult {
-        double cross_entropy=0.,perplexity=0.,token_accuracy_pct=0.,kl=0.,content_ce=0.;
-        bool has_content=false;
-        size_t tokens=0,correct_tokens=0;
-        std::string reference,reconstruction;
+        double cross_entropy = 0., perplexity = 0., token_accuracy_pct = 0., kl = 0.,
+               content_ce = 0.;
+        bool has_content = false;
+        size_t tokens = 0, correct_tokens = 0;
+        std::string reference, reconstruction;
         json reward;
     };
-    ValidationResult evaluateReconstruction(const std::vector<int>& ids);
+    ValidationResult evaluateReconstruction(const std::vector<int> &ids);
 
     // Public text contract: frozen tokenizer, fixed window, reconstruction logits only.
-    std::vector<int> encodePrompt(const std::string& prompt) const;
+    std::vector<int> encodePrompt(const std::string &prompt) const;
     struct PromptLogitsView {
-        const float* data = nullptr;
+        const float *data = nullptr;
         size_t size = 0;
     };
     // Borrowed logits remain valid until the next forward on this model.
-    PromptLogitsView promptLogitsView(const std::string& prompt);
-    std::vector<float> promptLogits(const std::string& prompt);
-    json promptTopK(const std::string& prompt, size_t top_k);
+    PromptLogitsView promptLogitsView(const std::string &prompt);
+    std::vector<float> promptLogits(const std::string &prompt);
+    json promptTopK(const std::string &prompt, size_t top_k);
     struct PromptCacheStats {
         size_t hits = 0, misses = 0, entries = 0, bytes = 0;
     };
     PromptCacheStats promptCacheStats() const;
     // Annotated triplets supervise mu; validation never updates weights.
-    json correlationPass(const json& probes, bool training = false, float weight = 1.f);
+    json correlationPass(const json &probes, bool training = false, float weight = 1.f);
 
     bool InitVizTips() override;
-    bool UpdateVizTips(const Layer& layer, VizFrame& frame) override;
-    const std::vector<float>& forwardPassNamedView(
-        const std::unordered_map<std::string, std::vector<float>>& float_inputs,
-        const std::unordered_map<std::string, std::vector<int>>& int_inputs,
-        bool training = true) override;
+    bool UpdateVizTips(const Layer &layer, VizFrame &frame) override;
+    const std::vector<float> &
+    forwardPassNamedView(const std::unordered_map<std::string, std::vector<float>> &float_inputs,
+                         const std::unordered_map<std::string, std::vector<int>> &int_inputs,
+                         bool training = true) override;
 
-    static void buildInto(Model& model, const Config& cfg);
-    static void buildDecoderInto(Model& model, const Config& cfg);
-    std::optional<TrainStepResult> trainStep(const TrainStepRequest& request) override;
+    static void buildInto(Model &model, const Config &cfg);
+    static void buildDecoderInto(Model &model, const Config &cfg);
+    std::optional<TrainStepResult> trainStep(const TrainStepRequest &request) override;
 
-private:
+  private:
     // IDs only: inference must always recompute logits from the current weights.
-    struct PromptCacheEntry { std::string prompt; std::vector<int> ids; };
+    struct PromptCacheEntry {
+        std::string prompt;
+        std::vector<int> ids;
+    };
     mutable std::list<PromptCacheEntry> prompt_cache_;
     mutable uint64_t prompt_cache_tokenizer_revision_ = 0;
     mutable std::string prompt_cache_tokenization_;

@@ -7,7 +7,7 @@
 #include <vector>
 
 class MedicalDetectorModel : public Model {
-public:
+  public:
     struct Box {
         float x1 = 0.0f;
         float y1 = 0.0f;
@@ -34,39 +34,28 @@ public:
     };
 
     MedicalDetectorModel();
-    void buildFromConfig(const Config& cfg);
-    const Config& getConfig() const { return cfg_; }
+    void buildFromConfig(const Config &cfg);
+    const Config &getConfig() const { return cfg_; }
 
-    static void buildInto(Model& model, const Config& cfg);
-    std::optional<TrainStepResult> trainStep(const TrainStepRequest& request) override;
+    static void buildInto(Model &model, const Config &cfg);
+    std::optional<TrainStepResult> trainStep(const TrainStepRequest &request) override;
 
-    static bool parseAnnotation(const std::string& json_text,
-                                int fallback_width,
-                                int fallback_height,
-                                int num_classes,
-                                std::vector<Box>* boxes,
-                                std::string* error = nullptr);
-    static bool loadAnnotationForImage(const std::string& image_path,
-                                       int fallback_width,
-                                       int fallback_height,
-                                       int num_classes,
-                                       std::vector<Box>* boxes,
-                                       std::string* annotation_path = nullptr,
-                                       std::string* error = nullptr);
-    static size_t encodeTarget(const std::vector<Box>& boxes,
-                               int grid_h,
-                               int grid_w,
-                               int num_classes,
-                               std::vector<float>* target);
-    static std::vector<Detection> decodeDetections(const std::vector<float>& output,
-                                                   int grid_h,
-                                                   int grid_w,
-                                                   int num_classes,
-                                                   float score_threshold,
-                                                   float nms_iou_threshold,
+    static bool parseAnnotation(const std::string &json_text, int fallback_width,
+                                int fallback_height, int num_classes, std::vector<Box> *boxes,
+                                std::string *error = nullptr);
+    static bool loadAnnotationForImage(const std::string &image_path, int fallback_width,
+                                       int fallback_height, int num_classes,
+                                       std::vector<Box> *boxes,
+                                       std::string *annotation_path = nullptr,
+                                       std::string *error = nullptr);
+    static size_t encodeTarget(const std::vector<Box> &boxes, int grid_h, int grid_w,
+                               int num_classes, std::vector<float> *target);
+    static std::vector<Detection> decodeDetections(const std::vector<float> &output, int grid_h,
+                                                   int grid_w, int num_classes,
+                                                   float score_threshold, float nms_iou_threshold,
                                                    int max_detections = 100);
-    static float intersectionOverUnion(const Box& a, const Box& b);
+    static float intersectionOverUnion(const Box &a, const Box &b);
 
-private:
+  private:
     Config cfg_;
 };

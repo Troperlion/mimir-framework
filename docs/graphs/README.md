@@ -31,17 +31,17 @@ de diagnostic sans dépendre uniquement de la couleur.
 Python 3.10 ou plus récent suffit ; le générateur ne dépend d’aucun paquet tiers :
 
 ```bash
-python3 scripts/docs/generate_diagrams.py --bundle
-python3 scripts/docs/generate_diagrams.py --check --bundle
-python3 scripts/tools/verify_docs.py
+python3 scripts/python/docs/generate_diagrams.py --bundle
+python3 scripts/python/docs/generate_diagrams.py --check --bundle
+python3 scripts/python/tools/verify_docs.py
 ```
 
 Les contenus éditables sont séparés de la mise en page :
 
-- [Architecture, registre et publication](../../scripts/docs/diagrams_architecture.json)
-- [Runtime, mémoire et cycle de vie](../../scripts/docs/diagrams_runtime.json)
-- [Modèles et comparaison](../../scripts/docs/diagrams_models.json)
-- [Générateur SVG](../../scripts/docs/generate_diagrams.py)
+- [Architecture, registre et publication](../../scripts/python/docs/diagrams_architecture.json)
+- [Runtime, mémoire et cycle de vie](../../scripts/python/docs/diagrams_runtime.json)
+- [Modèles et comparaison](../../scripts/python/docs/diagrams_models.json)
+- [Générateur SVG](../../scripts/python/docs/generate_diagrams.py)
 
 Modifiez le manifeste correspondant, vérifiez ses affirmations dans les sources
 indiquées, puis régénérez les SVG. `--check` vérifie les références locales, les
@@ -51,7 +51,7 @@ Il ne remplace pas la relecture du contenu ni le contrôle visuel des flèches.
 Pour prévisualiser les images ailleurs sans modifier celles de la documentation :
 
 ```bash
-python3 scripts/docs/generate_diagrams.py --output-dir /tmp/mimir-doc-diagrams
+python3 scripts/python/docs/generate_diagrams.py --output-dir /tmp/mimir-doc-diagrams
 ```
 
 L’option `--bundle` produit aussi l’archive locale

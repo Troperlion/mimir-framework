@@ -44,7 +44,7 @@ MPK conserve une description d’architecture sans les poids. Voir le
 cat > my_exp.json << 'EOF'
 {
   "lua": {
-    "scripts": ["scripts/templates/template_conf_load_and_train.lua"]
+    "scripts": ["scripts/lua/templates/template_conf_load_and_train.lua"]
   },
   "model": {
     "architecture": "transformer",
@@ -67,7 +67,7 @@ EOF
 Ce template construit le modèle et teste un forward synthétique. Il affiche
 les paramètres `training`, mais ne charge pas de dataset et n'exécute pas de
 boucle d'entraînement. Pour un run complet, choisissez un script fourni dans
-`scripts/training/` et sa configuration correspondante.
+`scripts/lua/training/` et sa configuration correspondante.
 
 ---
 
@@ -120,7 +120,7 @@ Si la section `lua.scripts` est profondément imbriquée, vous pouvez l'organise
 {
   "run": {
     "lua": {
-      "scripts": ["scripts/templates/template_conf_load_and_train.lua"]
+      "scripts": ["scripts/lua/templates/template_conf_load_and_train.lua"]
     }
   }
 }
@@ -255,7 +255,7 @@ run. Une valeur de config remplace une valeur héritée du shell ou exportée pa
     "MIMIR_RUNTIME_TRACE": false
   },
   "lua": {
-    "scripts": ["scripts/templates/template_conf_load_and_train.lua"]
+    "scripts": ["scripts/lua/templates/template_conf_load_and_train.lua"]
   }
 }
 ```
@@ -280,7 +280,7 @@ pour savoir quelles variables sont effectivement lues par chaque sous-système.
 Les chemins `scripts/workflows/*` et `scripts/stages/*` des exemples ci-dessous
 sont des **noms illustratifs à créer dans votre projet** ; ils ne sont pas fournis
 dans ce dépôt. Pour partir d’un fichier existant, copie
-`scripts/templates/template_conf_load_and_train.lua` et adapte-le.
+`scripts/lua/templates/template_conf_load_and_train.lua` et adapte-le.
 
 ### Exemple 1: Entraînement paramétrisé
 
@@ -399,7 +399,7 @@ local data = load_csv(CONF_DIR .. "/../data/train.csv")
 ```json
 {
   "description": "Expérience 42 : inspection d'un Transformer natif",
-  "lua": { "scripts": ["scripts/templates/template_conf_load_and_train.lua"] }
+  "lua": { "scripts": ["scripts/lua/templates/template_conf_load_and_train.lua"] }
 }
 ```
 
@@ -407,7 +407,7 @@ local data = load_csv(CONF_DIR .. "/../data/train.csv")
 
 ```json
 {
-  "lua": { "scripts": ["scripts/templates/template_conf_load_and_train.lua"] },
+  "lua": { "scripts": ["scripts/lua/templates/template_conf_load_and_train.lua"] },
   "model": { "architecture": "transformer", "d_model": 128 },
   "training": { "num_epochs": 1, "learning_rate": 0.0001 },
   "inference": { "temperature": 0.8 },
@@ -477,8 +477,8 @@ d'un checkpoint. Pour des arguments analysés par le script, appliquez
 
 Voir:
 - `configs/example_conf_driven.json` — Exemple simple de config
-- `scripts/templates/template_conf_load_and_train.lua` — Template pour entraînement
-- `scripts/examples/example_conf_inference.lua` — Exemple d'inférence
+- `scripts/lua/templates/template_conf_load_and_train.lua` — Template pour entraînement
+- `scripts/lua/examples/example_conf_inference.lua` — Exemple d'inférence
 
 Utilisation:
 ```bash

@@ -334,4 +334,4 @@ Lambda, CrossAttention (partiel), EmbeddingBag, Bilinear
 
 ---
 
-*Mise à jour automatique à chaque commit via `scripts/generate_op_coverage.sh`*
+*Mise à jour automatique à chaque commit via `scripts/bash/generate_op_coverage.sh`*

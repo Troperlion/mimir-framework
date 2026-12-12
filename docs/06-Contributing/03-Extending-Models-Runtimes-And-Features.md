@@ -105,8 +105,8 @@ Checklist registre :
 Commandes utiles :
 
 ```bash
-./bin/mimir --lua scripts/tools/inspect_architectures.lua -- -a
-./bin/mimir --lua scripts/tools/inspect_architectures.lua -- -l my_new_model -p --layers --stats
+./bin/mimir --lua scripts/lua/tools/inspect_architectures.lua -- -a
+./bin/mimir --lua scripts/lua/tools/inspect_architectures.lua -- -l my_new_model -p --layers --stats
 ```
 
 Attendu :
@@ -156,7 +156,7 @@ Exemples de fonctionnalités transverses :
 - nouvelle op/layer,
 - nouveau format ou champ de sérialisation,
 - nouvelle option CLI,
-- nouvel outil dans `scripts/tools/`.
+- nouvel outil dans `scripts/<langage>/tools/`.
 
 ### 4.1 Nouvelle op/layer
 
@@ -199,7 +199,7 @@ Checklist :
 
 Zone principale :
 
-- `scripts/tools/*.lua`
+- `scripts/lua/tools/*.lua`
 
 Checklist :
 

@@ -3,11 +3,9 @@
 #include <cstdlib>
 #include <iostream>
 
-inline bool nearf(float a, float b, float eps = 1e-6f) {
-    return std::fabs(a - b) <= eps;
-}
+inline bool nearf(float a, float b, float eps = 1e-6f) { return std::fabs(a - b) <= eps; }
 
-inline void setTestEnvironment(const char* name, const char* value) {
+inline void setTestEnvironment(const char *name, const char *value) {
 #ifdef _WIN32
     _putenv_s(name, value);
 #else
@@ -15,7 +13,7 @@ inline void setTestEnvironment(const char* name, const char* value) {
 #endif
 }
 
-inline void unsetTestEnvironment(const char* name) {
+inline void unsetTestEnvironment(const char *name) {
 #ifdef _WIN32
     _putenv_s(name, "");
 #else
@@ -30,5 +28,17 @@ inline void configureNativeRuntimeTest() {
     setTestEnvironment("MIMIR_RUNTIME_AUTOTUNE", "0");
 }
 
-#define TASSERT_TRUE(x) do { if (!(x)) { std::cerr << "FAIL: " #x "\n"; return 1; } } while (0)
-#define TASSERT_NEAR(a,b,e) do { if (!nearf((a),(b),(e))) { std::cerr << "FAIL: " #a " ~= " #b "\n"; return 1; } } while (0)
+#define TASSERT_TRUE(x)                                                                            \
+    do {                                                                                           \
+        if (!(x)) {                                                                                \
+            std::cerr << "FAIL: " #x "\n";                                                         \
+            return 1;                                                                              \
+        }                                                                                          \
+    } while (0)
+#define TASSERT_NEAR(a, b, e)                                                                      \
+    do {                                                                                           \
+        if (!nearf((a), (b), (e))) {                                                               \
+            std::cerr << "FAIL: " #a " ~= " #b "\n";                                               \
+            return 1;                                                                              \
+        }                                                                                          \
+    } while (0)

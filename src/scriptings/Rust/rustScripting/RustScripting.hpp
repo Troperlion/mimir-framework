@@ -9,33 +9,33 @@ class LuaScripting;
 #include "scriptings/ScriptingContext.hpp"
 
 class RustScripting : public ScriptingRuntime {
-public:
+  public:
     RustScripting();
     ~RustScripting() override;
 
-    void setArgs(const std::string& script_path,
-                 const std::vector<std::string>& script_args) override;
-    bool loadScript(const std::string& filepath) override;
-    bool executeScript(const std::string& code) override;
+    void setArgs(const std::string &script_path,
+                 const std::vector<std::string> &script_args) override;
+    bool loadScript(const std::string &filepath) override;
+    bool executeScript(const std::string &code) override;
     void registerAPI() override;
-    void setSystemConfig(const json& conf, const std::string& path, const std::string& dir);
+    void setSystemConfig(const json &conf, const std::string &path, const std::string &dir);
 
-private:
+  private:
     std::unique_ptr<LuaScripting> native_;
     std::string conf_path_, conf_dir_;
-    bool runScript(const std::string& code, const std::string& source_file);
+    bool runScript(const std::string &code, const std::string &source_file);
 };
 
 class RustContext : public ScriptingContext {
-public:
-    static RustContext& getInstance() {
+  public:
+    static RustContext &getInstance() {
         static RustContext instance;
         return instance;
     }
 
-private:
+  private:
     RustContext() = default;
     ~RustContext() = default;
-    RustContext(const RustContext&) = delete;
-    RustContext& operator=(const RustContext&) = delete;
+    RustContext(const RustContext &) = delete;
+    RustContext &operator=(const RustContext &) = delete;
 };

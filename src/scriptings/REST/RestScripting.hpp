@@ -14,21 +14,21 @@ struct RestOptions {
     uint16_t port = 8765;
     size_t max_request_bytes = 64 * 1024 * 1024;
     std::string token;
-    std::function<void(const json&)> on_ready;
+    std::function<void(const json &)> on_ready;
 };
 
 // A local HTTP frontend to the same registered functions as the Lua runtime.
 // Every request borrows this instance's persistent model/optimizer context.
 class RestScripting {
-public:
+  public:
     RestScripting();
     ~RestScripting();
-    void setArgs(const std::string& path, const std::vector<std::string>& args);
-    void setSystemConfig(const json& config, const std::string& path, const std::string& directory);
-    bool serve(const RestOptions& options = RestOptions{});
-    ScriptingContext& context() { return context_; }
+    void setArgs(const std::string &path, const std::vector<std::string> &args);
+    void setSystemConfig(const json &config, const std::string &path, const std::string &directory);
+    bool serve(const RestOptions &options = RestOptions{});
+    ScriptingContext &context() { return context_; }
 
-private:
+  private:
     std::unique_ptr<LuaScripting> native_;
     ScriptingContext context_;
     std::string script_path_ = "rest";

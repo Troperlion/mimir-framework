@@ -1,9 +1,9 @@
 # Inférence
 
-> **⚠️ AVERTISSEMENT IMPORTANT**  
-> Les exemples de génération de texte sont théoriques.  
-> API réelle : `Mimir.Model.infer(input)` ou `Mimir.Model.forward(input)`.  
-> **Référez-vous à `scripts/example_gpt.lua` pour des exemples corrects.**  
+> **⚠️ AVERTISSEMENT IMPORTANT**
+> Les exemples de génération de texte sont théoriques.
+> API réelle : `Mimir.Model.infer(input)` ou `Mimir.Model.forward(input)`.
+> **Référez-vous à `scripts/lua/example_gpt.lua` pour des exemples corrects.**
 
 Guide d'utilisation de modèles entraînés pour la génération et prédiction.
 
@@ -49,14 +49,14 @@ function predict(model, raw_input)
     -- Preprocessing
     local normalized = normalize(raw_input)
     local input_tensor = {normalized}
-    
+
     -- Forward
     local output = Mimir.Model.forward(model, input_tensor)
-    
+
     -- Postprocessing
     local probabilities = softmax(output[1])
     local prediction = argmax(probabilities)
-    
+
     return prediction, probabilities
 end
 
@@ -77,24 +77,24 @@ function generate_greedy(model, tokenizer, prompt, max_length)
     -- Encoder prompt
     local input_ids = Mimir.Tokenizer.encode(tokenizer, prompt)
     local eos_id = Mimir.Tokenizer.getEosTokenId(tokenizer)
-    
+
     for i = 1, max_length do
         -- Forward
         local output = Mimir.Model.forward(model, {input_ids})
-        
+
         -- Prendre token avec plus haute probabilité
         local logits = output[1][#output[1]]
         local next_token = argmax(logits)
-        
+
         -- Ajouter
         table.insert(input_ids, next_token)
-        
+
         -- Stop si EOS
         if next_token == eos_id then
             break
         end
     end
-    
+
     -- Décoder
     return Mimir.Tokenizer.decode(tokenizer, input_ids)
 end
@@ -115,27 +115,27 @@ print(story)
 function generate_with_temperature(model, tokenizer, prompt, max_length, temperature)
     local input_ids = Mimir.Tokenizer.encode(tokenizer, prompt)
     local eos_id = Mimir.Tokenizer.getEosTokenId(tokenizer)
-    
+
     for i = 1, max_length do
         local output = Mimir.Model.forward(model, {input_ids})
         local logits = output[1][#output[1]]
-        
+
         -- Appliquer température
         for j = 1, #logits do
             logits[j] = logits[j] / temperature
         end
-        
+
         -- Softmax + sampling
         local probs = softmax(logits)
         local next_token = sample_from_distribution(probs)
-        
+
         table.insert(input_ids, next_token)
-        
+
         if next_token == eos_id then
             break
         end
     end
-    
+
     return Mimir.Tokenizer.decode(tokenizer, input_ids)
 end
 
@@ -154,26 +154,26 @@ local text2 = generate_with_temperature(model, tokenizer, prompt, 50, 1.2)  -- C
 function generate_topk(model, tokenizer, prompt, max_length, k)
     local input_ids = Mimir.Tokenizer.encode(tokenizer, prompt)
     local eos_id = Mimir.Tokenizer.getEosTokenId(tokenizer)
-    
+
     for i = 1, max_length do
         local output = Mimir.Model.forward(model, {input_ids})
         local logits = output[1][#output[1]]
-        
+
         -- Garder top-K
         local top_k_indices, top_k_probs = get_top_k(logits, k)
-        
+
         -- Renormaliser et sampler
         local probs = softmax(top_k_probs)
         local sampled_idx = sample_from_distribution(probs)
         local next_token = top_k_indices[sampled_idx]
-        
+
         table.insert(input_ids, next_token)
-        
+
         if next_token == eos_id then
             break
         end
     end
-    
+
     return Mimir.Tokenizer.decode(tokenizer, input_ids)
 end
 
@@ -188,13 +188,13 @@ end
 function beam_search(model, tokenizer, prompt, max_length, beam_width)
     local eos_id = Mimir.Tokenizer.getEosTokenId(tokenizer)
     local start_ids = Mimir.Tokenizer.encode(tokenizer, prompt)
-    
+
     -- Initialiser beams
     local beams = {{ids = start_ids, score = 0.0}}
-    
+
     for step = 1, max_length do
         local candidates = {}
-        
+
         for _, beam in ipairs(beams) do
             if beam.ids[#beam.ids] == eos_id then
                 table.insert(candidates, beam)
@@ -203,21 +203,21 @@ function beam_search(model, tokenizer, prompt, max_length, beam_width)
                 local output = Mimir.Model.forward(model, {beam.ids})
                 local logits = output[1][#output[1]]
                 local probs = softmax(logits)
-                
+
                 -- Top-K candidats
                 local top_k_indices, top_k_probs = get_top_k(probs, beam_width)
-                
+
                 for i = 1, beam_width do
                     local new_ids = copy(beam.ids)
                     table.insert(new_ids, top_k_indices[i])
-                    
+
                     local new_score = beam.score + math.log(top_k_probs[i])
-                    
+
                     table.insert(candidates, {ids = new_ids, score = new_score})
                 end
             end
         end
-        
+
         -- Garder top beam_width
         table.sort(candidates, function(a, b) return a.score > b.score end)
         beams = {}
@@ -225,7 +225,7 @@ function beam_search(model, tokenizer, prompt, max_length, beam_width)
             table.insert(beams, candidates[i])
         end
     end
-    
+
     -- Retourner meilleur beam
     local best_beam = beams[1]
     return Mimir.Tokenizer.decode(tokenizer, best_beam.ids)
@@ -246,22 +246,22 @@ function classify_image(model, image_path, class_names)
     local image = load_image(image_path)
     image = resize(image, 224, 224)
     image = normalize(image, {0.485, 0.456, 0.406}, {0.229, 0.224, 0.225})
-    
+
     -- Forward
     model.setMode(model, "eval")
     local output = Mimir.Model.forward(model, {image})
-    
+
     -- Top-5 prédictions
     local probs = softmax(output[1])
     local top5_indices, top5_probs = get_top_k(probs, 5)
-    
+
     print("Top 5 prédictions:")
     for i = 1, 5 do
         local class_id = top5_indices[i]
         local confidence = top5_probs[i]
         print(string.format("%d. %s: %.2f%%", i, class_names[class_id], confidence * 100))
     end
-    
+
     return top5_indices[1], top5_probs[1]
 end
 
@@ -277,11 +277,11 @@ classify_image(model, "cat.jpg", classes)
 function segment_image(model, image_path, num_classes)
     local image = load_image(image_path)
     local h, w = get_dimensions(image)
-    
+
     -- Forward
     local output = Mimir.Model.forward(model, {image})
     -- output = [1, num_classes, h, w]
-    
+
     -- Argmax par pixel
     local segmentation_map = {}
     for i = 1, h do
@@ -294,7 +294,7 @@ function segment_image(model, image_path, num_classes)
             segmentation_map[i][j] = argmax(pixel_logits)
         end
     end
-    
+
     return segmentation_map
 end
 
@@ -312,26 +312,26 @@ save_segmentation(seg_map, "output_mask.png")
 ```lua
 function batch_predict(model, inputs, batch_size)
     local results = {}
-    
+
     for i = 1, #inputs, batch_size do
         -- Créer batch
         local batch = {}
         for j = i, math.min(i + batch_size - 1, #inputs) do
             table.insert(batch, inputs[j])
         end
-        
+
         -- Padder au même longueur
         batch = pad_batch(batch)
-        
+
         -- Forward
         local outputs = Mimir.Model.forward(model, batch)
-        
+
         -- Collecter
         for k, output in ipairs(outputs) do
             table.insert(results, output)
         end
     end
-    
+
     return results
 end
 
@@ -406,24 +406,24 @@ local conversation_history = ""
 while true do
     io.write("You: ")
     local user_input = io.read()
-    
+
     if user_input == "quit" then
         break
     end
-    
+
     -- Ajouter à historique
     conversation_history = conversation_history .. "User: " .. user_input .. "\n"
-    
+
     -- Générer réponse
     local response = generate_with_temperature(
         model, tokenizer, conversation_history .. "Bot:", 50, 0.8
     )
-    
+
     -- Extraire uniquement réponse bot
     response = response:match("Bot: (.+)")
-    
+
     conversation_history = conversation_history .. "Bot: " .. response .. "\n"
-    
+
     print("Bot:", response)
 end
 ```
@@ -439,16 +439,16 @@ function analyze_sentiment(model, tokenizer, text)
         padding = "max_length",
         truncation = true
     })
-    
+
     -- Prédire
     local output = Mimir.Model.forward(model, {input_ids})
     local probs = softmax(output[1])
-    
+
     -- Interpréter
     local sentiments = {"Négatif", "Neutre", "Positif"}
     local predicted_sentiment = argmax(probs)
     local confidence = probs[predicted_sentiment]
-    
+
     return sentiments[predicted_sentiment], confidence
 end
 

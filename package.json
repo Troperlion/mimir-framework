@@ -1,0 +1,12 @@
+{
+  "name": "mimir-development-tools",
+  "private": true,
+  "scripts": {
+    "format:cpp": "node scripts/js/tools/format-cpp.mjs --write",
+    "format:cpp:check": "node scripts/js/tools/format-cpp.mjs --check",
+    "test:format:cpp": "node --test scripts/js/tests/test_prettier_cpp.mjs"
+  },
+  "devDependencies": {
+    "prettier": "3.7.4"
+  }
+}

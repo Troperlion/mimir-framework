@@ -127,7 +127,7 @@ Points à connaître :
 - `src/runtimes/cpu/PrimerKernels.hpp` implémente leurs valeurs et gradients,
   avec validation des domaines et publication après contrôle de finitude.
 - `src/runtimes/cuda/CudaPrimerOps.cuh` est la source de génération portable,
-  utilisée par `scripts/dev/generate_portable_reference.py` pour produire
+  utilisée par `scripts/python/dev/generate_portable_reference.py` pour produire
   `PortablePrimerOps.hpp`, `reference.comp`, `reference.cl` et les shaders
   embarqués sous `src/runtimes/portable/`. Ce chemin de génération ne déclare
   pas de prise en charge native CUDA/ROCm pour ces types.
@@ -136,7 +136,7 @@ Points à connaître :
 - `src/Serialization/LayerMetadata.hpp` préserve formes, axes et connexions
   pour les graphes restaurés depuis RawFolder ou SafeTensors.
 - Tests : `Tests/test_runtime_primer.cpp` couvre les runtimes et les
-  checkpoints ; `scripts/tests/test_primer_ops.lua` exerce l’API de graphe,
+  checkpoints ; `scripts/lua/tests/test_primer_ops.lua` exerce l’API de graphe,
   le backward et une mise à jour des poids.
 
 Les [contrats des couches et opérations](../04-Architecture-Internals/14-Layers-And-Ops.md)

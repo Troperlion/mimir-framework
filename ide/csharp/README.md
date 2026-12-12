@@ -8,7 +8,7 @@ et le registre Lua réellement chargé. Ils ne simulent pas le calcul du framewo
 Depuis la racine du dépôt :
 
 ```sh
-python3 scripts/tools/generate_ide_helpers.py --binary ./bin/mimir
+python3 scripts/python/tools/generate_ide_helpers.py --binary ./bin/mimir
 dotnet build ide/csharp/Mimir.csproj
 ./bin/mimir --csharp ide/csharp/example.csx
 ```
@@ -61,5 +61,5 @@ Les tableaux numériques `float[]` et `int[]` usuels n'ont pas cette ambiguïté
 Le test indépendant du codec compile le client exact du bridge avec le SDK local :
 
 ```sh
-python3 scripts/tests/test_csharp_client.py
+python3 scripts/python/tests/test_csharp_client.py
 ```

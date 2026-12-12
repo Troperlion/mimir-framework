@@ -418,8 +418,8 @@ log("\n✅ Test MyNewLayer réussi!\n")
 - `Model.cpp` case Conv2d - Convolution 2D complexe
 
 ### Tests
-- `scripts/tests/test_clean_system.lua` - Test complet du système
-- `scripts/tests/test_unified_layers.lua` - Tests individuels
+- `scripts/lua/tests/test_clean_system.lua` - Test complet du système
+- `scripts/lua/tests/test_unified_layers.lua` - Tests individuels
 
 ---
 

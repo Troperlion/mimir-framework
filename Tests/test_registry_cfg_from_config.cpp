@@ -10,7 +10,12 @@ int main() {
     {
         json full = {
             {"architecture", "unet"},
-            {"unet", {{"image_w", 32}, {"image_h", 32}, {"image_c", 3}, {"base_channels", 24}, {"depth", 5}}},
+            {"unet",
+             {{"image_w", 32},
+              {"image_h", 32},
+              {"image_c", 3},
+              {"base_channels", 24},
+              {"depth", 5}}},
             {"tokenizer", {{"max_vocab", 1234}, {"max_sequence_length", 77}}},
             {"training", {{"learning_rate", 1e-4}, {"batch_size", 2}}},
         };
@@ -30,7 +35,8 @@ int main() {
 
         // Parent keys must be preserved in the returned cfg.
         TASSERT_TRUE(cfg.contains("tokenizer") && cfg["tokenizer"].is_object());
-        TASSERT_TRUE(cfg["tokenizer"].contains("max_vocab") && cfg["tokenizer"]["max_vocab"].get<int>() == 1234);
+        TASSERT_TRUE(cfg["tokenizer"].contains("max_vocab") &&
+                     cfg["tokenizer"]["max_vocab"].get<int>() == 1234);
         TASSERT_TRUE(cfg.contains("training") && cfg["training"].is_object());
     }
 
@@ -38,7 +44,12 @@ int main() {
     {
         json full = {
             {"model", {{"type", "unet"}}},
-            {"unet", {{"image_w", 16}, {"image_h", 16}, {"image_c", 1}, {"base_channels", 8}, {"depth", 2}}},
+            {"unet",
+             {{"image_w", 16},
+              {"image_h", 16},
+              {"image_c", 1},
+              {"base_channels", 8},
+              {"depth", 2}}},
         };
 
         std::string arch;
@@ -52,7 +63,12 @@ int main() {
     {
         json full = {
             {"type", "basic_mlp"},
-            {"basic_mlp", {{"input_dim", 3}, {"hidden_dim", 7}, {"output_dim", 2}, {"hidden_layers", 2}, {"dropout", 0.0}}},
+            {"basic_mlp",
+             {{"input_dim", 3},
+              {"hidden_dim", 7},
+              {"output_dim", 2},
+              {"hidden_layers", 2},
+              {"dropout", 0.0}}},
         };
 
         std::string arch;

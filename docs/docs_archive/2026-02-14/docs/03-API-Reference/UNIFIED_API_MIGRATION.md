@@ -103,7 +103,7 @@ Mimir.Serialization.save_enhanced_debug("debug.json", {
 ## ✅ Tests Validés
 
 ### Test 1: API Unifiée
-**Fichier**: [scripts/tests/test_unified_api.lua](../../scripts/tests/test_unified_api.lua)
+**Fichier**: [scripts/lua/tests/test_unified_api.lua](../../scripts/lua/tests/test_unified_api.lua)
 
 Résultats :
 ```
@@ -114,7 +114,7 @@ Résultats :
 ```
 
 ### Test 2: Benchmark Conv Training
-**Fichier**: [scripts/benchmarks/benchmark_conv_train.lua](../../scripts/benchmarks/benchmark_conv_train.lua)
+**Fichier**: [scripts/lua/benchmarks/benchmark_conv_train.lua](../../scripts/lua/benchmarks/benchmark_conv_train.lua)
 
 Utilise maintenant l'API unifiée avec options v1.1.0 :
 ```lua
@@ -170,7 +170,7 @@ Mimir.Serialization.save("debug.json", "debug_json", {
 
 - [Enhanced Debug JSON Format](ENHANCED_DEBUG_JSON.md) - Guide complet v1.1.0
 - [Serialization API](SAVE_LOAD.md) - Documentation générale
-- [Test Unitaire](../../scripts/tests/test_unified_api.lua) - Exemples d'utilisation
+- [Test Unitaire](../../scripts/lua/tests/test_unified_api.lua) - Exemples d'utilisation
 
 ## ✅ Résultat
 

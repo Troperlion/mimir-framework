@@ -90,8 +90,8 @@ registry.registerArchitecture({
 ## 6. Validation rapide
 
 ```bash
-./bin/mimir --lua scripts/tools/inspect_architectures.lua -- -a
-./bin/mimir --lua scripts/tools/inspect_architectures.lua -- -l my_new_model -p --layers --stats
+./bin/mimir --lua scripts/lua/tools/inspect_architectures.lua -- -a
+./bin/mimir --lua scripts/lua/tools/inspect_architectures.lua -- -l my_new_model -p --layers --stats
 ```
 
 Attendu :
@@ -120,8 +120,8 @@ Objectif : ajouter une architecture et la rendre exploitable par tous les points
 Commandes de validation :
 
 ```bash
-./bin/mimir --lua scripts/tools/inspect_architectures.lua -- -a
-./bin/mimir --lua scripts/tools/inspect_architectures.lua -- -l my_new_model -p --layers --stats
+./bin/mimir --lua scripts/lua/tools/inspect_architectures.lua -- -a
+./bin/mimir --lua scripts/lua/tools/inspect_architectures.lua -- -l my_new_model -p --layers --stats
 ```
 
 Smoke Lua de verification :

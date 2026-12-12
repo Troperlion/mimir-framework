@@ -44,10 +44,10 @@ Choisir l'une des deux façons de désigner le script :
 ```bash
 # Script Lua donné en argument
 docker compose run --rm mimir \
-  --lua scripts/templates/template_new_model.lua
+  --lua scripts/lua/templates/template_new_model.lua
 
 # Ou script choisi avec SCRIPT, avec les arguments Lua après --
-SCRIPT=scripts/benchmarks/benchmark_nms.lua \
+SCRIPT=scripts/lua/benchmarks/benchmark_nms.lua \
   docker compose run --rm mimir -- --quick
 ```
 
@@ -88,13 +88,13 @@ Si la commande échoue :
 ## 2) Exécuter un script Lua
 
 ```bash
-./bin/mimir --lua scripts/examples/inspect_vae_conv.lua
+./bin/mimir --lua scripts/lua/examples/inspect_vae_conv.lua
 ```
 
 Cet exemple vérifie le câblage CLI → Lua, le registre et l’allocation d’un modèle sans charger de dataset. Pour une validation plus large :
 
 ```bash
-./bin/mimir --lua scripts/tests/test_serialization_smoke.lua
+./bin/mimir --lua scripts/lua/tests/test_serialization_smoke.lua
 ```
 
 L'inspection vérifie la création d'un petit VAE natif ; le smoke test vérifie

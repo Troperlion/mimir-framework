@@ -28,13 +28,14 @@ std::vector<float> timeEmbedding(int timestep, int dimension) {
     return result;
 }
 
-double rms(const std::vector<float>& values) {
+double rms(const std::vector<float> &values) {
     double sum = 0;
-    for (float value : values) sum += double(value) * value;
+    for (float value : values)
+        sum += double(value) * value;
     return values.empty() ? 0 : std::sqrt(sum / values.size());
 }
 
-double mse(const std::vector<float>& actual, const std::vector<float>& target) {
+double mse(const std::vector<float> &actual, const std::vector<float> &target) {
     double sum = 0;
     for (size_t i = 0; i < target.size(); ++i) {
         const double difference = double(actual[i]) - target[i];
@@ -43,18 +44,24 @@ double mse(const std::vector<float>& actual, const std::vector<float>& target) {
     return sum / target.size();
 }
 
-std::vector<float> predict(LumenLatentDiffusionModel& model, const Example& example, bool wrong_prompt = false) {
+std::vector<float> predict(LumenLatentDiffusionModel &model, const Example &example,
+                           bool wrong_prompt = false) {
     auto ids = example.ids;
-    if (wrong_prompt) ids[0] = ids[0] == 3 ? 5 : 3;
-    return model.forwardPassNamed({{"__input__", example.sample}, {"timestep", example.embedding},
-                                  {"diffusion_signal_scale", example.signal}, {"diffusion_noise_scale", example.noise}},
-                                 {{"text_ids", ids}}, false);
+    if (wrong_prompt)
+        ids[0] = ids[0] == 3 ? 5 : 3;
+    return model.forwardPassNamed({{"__input__", example.sample},
+                                   {"timestep", example.embedding},
+                                   {"diffusion_signal_scale", example.signal},
+                                   {"diffusion_noise_scale", example.noise}},
+                                  {{"text_ids", ids}}, false);
 }
 
-Model::TrainStepRequest request(const Example& example, Optimizer& optimizer) {
+Model::TrainStepRequest request(const Example &example, Optimizer &optimizer) {
     Model::TrainStepRequest result;
-    result.float_inputs = {{"__input__", &example.sample}, {"timestep", &example.embedding},
-                           {"diffusion_signal_scale", &example.signal}, {"diffusion_noise_scale", &example.noise}};
+    result.float_inputs = {{"__input__", &example.sample},
+                           {"timestep", &example.embedding},
+                           {"diffusion_signal_scale", &example.signal},
+                           {"diffusion_noise_scale", &example.noise}};
     result.int_inputs = {{"text_ids", &example.ids}};
     result.target = &example.epsilon;
     result.optimizer = &optimizer;
@@ -84,16 +91,17 @@ int main() {
     TASSERT_TRUE(model.modelConfig["architecture_version"] == 7);
     // Legacy weight-only imports skip global initialization. Added parameters
     // must already have usable values immediately after allocation.
-    for (const char* name : {"lumen/text/context_norm", "lumen/time/block_norm"}) {
-        const auto* allocated_norm = model.getLayerByName(name);
+    for (const char *name : {"lumen/text/context_norm", "lumen/time/block_norm"}) {
+        const auto *allocated_norm = model.getLayerByName(name);
         TASSERT_TRUE(allocated_norm != nullptr);
         for (int i = 0; i < cfg.hidden_size; ++i) {
             TASSERT_NEAR(allocated_norm->getWeights()[i], 1.f, 1e-7f);
             TASSERT_NEAR(allocated_norm->getWeights()[i + cfg.hidden_size], 0.f, 1e-7f);
         }
     }
-    for (const char* name : {"lumen/dit/block1/self_gate", "lumen/dit/block1/cross_gate", "lumen/dit/block1/mlp_gate", "lumen/dit/block1/time_gate"}) {
-        const auto* gate = model.getLayerByName(name);
+    for (const char *name : {"lumen/dit/block1/self_gate", "lumen/dit/block1/cross_gate",
+                             "lumen/dit/block1/mlp_gate", "lumen/dit/block1/time_gate"}) {
+        const auto *gate = model.getLayerByName(name);
         TASSERT_TRUE(gate != nullptr);
         for (size_t i = 0; i < gate->getWeightsSize(); ++i)
             TASSERT_NEAR(gate->getWeights()[i], .1f, 1e-7f);
@@ -110,11 +118,13 @@ int main() {
         std::mt19937 random(1000 + seed);
         std::normal_distribution<float> gaussian;
         std::vector<float> epsilon(4 * 4 * 3);
-        for (auto& value : epsilon) value = gaussian(random);
+        for (auto &value : epsilon)
+            value = gaussian(random);
         for (int timestep : timesteps) {
             double alpha = 1.;
             for (int t = 0; t <= timestep; ++t)
-                alpha *= 1. - cfg.beta_start - double(t) / (cfg.diffusion_steps - 1) * (cfg.beta_end - cfg.beta_start);
+                alpha *= 1. - cfg.beta_start -
+                         double(t) / (cfg.diffusion_steps - 1) * (cfg.beta_end - cfg.beta_start);
             for (int image = 0; image < 2; ++image) {
                 Example example;
                 example.timestep = timestep;
@@ -125,7 +135,8 @@ int main() {
                 example.ids = {image ? 5 : 3};
                 example.sample.resize(epsilon.size());
                 for (size_t i = 0; i < epsilon.size(); ++i) {
-                    const float clean = (image ? 1.f : -1.f) * (.35f + .2f * std::sin(float(i) * .5f));
+                    const float clean =
+                        (image ? 1.f : -1.f) * (.35f + .2f * std::sin(float(i) * .5f));
                     example.sample[i] = example.signal[0] * clean + example.noise[0] * epsilon[i];
                 }
                 examples.push_back(std::move(example));
@@ -140,7 +151,8 @@ int main() {
         std::mt19937 random(9000 + seed);
         std::normal_distribution<float> gaussian;
         std::vector<float> epsilon(4 * 4 * 3);
-        for (auto& value : epsilon) value = gaussian(random);
+        for (auto &value : epsilon)
+            value = gaussian(random);
         for (int image = 0; image < 2; ++image) {
             Example example = examples[size_t(4 + image)]; // t950, matching clean image.
             example.epsilon = epsilon;
@@ -152,7 +164,8 @@ int main() {
         }
     }
     double held_out_baseline = 0;
-    for (const auto& example : held_out) held_out_baseline += rms(example.epsilon) * rms(example.epsilon);
+    for (const auto &example : held_out)
+        held_out_baseline += rms(example.epsilon) * rms(example.epsilon);
     held_out_baseline /= held_out.size();
     // Check the production depth independently from the tiny learning fixture.
     // Temporal projections may grow during learning; normalization plus gates
@@ -168,16 +181,19 @@ int main() {
         const auto before_growth = predict(deep, examples.back());
         std::vector<float> summed_time(size_t(cfg.hidden_size), 0.f);
         for (int block = 1; block <= deep_cfg.depth; ++block) {
-            const auto& scaled = deep.getTensor("lumen/dit/block" + std::to_string(block) + "/time_scaled");
+            const auto &scaled =
+                deep.getTensor("lumen/dit/block" + std::to_string(block) + "/time_scaled");
             TASSERT_TRUE(scaled.size() == size_t(cfg.hidden_size));
             TASSERT_TRUE(rms(scaled) <= .10001);
-            for (size_t i = 0; i < scaled.size(); ++i) summed_time[i] += scaled[i];
+            for (size_t i = 0; i < scaled.size(); ++i)
+                summed_time[i] += scaled[i];
         }
         TASSERT_TRUE(rms(summed_time) <= .8001);
         TASSERT_TRUE(rms(deep.getTensor("lumen/dit/block8/out")) < 5.);
-        auto* packed_time = deep.getLayerByName("lumen/time/block_projection");
+        auto *packed_time = deep.getLayerByName("lumen/time/block_projection");
         const double packed_rms_before = rms(deep.getTensor("lumen/time/blocks_packed"));
-        for (size_t i = 0; i < packed_time->getWeightsSize(); ++i) packed_time->getWeights()[i] *= 100.f;
+        for (size_t i = 0; i < packed_time->getWeightsSize(); ++i)
+            packed_time->getWeights()[i] *= 100.f;
         const auto after_growth = predict(deep, examples.back());
         TASSERT_TRUE(rms(deep.getTensor("lumen/time/blocks_packed")) > 99. * packed_rms_before);
         TASSERT_TRUE(rms(deep.getTensor("lumen/time/blocks_normalized")) < 1.001);
@@ -186,7 +202,7 @@ int main() {
                   << " projection_growth_mse=" << mse(before_growth, after_growth) << '\n';
     }
     double baseline = 0, initial = 0;
-    for (const auto& example : examples) {
+    for (const auto &example : examples) {
         initial += mse(predict(model, example), example.epsilon);
         baseline += rms(example.epsilon) * rms(example.epsilon);
     }
@@ -194,10 +210,11 @@ int main() {
     baseline /= examples.size();
     TASSERT_TRUE(rms(model.getTensor("lumen/text/context_normalized")) < 1.1);
     TASSERT_TRUE(rms(model.getTensor("lumen/dit/block2/out")) < 4.);
-    auto* positions = model.getLayerByName("lumen/dit/position");
+    auto *positions = model.getLayerByName("lumen/dit/position");
     TASSERT_TRUE(positions && positions->trainable_parameter);
-    for (const char* name : {"lumen/dit/block1/self_gate", "lumen/dit/block1/cross_gate", "lumen/dit/block1/mlp_gate", "lumen/dit/block1/time_gate"}) {
-        const auto* gate = model.getLayerByName(name);
+    for (const char *name : {"lumen/dit/block1/self_gate", "lumen/dit/block1/cross_gate",
+                             "lumen/dit/block1/mlp_gate", "lumen/dit/block1/time_gate"}) {
+        const auto *gate = model.getLayerByName(name);
         TASSERT_TRUE(gate && gate->trainable_parameter);
         for (size_t i = 0; i < gate->getWeightsSize(); ++i)
             TASSERT_NEAR(gate->getWeights()[i], .1f, 1e-7f);
@@ -214,17 +231,19 @@ int main() {
     TASSERT_TRUE(rms(positions->grad_weights) > 1e-8);
     TASSERT_TRUE(rms(model.getLayerByName("lumen/text/context_norm")->grad_weights) > 1e-8);
     TASSERT_TRUE(rms(model.getLayerByName("lumen/time/block_norm")->grad_weights) > 1e-8);
-    for (const char* name : {"lumen/dit/block1/self_gate", "lumen/dit/block1/cross_gate", "lumen/dit/block1/mlp_gate", "lumen/dit/block1/time_gate"})
+    for (const char *name : {"lumen/dit/block1/self_gate", "lumen/dit/block1/cross_gate",
+                             "lumen/dit/block1/mlp_gate", "lumen/dit/block1/time_gate"})
         TASSERT_TRUE(rms(model.getLayerByName(name)->grad_weights) > 1e-8);
 
     // Cross gates repeat across patches; temporal gates broadcast through Add.
     // Both must sum the exact adjoint over the spatial token dimension.
-    for (const char* name : {"lumen/dit/block1/cross_gate", "lumen/dit/block1/time_gate"}) {
-        auto* differentiated_gate = model.getLayerByName(name);
+    for (const char *name : {"lumen/dit/block1/cross_gate", "lumen/dit/block1/time_gate"}) {
+        auto *differentiated_gate = model.getLayerByName(name);
         size_t coefficient = 0;
         for (size_t i = 1; i < differentiated_gate->grad_weights.size(); ++i)
             if (std::abs(differentiated_gate->grad_weights[i]) >
-                std::abs(differentiated_gate->grad_weights[coefficient])) coefficient = i;
+                std::abs(differentiated_gate->grad_weights[coefficient]))
+                coefficient = i;
         const float analytical = differentiated_gate->grad_weights[coefficient];
         const float original = differentiated_gate->getWeights()[coefficient];
         constexpr float perturbation = .001f;
@@ -234,7 +253,8 @@ int main() {
         const double minus = mse(predict(model, examples.front()), examples.front().epsilon);
         differentiated_gate->getWeights()[coefficient] = original;
         const double numeric = (plus - minus) / (2 * perturbation);
-        std::cout << "GATE_GRADIENT name=" << name << " analytical=" << analytical << " numeric=" << numeric << '\n';
+        std::cout << "GATE_GRADIENT name=" << name << " analytical=" << analytical
+                  << " numeric=" << numeric << '\n';
         TASSERT_TRUE(std::abs(analytical - numeric) < 5e-5 + .02 * std::abs(analytical));
     }
     TASSERT_TRUE(optimizer.step == 0);
@@ -249,8 +269,9 @@ int main() {
     }
     std::array<double, 3> final{}, wrong{};
     std::array<int, 3> counts{};
-    for (const auto& example : examples) {
-        const size_t level = size_t(std::find(timesteps.begin(), timesteps.end(), example.timestep) - timesteps.begin());
+    for (const auto &example : examples) {
+        const size_t level = size_t(
+            std::find(timesteps.begin(), timesteps.end(), example.timestep) - timesteps.begin());
         final[level] += mse(predict(model, example), example.epsilon);
         wrong[level] += mse(predict(model, example, true), example.epsilon);
         ++counts[level];
@@ -271,7 +292,8 @@ int main() {
     TASSERT_TRUE(wrong[0] > final[0] + .1);
 
     double held_out_mse = 0;
-    for (const auto& example : held_out) held_out_mse += mse(predict(model, example), example.epsilon);
+    for (const auto &example : held_out)
+        held_out_mse += mse(predict(model, example), example.epsilon);
     held_out_mse /= held_out.size();
     std::cout << "HELD_OUT_NOISE optimizer=adam timestep=950 mse=" << held_out_mse
               << " zero_baseline=" << held_out_baseline << '\n';
@@ -294,38 +316,42 @@ int main() {
         lion.weight_decay = 0;
         for (int epoch = 0; epoch < 80; ++epoch) {
             for (size_t offset = 0; offset < examples.size(); ++offset) {
-                const auto& example = examples[(offset + size_t(epoch) * 7) % examples.size()];
+                const auto &example = examples[(offset + size_t(epoch) * 7) % examples.size()];
                 auto lion_request = request(example, lion);
                 lion_request.learning_rate = lion.initial_lr;
                 const auto update = lion.step;
                 const auto result = lion_model.trainStep(lion_request);
                 TASSERT_TRUE(result && std::isfinite(result->loss));
-                const float expected_lr = lion.initial_lr * std::min(1.f, float(update + 1) / lion.warmup_steps);
+                const float expected_lr =
+                    lion.initial_lr * std::min(1.f, float(update + 1) / lion.warmup_steps);
                 TASSERT_NEAR(lion_model.getLastAppliedLearningRate(), expected_lr, 1e-10f);
             }
         }
         double lion_mse = 0, lion_wrong = 0;
-        for (const auto& example : examples) {
+        for (const auto &example : examples) {
             lion_mse += mse(predict(lion_model, example), example.epsilon);
             lion_wrong += mse(predict(lion_model, example, true), example.epsilon);
         }
         lion_mse /= examples.size();
         lion_wrong /= examples.size();
-        std::cout << "LION_DENOISER_LEARNING final=" << lion_mse << " wrong_prompt=" << lion_wrong << '\n';
+        std::cout << "LION_DENOISER_LEARNING final=" << lion_mse << " wrong_prompt=" << lion_wrong
+                  << '\n';
         TASSERT_TRUE(lion_mse < .2 * baseline);
         TASSERT_TRUE(lion_wrong > 1.5 * lion_mse);
         double lion_held_out = 0;
-        for (const auto& example : held_out) lion_held_out += mse(predict(lion_model, example), example.epsilon);
+        for (const auto &example : held_out)
+            lion_held_out += mse(predict(lion_model, example), example.epsilon);
         lion_held_out /= held_out.size();
         std::cout << "HELD_OUT_NOISE optimizer=lion timestep=950 mse=" << lion_held_out
                   << " zero_baseline=" << held_out_baseline << '\n';
         TASSERT_TRUE(lion_held_out < .5 * held_out_baseline);
-
     }
 
     // Corrected graph, learned positions and gates must survive a strict reload.
-    const auto directory = std::filesystem::temp_directory_path() /
-        ("mimir-lumen-learning-" + std::to_string(std::chrono::steady_clock::now().time_since_epoch().count()));
+    const auto directory =
+        std::filesystem::temp_directory_path() /
+        ("mimir-lumen-learning-" +
+         std::to_string(std::chrono::steady_clock::now().time_since_epoch().count()));
     const auto before = predict(model, examples.front());
     Mimir::Serialization::SaveOptions save;
     save.format = Mimir::Serialization::CheckpointFormat::RawFolder;
@@ -345,7 +371,8 @@ int main() {
     TASSERT_TRUE(restored.getLayerByName("lumen/dit/block1/cross_gate")->trainable_parameter);
     const auto after = predict(restored, examples.front());
     TASSERT_TRUE(before.size() == after.size());
-    for (size_t i = 0; i < before.size(); ++i) TASSERT_NEAR(before[i], after[i], 1e-6f);
+    for (size_t i = 0; i < before.size(); ++i)
+        TASSERT_NEAR(before[i], after[i], 1e-6f);
     // Native permissive imports can restore old metadata onto the caller-built
     // graph. Repair both generations without resetting the existing learned values.
     for (int legacy_version : {5, 6}) {
@@ -356,17 +383,21 @@ int main() {
         restored.getLayerByName("lumen/time/split_blocks")->inputs = {"lumen/time/blocks_packed"};
         for (int block = 1; block <= cfg.depth; ++block) {
             const std::string prefix = "lumen/dit/block" + std::to_string(block);
-            restored.getLayerByName(prefix + "/add_time")->inputs.back() = "lumen/time/blocks_" + std::to_string(block - 1);
+            restored.getLayerByName(prefix + "/add_time")->inputs.back() =
+                "lumen/time/blocks_" + std::to_string(block - 1);
             if (legacy_version == 5) {
-                restored.getLayerByName(prefix + "/cross_attention")->inputs[1] = "lumen/text/context";
+                restored.getLayerByName(prefix + "/cross_attention")->inputs[1] =
+                    "lumen/text/context";
                 for (const std::string branch : {"self", "cross", "mlp"})
-                    restored.getLayerByName(prefix + "/add_" + branch)->inputs.back() = prefix + "/" + branch + "_out";
+                    restored.getLayerByName(prefix + "/add_" + branch)->inputs.back() =
+                        prefix + "/" + branch + "_out";
             }
         }
         const auto repaired = predict(restored, examples.front());
         TASSERT_TRUE(restored.modelConfig["architecture_version"] == 7);
         TASSERT_TRUE(restored.getLayerByName("lumen/dit/position")->trainable_parameter);
-        for (size_t i = 0; i < before.size(); ++i) TASSERT_NEAR(before[i], repaired[i], 1e-6f);
+        for (size_t i = 0; i < before.size(); ++i)
+            TASSERT_NEAR(before[i], repaired[i], 1e-6f);
     }
     std::filesystem::remove_all(directory);
     std::cout << "LUMEN_DENOISER_LEARNING_OK\n";

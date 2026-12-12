@@ -18,25 +18,25 @@ class AsyncMonitor;
 using json = nlohmann::json;
 
 class ScriptingContext {
-public:
+  public:
     virtual ~ScriptingContext() = default;
 
     // Contrat API système partagé entre tous les langages de scripting.
-    static constexpr const char* kGlobalNamespace = "Mimir";
-    static constexpr const char* kGlobalArg = "arg";
-    static constexpr const char* kGlobalConf = "CONF";
-    static constexpr const char* kGlobalConfPath = "CONF_PATH";
-    static constexpr const char* kGlobalConfDir = "CONF_DIR";
+    static constexpr const char *kGlobalNamespace = "Mimir";
+    static constexpr const char *kGlobalArg = "arg";
+    static constexpr const char *kGlobalConf = "CONF";
+    static constexpr const char *kGlobalConfPath = "CONF_PATH";
+    static constexpr const char *kGlobalConfDir = "CONF_DIR";
 
-    static constexpr const char* kAliasModel = "model";
-    static constexpr const char* kAliasArchitectures = "architectures";
-    static constexpr const char* kAliasTokenizer = "tokenizer";
-    static constexpr const char* kAliasDataset = "dataset";
-    static constexpr const char* kAliasMemory = "Memory";
-    static constexpr const char* kAliasMemoryGuard = "MemoryGuard";
-    static constexpr const char* kAliasAllocator = "Allocator";
-    static constexpr const char* kAliasHtop = "htop";
-    static constexpr const char* kAliasViz = "viz";
+    static constexpr const char *kAliasModel = "model";
+    static constexpr const char *kAliasArchitectures = "architectures";
+    static constexpr const char *kAliasTokenizer = "tokenizer";
+    static constexpr const char *kAliasDataset = "dataset";
+    static constexpr const char *kAliasMemory = "Memory";
+    static constexpr const char *kAliasMemoryGuard = "MemoryGuard";
+    static constexpr const char *kAliasAllocator = "Allocator";
+    static constexpr const char *kAliasHtop = "htop";
+    static constexpr const char *kAliasViz = "viz";
 
     void resetRuntimeState() {
         currentModel.reset();
@@ -74,12 +74,14 @@ public:
     std::vector<std::string> logs;
     bool suppress_stdout_logs = false;
 
-    void addLog(const std::string& msg) {
+    void addLog(const std::string &msg) {
         logs.push_back(msg);
-        if (suppress_stdout_logs) return;
+        if (suppress_stdout_logs)
+            return;
 
-        auto is_error_like = [](const std::string& s) -> bool {
-            if (s.empty()) return false;
+        auto is_error_like = [](const std::string &s) -> bool {
+            if (s.empty())
+                return false;
             auto lower = s;
             std::transform(lower.begin(), lower.end(), lower.begin(),
                            [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
@@ -95,19 +97,22 @@ public:
                              (currentConfig.is_object() && !currentConfig.empty());
         const bool is_err = is_error_like(msg);
 
-        const char* ANSI_RESET = "\033[0m";
-        const char* ANSI_GREEN_BOLD = "\033[1;4;32m";
-        const char* ANSI_RED = "\033[1;4;31m";
-        const char* ANSI_BLUE = "\033[1;4;36m";
+        const char *ANSI_RESET = "\033[0m";
+        const char *ANSI_GREEN_BOLD = "\033[1;4;32m";
+        const char *ANSI_RED = "\033[1;4;31m";
+        const char *ANSI_BLUE = "\033[1;4;36m";
 
-        const char* color = ANSI_GREEN_BOLD;
-        if (is_err) color = ANSI_RED;
-        else if (has_cfg) color = ANSI_BLUE;
+        const char *color = ANSI_GREEN_BOLD;
+        if (is_err)
+            color = ANSI_RED;
+        else if (has_cfg)
+            color = ANSI_BLUE;
 
         std::string out = msg;
         if (!modelType.empty()) {
             const std::string plain_prefix = "[" + modelType + "]";
-            const std::string colored_prefix = std::string("[") + color + modelType + ANSI_RESET + "]";
+            const std::string colored_prefix =
+                std::string("[") + color + modelType + ANSI_RESET + "]";
 
             if (out.rfind(plain_prefix, 0) == 0) {
                 out = colored_prefix + out.substr(plain_prefix.size());

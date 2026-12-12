@@ -7,40 +7,36 @@
 // Thread-local so it works with OpenMP threads and avoids cross-call interference.
 namespace MimirRng {
 
-inline bool& seededFlag() {
+inline bool &seededFlag() {
     static thread_local bool value = false;
     return value;
 }
 
-inline bool& initializedFlag() {
+inline bool &initializedFlag() {
     static thread_local bool value = false;
     return value;
 }
 
-inline std::mt19937& generatorStorage() {
+inline std::mt19937 &generatorStorage() {
     static thread_local std::mt19937 gen;
     return gen;
 }
 
 inline void setSeed(uint32_t seed) {
-    auto& gen = generatorStorage();
+    auto &gen = generatorStorage();
     gen.seed(seed);
     seededFlag() = true;
     initializedFlag() = true;
 }
 
-inline void clearSeed() {
-    seededFlag() = false;
-}
+inline void clearSeed() { seededFlag() = false; }
 
-inline bool hasSeed() {
-    return seededFlag();
-}
+inline bool hasSeed() { return seededFlag(); }
 
-inline std::mt19937& generator() {
+inline std::mt19937 &generator() {
     if (!initializedFlag()) {
         std::random_device rd;
-        auto& gen = generatorStorage();
+        auto &gen = generatorStorage();
         gen.seed(rd());
         initializedFlag() = true;
         return gen;
@@ -49,21 +45,19 @@ inline std::mt19937& generator() {
 }
 
 class ScopedSeed {
-public:
+  public:
     explicit ScopedSeed(uint32_t seed) : prev_seeded_(seededFlag()) {
         // Note: we don't restore the previous generator state (only whether a seed was active).
         // This keeps behavior predictable across calls.
         setSeed(seed);
     }
 
-    ~ScopedSeed() {
-        seededFlag() = prev_seeded_;
-    }
+    ~ScopedSeed() { seededFlag() = prev_seeded_; }
 
-    ScopedSeed(const ScopedSeed&) = delete;
-    ScopedSeed& operator=(const ScopedSeed&) = delete;
+    ScopedSeed(const ScopedSeed &) = delete;
+    ScopedSeed &operator=(const ScopedSeed &) = delete;
 
-private:
+  private:
     bool prev_seeded_;
 };
 

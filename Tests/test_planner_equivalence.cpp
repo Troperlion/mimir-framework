@@ -15,14 +15,14 @@ struct RunResult {
     std::vector<float> weight_gradient;
 };
 
-static RunResult run(const char* mode) {
+static RunResult run(const char *mode) {
     setTestEnvironment("MIMIR_ENABLE_PLANNER", "1");
     setTestEnvironment("MIMIR_PLANNER_MODE", mode);
     setTestEnvironment("MIMIR_ENABLE_FUSION", "0");
 
     Model model;
     model.push("linear", "Linear", 0);
-    Layer& layer = model.getMutableLayers()[0];
+    Layer &layer = model.getMutableLayers()[0];
     layer.inputs = {"__input__"};
     layer.output = "x";
     layer.in_features = 2;
@@ -30,10 +30,13 @@ static RunResult run(const char* mode) {
     layer.use_bias = false;
     layer.params_count = 4;
     model.allocateParams();
-    float* weights = layer.getWeights();
-    if (!weights) throw std::runtime_error("planner equivalence: weights unavailable");
-    weights[0] = 1.0f; weights[1] = 2.0f;
-    weights[2] = 3.0f; weights[3] = 4.0f;
+    float *weights = layer.getWeights();
+    if (!weights)
+        throw std::runtime_error("planner equivalence: weights unavailable");
+    weights[0] = 1.0f;
+    weights[1] = 2.0f;
+    weights[2] = 3.0f;
+    weights[3] = 4.0f;
 
     const std::vector<float> input = {0.25f, -0.5f};
     RunResult result;
@@ -47,7 +50,7 @@ static RunResult run(const char* mode) {
     return result;
 }
 
-static std::vector<float> run_reuse_chain(const char* mode, const bool reuse) {
+static std::vector<float> run_reuse_chain(const char *mode, const bool reuse) {
     setTestEnvironment("MIMIR_ENABLE_PLANNER", "1");
     setTestEnvironment("MIMIR_PLANNER_MODE", mode);
     setTestEnvironment("MIMIR_ENABLE_FUSION", "0");
@@ -55,11 +58,11 @@ static std::vector<float> run_reuse_chain(const char* mode, const bool reuse) {
     setTestEnvironment("MIMIR_PLANNER_BUFFER_POISON", reuse ? "1" : "0");
 
     Model model;
-    const char* outputs[] = {"t0", "t1", "t2", "x"};
-    const char* inputs[] = {"x", "t0", "t1", "t2"};
+    const char *outputs[] = {"t0", "t1", "t2", "x"};
+    const char *inputs[] = {"x", "t0", "t1", "t2"};
     for (size_t i = 0; i < 4; ++i) {
         model.push(std::string("identity_") + std::to_string(i), "Identity", 0);
-        Layer& layer = model.getMutableLayers().back();
+        Layer &layer = model.getMutableLayers().back();
         layer.inputs = {inputs[i]};
         layer.output = outputs[i];
         layer.shape = {4};
@@ -103,9 +106,13 @@ static bool fusion_placement_parity() {
     Model model;
     model.push("source", "Identity", 0);
     model.push("sigmoid", "Sigmoid", 0);
-    auto& layers = model.getMutableLayers();
-    layers[0].inputs = {"__input__"}; layers[0].output = "source"; layers[0].shape = {3};
-    layers[1].inputs = {"source"}; layers[1].output = "x"; layers[1].shape = {3};
+    auto &layers = model.getMutableLayers();
+    layers[0].inputs = {"__input__"};
+    layers[0].output = "source";
+    layers[0].shape = {3};
+    layers[1].inputs = {"source"};
+    layers[1].output = "x";
+    layers[1].shape = {3};
     model.allocateParams();
     for (bool training : {false, true}) {
         setTestEnvironment("MIMIR_PLANNER_FUSION", "0");
@@ -113,7 +120,7 @@ static bool fusion_placement_parity() {
         setTestEnvironment("MIMIR_PLANNER_FUSION", "1");
         const auto fused = model.forwardPass(std::vector<float>{-1.f, 0.f, 1.f}, training);
         if (ordinary.size() != fused.size() || ordinary.size() != 3 ||
-            std::memcmp(ordinary.data(), fused.data(), ordinary.size()*sizeof(float)) != 0)
+            std::memcmp(ordinary.data(), fused.data(), ordinary.size() * sizeof(float)) != 0)
             return false;
     }
     return true;
@@ -141,7 +148,6 @@ int main() {
     for (size_t i = 0; i < legacy.weight_gradient.size(); ++i) {
         TASSERT_NEAR(legacy.weight_gradient[i], planned.weight_gradient[i], 1e-6f);
     }
-
 
     const auto chain_legacy = run_reuse_chain("legacy", false);
     const auto chain_reused = run_reuse_chain("static", true);

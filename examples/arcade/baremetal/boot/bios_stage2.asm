@@ -14,7 +14,8 @@ start:
     and al,0xfe
     out 0x92,al
     sti
-    ; Ask VBE for a linear 1024x768, 32-bit framebuffer.
+    ; Select the largest supported RGB mode up to 2560x1600. Rendering at
+    ; the actual framebuffer resolution avoids scaling a 1024x768 screenshot.
     mov di,0x6000
     mov dword [di],0x32454256
     mov ax,0x4f00
@@ -30,8 +31,8 @@ mode_loop:
     mov cx,[fs:si]
     add si,2
     cmp cx,0xffff
-    je no_video
-    mov [mode],cx
+    je select_mode
+    mov [candidate_mode],cx
     push si
     xor ax,ax
     mov es,ax
@@ -41,14 +42,42 @@ mode_loop:
     pop si
     cmp ax,0x4f
     jne mode_loop
-    cmp word [0x6212],1024
-    jne mode_loop
-    cmp word [0x6214],768
-    jne mode_loop
+    cmp word [0x6212],640
+    jb mode_loop
+    cmp word [0x6212],2560
+    ja mode_loop
+    cmp word [0x6214],480
+    jb mode_loop
+    cmp word [0x6214],1600
+    ja mode_loop
     cmp byte [0x6219],32
     jne mode_loop
-    test word [0x6200],0x80
-    jz mode_loop
+    cmp byte [0x621b],6
+    jne mode_loop
+    mov ax,[0x6200]
+    and ax,0x81
+    cmp ax,0x81
+    jne mode_loop
+    movzx eax,word [0x6212]
+    movzx edx,word [0x6214]
+    imul eax,edx
+    cmp eax,[best_area]
+    jbe mode_loop
+    mov [best_area],eax
+    mov ax,[candidate_mode]
+    mov [mode],ax
+    jmp mode_loop
+select_mode:
+    cmp word [mode],0
+    je no_video
+    xor ax,ax
+    mov es,ax
+    mov di,0x6200
+    mov cx,[mode]
+    mov ax,0x4f01
+    int 0x10
+    cmp ax,0x4f
+    jne no_video
     mov bx,[mode]
     or bx,0x4000
     mov ax,0x4f02
@@ -104,8 +133,10 @@ no_video:
     mov [di+8],eax
     movzx eax,word [0x6210]
     mov [di+16],eax
-    mov dword [di+20],1024
-    mov dword [di+24],768
+    movzx eax,word [0x6212]
+    mov [di+20],eax
+    movzx eax,word [0x6214]
+    mov [di+24],eax
     mov byte [di+28],32
     mov byte [di+29],1
     mov al,[0x6220]
@@ -222,6 +253,8 @@ destination: dd 0
 drive: db 0
 video: db 0
 mode: dw 0
+candidate_mode: dw 0
+best_area: dd 0
 mode_seg: dw 0
 boot_args: db BOOT_ARG_BYTES
 times 8192-($-$$) db 0

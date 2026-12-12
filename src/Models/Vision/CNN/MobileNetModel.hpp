@@ -7,7 +7,7 @@
 // Output: float[num_classes]
 
 class MobileNetModel : public Model {
-public:
+  public:
     struct Config {
         int image_w = 64;
         int image_h = 64;
@@ -17,11 +17,11 @@ public:
     };
 
     MobileNetModel();
-    void buildFromConfig(const Config& cfg);
-    const Config& getConfig() const { return cfg_; }
+    void buildFromConfig(const Config &cfg);
+    const Config &getConfig() const { return cfg_; }
 
-    static void buildInto(Model& model, const Config& cfg);
+    static void buildInto(Model &model, const Config &cfg);
 
-private:
+  private:
     Config cfg_;
 };

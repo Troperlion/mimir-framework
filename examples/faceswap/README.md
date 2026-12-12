@@ -9,10 +9,10 @@ Aucun modèle PyTorch, ONNX ou service distant n'intervient.
 Le script Lua utilise un checkpoint entraîné sur des visages, RGB, 2D et sans
 conditionnement texte. Le lanceur Python peut désormais entraîner automatiquement
 un checkpoint à partir du visage source si `--checkpoint` est absent. Le script réutilise le
-chargeur natif `scripts/modules/vae_conv_inference.lua`, y compris la restauration
+chargeur natif `scripts/lua/modules/vae_conv_inference.lua`, y compris la restauration
 de la configuration et du prior latent. Les formats `raw_folder` et SafeTensors
 natifs sont acceptés. Pour entraîner un VAEConv, voir
-[`scripts/training/train_vae_conv.lua`](../../scripts/training/train_vae_conv.lua)
+[`scripts/lua/training/train_vae_conv.lua`](../../scripts/lua/training/train_vae_conv.lua)
 et son aide `--help`, avec un dataset de portraits recadrés et sans option texte.
 
 Depuis la racine du dépôt :
@@ -80,7 +80,7 @@ les cinq repères faciaux ; les photos inclinées sont également prises en char
 ```
 
 Sans `--checkpoint`, le programme recadre le visage **source**, prépare trois
-variations légères de luminosité et appelle `scripts/training/train_vae_conv.lua`.
+variations légères de luminosité et appelle `scripts/lua/training/train_vae_conv.lua`.
 La cible ne sert pas à l'entraînement. Le défaut renforcé est un modèle 128×128, 16 canaux de base et 32 canaux
 latents, entraîné pendant 1 000 époques (3 000 mises à jour), avec MSE, KL nul et
 latent déterministe. Le précédent réglage utilisait 64×64, 8 canaux de base,

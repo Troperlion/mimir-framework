@@ -9,6 +9,7 @@ import os
 from pathlib import Path
 import shutil
 import struct
+import sys
 import subprocess
 import tarfile
 import urllib.request
@@ -89,6 +90,9 @@ def _native_payload(opt,profile,out,env):
  '-DMIMIR_AUTO_DETECT_GPU_BACKENDS=OFF','-DENABLE_SCRIPTING_JS=OFF','-DENABLE_SCRIPTING_RUST=OFF',
  '-DENABLE_SCRIPTING_CSHARP=OFF','-DMIMIR_ENABLE_TESTS=OFF','-DMIMIR_PORTABLE_BUILD=ON',
  '-DCMAKE_BUILD_TYPE=Release','-DMIMIR_RUNTIME_OUTPUT_DIRECTORY='+str(native/'bin')]
+ flags+=getattr(opt,'hardware',{}).get('cmake_args',[])
+ if opt.arch=='x86_64':
+  flags+=['-DCMAKE_EXE_LINKER_FLAGS=-Wl,-Ttext-segment=0x2000000']
  if deps:
   toolchain=out/'toolchain.cmake'
   toolchain.write_text('\n'.join([
@@ -123,8 +127,8 @@ def native_payload(opt,profile,out,env):
 def archive_files(opt,out):
  args=opt.args[1:] if opt.args[:1]==['--'] else opt.args
  if not args:args=['--lua','/firmware/smoke.lua']
- files={'/mimir/.keep':b'', '/firmware/cmdline':' '.join(args).encode(), '/firmware/smoke.lua':(HERE/'examples/smoke.lua').read_bytes()}
- if opt.board=='rpi5':files['/firmware/smoke.lua']=files['/firmware/smoke.lua'].replace(b'/mimir/checkpoint',b'/tmp/mimir/checkpoint').replace(b'durable_checkpoint',b'volatile_checkpoint')
+ files={'/mimir/.keep':b'', '/firmware/cmdline':' '.join(args).encode(), '/firmware/smoke.lua':(HERE/'examples/smoke.lua').read_bytes(), '/firmware/console.lua':(HERE/'examples/console.lua').read_bytes()}
+ if opt.board=='rpi5' or getattr(opt,'hardware',{}).get('storage')=='none':files['/firmware/smoke.lua']=files['/firmware/smoke.lua'].replace(b'/mimir/checkpoint',b'/tmp/mimir/checkpoint').replace(b'durable_checkpoint',b'volatile_checkpoint')
  # Explicit file embedding only: never recursively scan a dataset or directory.
  for item in opt.embed:
   source,separator,target=item.partition('=')
@@ -145,8 +149,9 @@ def cross_firmware(opt,profile,out,payload,archive,env):
  else:flags+=['-mcmodel=medany','-march=rv64gc','-mabi=lp64d','-msmall-data-limit=0','-mstrict-align']
  if opt.board.startswith('rpi'):flags+=['-DBM_BOARD_'+opt.board.upper()]
  objects=[]
+ flags+=['-D'+item for item in getattr(opt,'hardware',{}).get('runtime_defines',[])]
  disk_source='rpi_sd.cpp' if opt.board in ('rpi3','rpi4') else 'no_disk.cpp' if opt.board=='rpi5' else 'virtio.cpp'
- for source in [HERE/'arch'/opt.arch/'boot.S',HERE/'arch'/opt.arch/'platform.cpp',HERE/'runtime/common.cpp',HERE/'runtime/fs.cpp',HERE/'runtime'/disk_source]:
+ for source in [HERE/'arch'/opt.arch/'boot.S',HERE/'arch'/opt.arch/'platform.cpp',HERE/'runtime/common.cpp',HERE/'runtime/console.cpp',HERE/'runtime/fs.cpp',HERE/'runtime'/disk_source]:
   obj=out/(source.stem+'.o');run([cxx,*flags,'-c',source,'-o',obj],env);objects.append(obj)
  # GNU .incbin keeps the large embedded native program out of C++ compilation.
  embed=out/'embed.S'
@@ -154,7 +159,7 @@ def cross_firmware(opt,profile,out,payload,archive,env):
  obj=out/'embed.o';run([cxx,*flags,'-c',embed,'-o',obj],env);objects.append(obj)
  firmware=out/'mimir-firmware.elf'
  layout_flags=['--defsym=BM_FIRMWARE_LOAD=0x80000','--defsym=BM_APPLICATION_LOAD=0x02000000'] if opt.board.startswith('rpi') else []
- run([ld,'-nostdlib','--no-relax',*layout_flags,'-T',HERE/'arch'/opt.arch/('kernel.ld' if opt.arch=='aarch64' else 'linker.ld'),'-o',firmware,*objects],env)
+ run([ld,'-nostdlib','--no-relax',*layout_flags,'-T',HERE/'arch'/opt.arch/('kernel.ld' if opt.arch=='aarch64' else 'linker.ld'),'-o',firmware,*objects,*(['--start-group',*opt.hardware.get('runtime_libraries',[]),'--end-group'] if getattr(opt,'hardware',{}).get('runtime_libraries') else [])],env)
  binary=out/'mimir-firmware.bin';run([objcopy,'-O','binary',firmware,binary],env)
  from x86 import initialize_volume
  disk=out/'mimir-storage.img'
@@ -170,6 +175,48 @@ def cross_firmware(opt,profile,out,payload,archive,env):
  attrs=subprocess.check_output([compiler(opt,profile,'readelf'),'-A',str(payload)],env=env,text=True)
  return {'firmware':str(firmware),'binary':str(binary),'storage':str(disk),'payload_elf_attributes':attrs}
 
+def build_arcade(opt,out):
+ """Build the real native example with the same resolved board profile."""
+ profile=out/'hardware.json';out.mkdir(parents=True,exist_ok=True)
+ profile.write_text(json.dumps(opt.hardware,indent=2)+'\n')
+ command=[sys.executable,ROOT/'examples/arcade/baremetal/build.py','--build-dir',out,
+          '--firmware',opt.firmware,'--hardware-profile',profile,'--build-only',
+          '--jobs',str(getattr(opt,'jobs',2))]
+ if opt.hardware['workload']=='arcade' and not getattr(opt,'build_only',True):command.remove('--build-only')
+ args=getattr(opt,'args',[])
+ if opt.hardware['workload']=='arcade' and args:command+=['--',*(args[1:] if args[:1]==['--'] else args)]
+ run(command)
+ return json.loads((out/'manifest.json').read_text())
+
+def finish_deployment(opt,out,artifacts):
+ device=opt.hardware['deployment_device']
+ if not device:return
+ # Only package whole PC disk images; raw ARM kernels are never dd images.
+ if opt.firmware=='uefi':
+  from image import deployable_uefi
+  image=deployable_uefi(Path(artifacts['uefi']),out)
+ else:image=Path(artifacts['bios'])
+ from deploy import inspect_target,write_image
+ (out/'deployment.json').write_text(json.dumps({'image':str(image),'device':device,'status':'awaiting_confirmation'},indent=2)+'\n')
+ review=inspect_target(image,device)
+ print('Écriture optionnelle : le contenu du périphérique sera remplacé.',flush=True)
+ print(json.dumps(review,indent=2),flush=True)
+ print('USB : démarrage dépendant du firmware ; sauvegardes USB non prises en charge par le runtime.',flush=True)
+ if opt.non_interactive or not sys.stdin.isatty():
+  import shlex
+  print('Aucune écriture effectuée. Commande explicite après vérification :',flush=True)
+  print(shlex.join([sys.executable,str(HERE/'deploy.py'),'--image',str(image),'--device',device,
+                    '--write','--confirm-device',device]),flush=True)
+  return
+ try:confirmation=input('Pour écrire, saisir exactement '+device+' (vide = ignorer) : ').strip()
+ except (EOFError,KeyboardInterrupt):confirmation=''
+ if confirmation!=device:
+  (out/'deployment.json').write_text(json.dumps({'image':str(image),'device':device,'status':'skipped'},indent=2)+'\n')
+  print('Écriture ignorée ; les images compilées sont conservées.',flush=True);return
+ result=write_image(image,device,confirmation)
+ (out/'deployment.json').write_text(json.dumps({'image':str(image),'device':device,'status':'written','verification':result},indent=2)+'\n')
+ print(json.dumps(result,indent=2),flush=True)
+
 def main():
  ap=argparse.ArgumentParser(description=__doc__)
  ap.add_argument('--arch',choices=list(PROFILES),default='x86_64')
@@ -183,6 +230,11 @@ def main():
  ap.add_argument('--payload',type=Path,help='Package an existing static native Mimir ELF')
  ap.add_argument('--jobs',type=int,default=int(os.environ.get('MIMIR_BUILD_JOBS','2')))
  ap.add_argument('--build-only',action='store_true')
+ ap.add_argument('--hardware-profile',type=Path,help='Profil matériel JSON produit par le questionnaire')
+ ap.add_argument('--configure-hardware',action='store_true',help='Ouvrir le questionnaire matériel avant compilation')
+ ap.add_argument('--non-interactive',action='store_true',help='Aucun menu ni écriture de périphérique')
+ ap.add_argument('--write-device',help='Périphérique externe optionnel ; confirmation après compilation')
+ ap.add_argument('--hardware-override',action='append',default=[],help='Option transmise par config.sh, KEY=0|1')
  ap.add_argument('--firmware',choices=['bios','uefi'],default='bios',help='x86 boot protocol')
  ap.add_argument('--embed',action='append',default=[],metavar='FILE=/guest/path')
  ap.add_argument('args',nargs=argparse.REMAINDER)
@@ -204,9 +256,41 @@ def main():
  if opt.board.startswith('rpi') and opt.arch!='aarch64':ap.error('Raspberry Pi profiles require --arch aarch64')
  if opt.arch=='x86_64' and opt.board!='pc':ap.error('x86_64 requires --board pc')
  if opt.arch!='x86_64' and opt.board=='pc':ap.error('pc requires --arch x86_64')
+ from hardware import default_profile,load_profile,resolve_profile
+ if opt.configure_hardware and not opt.non_interactive:
+  if opt.hardware_profile:ap.error('--configure-hardware et --hardware-profile sont exclusifs')
+  from configure import configure,Menu,Cancelled
+  try:raw=configure(Menu(),opt.arch,opt.board,opt.firmware)
+  except (Cancelled,KeyboardInterrupt):raise SystemExit(130)
+ else:
+  try:raw=load_profile(opt.hardware_profile,opt.arch,opt.board,opt.firmware) if opt.hardware_profile else default_profile(opt.arch,opt.board,opt.firmware)
+  except ValueError as error:ap.error(str(error))
+ for override in opt.hardware_override:
+  key,sep,value=override.partition('=')
+  if not sep or value not in ('0','1'):ap.error('Invalid hardware override: '+override)
+  if key=='ENABLE_SIMD':raw['cpu_simd']=value=='1'
+  elif key in ('ENABLE_VULKAN','ENABLE_OPENCL','ENABLE_CUDA','ENABLE_ROCM'):
+   api=key.removeprefix('ENABLE_').lower()
+   if value=='1' and api not in raw.get('gpu_libraries',{}):ap.error(key+' nécessite une bibliothèque statique dans gpu_libraries')
+   if value=='1' and api not in raw['gpu_apis']:raw['gpu_apis'].append(api)
+   if value=='0':
+    raw['gpu_apis']=[item for item in raw['gpu_apis'] if item!=api]
+    raw.get('gpu_libraries',{}).pop(api,None)
+  elif value=='1':ap.error(key+' indisponible en bare metal')
+ if opt.write_device:raw['deployment_device']=opt.write_device
+ try:opt.hardware=resolve_profile(raw,opt.arch,opt.board,opt.firmware)
+ except ValueError as error:ap.error(str(error))
+ if opt.hardware['deployment_device'] and opt.arch!='x86_64':
+  ap.error('Cette carte ne produit pas une image disque complète à flasher ; intégrer les fichiers boot/ au support préparé selon le BSP.')
+ for warning in opt.hardware['warnings']:print('[matériel]',warning,flush=True)
  profile=dict(PROFILES[opt.arch]);profile['board']=opt.board
  if opt.board.startswith('rpi'):profile['base']='0x02000000'
  out=(opt.build_dir or ROOT/'build-firmware'/(opt.board if opt.board.startswith('rpi') else opt.arch)).resolve();out.mkdir(parents=True,exist_ok=True)
+ (out/'hardware.json').write_text(json.dumps(opt.hardware,indent=2,ensure_ascii=False)+'\n')
+ if opt.hardware['workload']=='arcade':
+  arcade=build_arcade(opt,out)
+  finish_deployment(opt,out,arcade)
+  return
  env=dict(os.environ)
  if opt.toolchain_root:
   env['LD_LIBRARY_PATH']=str(opt.toolchain_root/'usr/lib/x86_64-linux-gnu')+(':'+env['LD_LIBRARY_PATH'] if env.get('LD_LIBRARY_PATH') else '')
@@ -224,7 +308,7 @@ def main():
  archive,args=archive_files(opt,out)
  if opt.arch=='x86_64':
   from x86 import build_x86,qemu_command
-  artifacts=build_x86(out,payload,archive,args,ROOT)
+  artifacts=build_x86(out,payload,archive,args,ROOT,runtime_defines=opt.hardware['runtime_defines'],runtime_libraries=opt.hardware['runtime_libraries'])
   qemu=qemu_command(artifacts,opt.firmware)
  else:
   artifacts=cross_firmware(opt,profile,out,payload,archive,env)
@@ -236,12 +320,20 @@ def main():
   if opt.board in ('rpi3','rpi4'):qemu+=['-drive',f'file={artifacts["storage"]},format=raw,if=sd']
   elif opt.board=='virt':qemu+=['-drive',f'file={artifacts["storage"]},format=raw,if=none,id=mimir','-device','virtio-blk-device,drive=mimir']
   if opt.arch=='aarch64':qemu+=['-semihosting-config','enable=on,target=native']
- manifest={'architecture':opt.arch,'board':profile['board'],'validation':('compile_only' if opt.board=='rpi5' else 'qemu_reference'),'minimum_ram_mib':(512 if opt.board.startswith('rpi') else 2048),'payload':str(payload),'command':args,'artifacts':artifacts,'device':opt.device,'device_validation':device,'persistent_storage':opt.board!='rpi5','qemu':(None if opt.board=='rpi5' else list(map(str,qemu)))}
+ if opt.hardware['network_driver']=='e1000':qemu+=['-netdev','user,id=mimirnet','-device','e1000,netdev=mimirnet']
+ if '-m' in qemu:qemu[qemu.index('-m')+1]=str(opt.hardware['ram_mib'])
+ manifest={'hardware_profile':opt.hardware,'architecture':opt.arch,'board':profile['board'],'validation':('compile_only' if opt.board=='rpi5' else 'qemu_reference'),'minimum_ram_mib':(512 if opt.board.startswith('rpi') else 2048),'payload':str(payload),'command':args,'artifacts':artifacts,'device':opt.device,'device_validation':device,'persistent_storage':opt.board!='rpi5' and opt.hardware['storage']!='none','qemu':(None if opt.board=='rpi5' else list(map(str,qemu)))}
  (out/'manifest.json').write_text(json.dumps(manifest,indent=2)+'\n')
  print(json.dumps(manifest,indent=2),flush=True)
+ if opt.hardware['workload']=='both':build_arcade(opt,out/'arcade')
+ finish_deployment(opt,out,artifacts)
  if not opt.build_only:
   if opt.board=='rpi5':ap.error('Pi 5 has no QEMU machine; use --build-only. Physical boot is not validated.')
   status=subprocess.run(qemu,env=env).returncode
   if status not in ((0,1) if opt.arch=='x86_64' else (0,)):raise SystemExit(status or 1)
 
-if __name__=='__main__':main()
+if __name__=='__main__':
+ try:main()
+ except (OSError,ValueError,RuntimeError,subprocess.SubprocessError) as error:
+  print('[error] '+str(error),file=sys.stderr)
+  raise SystemExit(1)

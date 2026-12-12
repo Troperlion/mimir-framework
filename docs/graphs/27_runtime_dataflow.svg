@@ -1,7 +1,7 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1200" height="1454" viewBox="0 0 1200 1454" role="img" aria-labelledby="title desc">
 <title id="title">Flux des tenseurs nommés</title>
 <desc id="desc">Model injecte les entrées dans les stores float et int. Il résout les entrées de chaque couche, délègue le calcul au routeur et publie les sorties nommées. Les activations nécessaires au backward sont conservées, et le plan peut libérer ou réutiliser les buffers selon leur durée de vie. Sources : src/Model.cpp, src/Layers.hpp, src/Planning/Planner.hpp, src/runtimes/RuntimeRouter.cpp</desc>
-<metadata>{&quot;generator&quot;: &quot;scripts/docs/generate_diagrams.py&quot;, &quot;sources&quot;: [&quot;src/Model.cpp&quot;, &quot;src/Layers.hpp&quot;, &quot;src/Planning/Planner.hpp&quot;, &quot;src/runtimes/RuntimeRouter.cpp&quot;], &quot;related_docs&quot;: [&quot;docs/04-Architecture-Internals/01-Engine-Overview.md&quot;, &quot;docs/04-Architecture-Internals/13-Autograd-Gradients.md&quot;]}</metadata>
+<metadata>{&quot;generator&quot;: &quot;scripts/python/docs/generate_diagrams.py&quot;, &quot;sources&quot;: [&quot;src/Model.cpp&quot;, &quot;src/Layers.hpp&quot;, &quot;src/Planning/Planner.hpp&quot;, &quot;src/runtimes/RuntimeRouter.cpp&quot;], &quot;related_docs&quot;: [&quot;docs/04-Architecture-Internals/01-Engine-Overview.md&quot;, &quot;docs/04-Architecture-Internals/13-Autograd-Gradients.md&quot;]}</metadata>
 <defs>
 <marker id="arrow-blue" markerWidth="9" markerHeight="9" refX="8" refY="4.5" orient="auto"><path d="M1,1 L8,4.5 L1,8 Z" fill="#2563eb"/></marker>
 <marker id="arrow-teal" markerWidth="9" markerHeight="9" refX="8" refY="4.5" orient="auto"><path d="M1,1 L8,4.5 L1,8 Z" fill="#0f766e"/></marker>

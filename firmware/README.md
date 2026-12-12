@@ -1,7 +1,5 @@
 # Mímir en firmware autonome
 
-> **Documentation des extensions locales.** Le socle firmware CPU/Lua est déjà versionné. Le questionnaire matériel, les consoles TUI/Lua et framebuffer Mímir, les fournisseurs GPU/réseau statiques et le déploiement externe décrits ici sont implémentés localement ; leurs nouvelles sources ne sont pas intégrées par cette publication documentaire.
-
 Cette cible construit **le véritable exécutable Mímir** (`src/main.cpp`), avec
 le registre natif des modèles, Lua, le calcul CPU, autograd, les optimiseurs et
 les sérialiseurs. Elle ne contient pas de noyau Linux. Un runtime embarqué
@@ -107,7 +105,7 @@ n'est disponible que si son initialisation réussit. Aucune bibliothèque GPU
 de l'hôte n'est sélectionnée automatiquement.
 
 Le contrat et les services PCI du BSP sont décrits dans
-`StaticDrivers.hpp` (`src/runtimes/baremetal/StaticDrivers.hpp`, source locale non publiée) et
+[`StaticDrivers.hpp`](../src/runtimes/baremetal/StaticDrivers.hpp) et
 [la documentation des fournisseurs](../src/runtimes/baremetal/README.md).
 Une archive SDK OS arbitraire ne suffit pas : le développeur doit fournir le
 runtime `AbstractRuntime` et les services matériels requis, sans dépendance
@@ -118,7 +116,7 @@ Le pilote réseau intégré PC couvre Intel e1000 `8086:100e`, ARP/IPv4, ICMP et
 console UDP/7777. L'activation est explicite et l'adresse IPv4 est configurable.
 Il n'implémente pas TCP, DHCP, Wi-Fi ou SSH. Une bibliothèque réseau alternative
 peut être fournie via `network_driver=static` et `network_libraries`, avec les
-cinq symboles C de `net.hpp` (`firmware/runtime/net.hpp`, source locale non publiée). Elle remplace le pilote intégré
+cinq symboles C de [`net.hpp`](runtime/net.hpp). Elle remplace le pilote intégré
 au lien du noyau ; sa propre pile et ses dépendances doivent être freestanding.
 La console UDP intégrée n'est pas authentifiée : réseau de confiance isolé.
 Voir [NETWORK.md](NETWORK.md) pour le protocole et le client.
@@ -345,7 +343,7 @@ Questionnaire, options de build et déploiement (aucune écriture physique) :
 python3 -m unittest firmware/tests/test_hardware.py firmware/tests/test_configure.py \
   firmware/tests/test_build_hardware.py firmware/tests/test_disk_profile.py \
   firmware/tests/test_deploy.py firmware/tests/test_image.py firmware/tests/test_deployment_flow.py \
-  scripts/tests/test_config_build_target.py firmware/tests/test_driver_archives.py \
+  scripts/python/tests/test_config_build_target.py firmware/tests/test_driver_archives.py \
   firmware/tests/test_console.py firmware/tests/test_pci.py firmware/tests/test_network.py
 ```
 

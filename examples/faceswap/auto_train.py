@@ -26,7 +26,7 @@ def train_source(cv2, image, rectangle, root, directory, epochs, size, threads, 
     recipe = dict(version=1, preparation_sha256=SOURCE_PREPARATION_V1, epochs=epochs, size=size, base_channels=base_channels, latent_c=latent_channels,
                   lr=0.001, seed=4242, objective='source_face_reconstruction',
                   training_script_sha256=hashlib.sha256(
-                      (root/'scripts/training/train_vae_conv.lua').read_bytes()).hexdigest())
+                      (root/'scripts/lua/training/train_vae_conv.lua').read_bytes()).hexdigest())
     # Conserver l'identité des runs source existants : cette branche est inchangée.
     if prepared is None:
         payload = crop.tobytes()
@@ -81,7 +81,7 @@ def train_source(cv2, image, rectangle, root, directory, epochs, size, threads, 
             temporary.replace(completed)
             print(f'AUTO_TRAIN_RECOVERED {checkpoint}', flush=True)
             return checkpoint
-        command = [str(root/'run_mimir.sh'), '--lua', 'scripts/training/train_vae_conv.lua', '--',
+        command = [str(root/'run_mimir.sh'), '--lua', 'scripts/lua/training/train_vae_conv.lua', '--',
                    '--dataset-root', str(data), '--out-dir', str(model), '--resume', 'true',
                    '--epochs', str(remaining), '--lr', str(recipe['lr']), '--seed', '4242',
                    '--image-w', str(size), '--image-h', str(size), '--image-c', '3',

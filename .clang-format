@@ -1,0 +1,14 @@
+BasedOnStyle: LLVM
+IndentWidth: 4
+ContinuationIndentWidth: 4
+ColumnLimit: 100
+UseTab: Never
+BreakBeforeBraces: Attach
+SortIncludes: Never
+SortUsingDeclarations: false
+IncludeBlocks: Preserve
+ReflowComments: false
+RawStringFormats: []
+FixNamespaceComments: false
+QualifierAlignment: Leave
+BreakStringLiterals: false

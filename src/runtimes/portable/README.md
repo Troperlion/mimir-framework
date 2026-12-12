@@ -53,7 +53,7 @@ for cache keys, invalidation and periodic recalibration.
 From the repository root:
 
 ```sh
-python3 scripts/dev/generate_portable_reference.py
+python3 scripts/python/dev/generate_portable_reference.py
 ```
 
 Generation requires Python 3, `glslangValidator` and `spirv-val`. Generated host

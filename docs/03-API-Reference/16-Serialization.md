@@ -30,7 +30,7 @@ choisir un artefact et suivre le cycle minimal, commencer par
 - `debug_json` (alias: `debug`, `json`)
 - `onnx` (alias: `ONNX`)
 
-Les packages `.mpk` sont gérés séparément par `scripts/modules/mpk.lua` et le
+Les packages `.mpk` sont gérés séparément par `scripts/lua/modules/mpk.lua` et le
 chargeur de modèles. Cette alternative expérimentale, encore partielle pour la
 production, décrit une architecture/configuration sans transporter les poids. Voir
 [MPK : packages d’architecture](../02-User-Guide/15-MPK.md).
@@ -322,8 +322,8 @@ complète ni état d’entraînement. Les options optimiseur sont refusées. Con
 SafeTensors/RawFolder natifs pour les reprises. L’export publie atomiquement son
 fichier temporaire validé. `detect_format` renvoie `"ONNX"` pour `.onnx`.
 
-Les templates et exemples ONNX restent dans `scripts/templates/template_onnx.lua`
-et `scripts/examples/bridge_onnx.*`. Le module `pipeline.lua` transmet aussi les
+Les templates et exemples ONNX restent dans `scripts/lua/templates/template_onnx.lua`
+et les exemples `bridge_onnx` sous `scripts/js/examples/`, `scripts/rust/examples/` et `scripts/csharp/examples/`. Le module `pipeline.lua` transmet aussi les
 formats et options à l’API native avec `pipe:save` / `pipe:load`.
 
 ## Vérification de l’import externe
@@ -332,7 +332,7 @@ formats et options à l’API native avec `pipe:save` / `pipe:load`.
 cmake --build build --target SerializationTest.ExternalSafeTensors SerializationTest.ExternalOnnx SerializationTest.ExternalTransaction
 ctest --test-dir build -R 'SerializationTest.(External|Onnx|LoadTransaction)' --output-on-failure
 # Optionnel : numpy, onnx et onnxruntime ; aucun PyTorch nécessaire.
-python3 scripts/tests/test_external_model_import.py --binary ./bin/mimir
+python3 scripts/python/tests/test_external_model_import.py --binary ./bin/mimir
 ```
 
 ## Étapes suivantes

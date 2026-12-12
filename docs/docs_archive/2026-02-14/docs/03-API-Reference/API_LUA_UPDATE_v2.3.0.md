@@ -86,7 +86,7 @@ static int lua_saveEnhancedDebugJson(lua_State* L);
 ### 4. Scripts et Exemples
 
 #### Template Principal
-**Fichier:** `scripts/templates/template_new_model.lua`
+**Fichier:** `scripts/lua/templates/template_new_model.lua`
 
 **Modifications:**
 - ✅ Section sauvegarde mise à jour avec nouvelle API
@@ -110,7 +110,7 @@ Mimir.Serialization.save("model.safetensors", "safetensors", {
 ```
 
 #### Exemple Complet
-**Fichier:** `scripts/examples/example_serialization_v2.3.lua`
+**Fichier:** `scripts/lua/examples/example_serialization_v2.3.lua`
 
 **Contenu:**
 - ✅ Démo complète des 3 formats
@@ -122,7 +122,7 @@ Mimir.Serialization.save("model.safetensors", "safetensors", {
 
 ### 5. Script de Migration
 
-**Fichier:** `scripts/migrate_to_serialization_v2.3.sh`
+**Fichier:** `scripts/bash/migrate_to_serialization_v2.3.sh`
 
 **Fonctionnalité:**
 - Migration automatique de `Mimir.Model.save()` → `Mimir.Serialization.save()`
@@ -132,7 +132,7 @@ Mimir.Serialization.save("model.safetensors", "safetensors", {
 
 **Usage:**
 ```bash
-./scripts/migrate_to_serialization_v2.3.sh
+./scripts/bash/migrate_to_serialization_v2.3.sh
 ```
 
 ---
@@ -205,7 +205,7 @@ Mimir.Serialization.load("checkpoints/model.safetensors")
 
 #### Option 1: Migration Automatique
 ```bash
-./scripts/migrate_to_serialization_v2.3.sh
+./scripts/bash/migrate_to_serialization_v2.3.sh
 ```
 
 **Avantages:**
@@ -236,9 +236,9 @@ Utiliser le template comme référence et adapter chaque script.
 ### Documents Créés/Mis à Jour
 
 1. **mimir-api.lua** - Stub avec nouvelle API Serialization
-2. **scripts/examples/example_serialization_v2.3.lua** - Exemple complet
-3. **scripts/templates/template_new_model.lua** - Template mis à jour
-4. **scripts/migrate_to_serialization_v2.3.sh** - Script migration
+2. **scripts/lua/examples/example_serialization_v2.3.lua** - Exemple complet
+3. **scripts/lua/templates/template_new_model.lua** - Template mis à jour
+4. **scripts/bash/migrate_to_serialization_v2.3.sh** - Script migration
 
 ### Documentation Existante
 

@@ -46,7 +46,7 @@ sudo apt-get install -y g++ make liblua5.3-dev libsfml-dev liblz4-dev
 make -j$(nproc)
 
 # Test rapide
-LUA_PATH='scripts/modules/?.lua;;' ./bin/mimir --lua scripts/demos/demo_unet.lua
+LUA_PATH='scripts/lua/modules/?.lua;;' ./bin/mimir --lua scripts/demos/demo_unet.lua
 ```
 
 **Résultat attendu:** Le binaire `bin/mimir` est créé (~2.2 MB) et une démo Transformer s'exécute.
@@ -161,7 +161,7 @@ Guides avancés:
 ### Intermédiaire (1 journée)
 1. ✅ Lire [TECHNICAL_STATUS.md](../04-Architecture-Internals/TECHNICAL_STATUS.md)
 2. ✅ Explorer [docs/02-User-Guide/](docs/02-User-Guide/)
-3. ✅ Essayer les templates dans [scripts/templates/](scripts/templates/)
+3. ✅ Essayer les templates dans [scripts/lua/templates/](scripts/lua/templates/)
 4. ✅ Créer une architecture custom
 
 ### Avancé (1 semaine)
@@ -197,9 +197,9 @@ Guides avancés:
 - **Discussions:** [GitHub Discussions](https://github.com/votre-repo/mimir/discussions)
 
 ### Exemples
-- **Templates:** [scripts/templates/](scripts/templates/)
+- **Templates:** [scripts/lua/templates/](scripts/lua/templates/)
 - **Démos:** [scripts/demos/](scripts/demos/)
-- **Exemples:** [scripts/examples/](scripts/examples/)
+- **Exemples:** [scripts/lua/examples/](../../../../../scripts/lua/examples/)
 
 ---
 

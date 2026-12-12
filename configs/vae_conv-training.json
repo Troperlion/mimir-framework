@@ -12,7 +12,7 @@
   "lua": {
     "scripts": [
       {
-        "script": "scripts/training/train_vae_conv.lua",
+        "script": "scripts/lua/training/train_vae_conv.lua",
         "args": [
           "--dataset-root", "datasets/compose",
           "--out-dir", "checkpoint/vae_conv-example-no-skip-L2",

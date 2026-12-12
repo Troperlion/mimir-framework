@@ -9,8 +9,6 @@ et ce projet adhère au [Semantic Versioning](https://semver.org/lang/fr/).
 
 ### Bare metal : profils, consoles et fournisseurs statiques
 
-> Cette section décrit l’implémentation bare metal locale et ses validations ; cette publication contient uniquement la documentation, pas les nouvelles sources.
-
 - Questionnaire matériel dans `config.sh`, profil `hardware.json`, choix CPU,
   interfaces, pilotes et chemin facultatif du périphérique externe.
 - Console série interactive, menu TUI et console Lua du vrai Mímir ; terminal
@@ -27,6 +25,57 @@ et ce projet adhère au [Semantic Versioning](https://semver.org/lang/fr/).
 - Validation QEMU BIOS/UEFI avec menu, Lua, entraînement, gradients, AdamW et
   checkpoint ; lien et routage des fournisseurs testés avec une implémentation
   simulée, sans validation GPU physique. Voir le [guide bare metal](docs/01-Getting-Started/08-Baremetal.md).
+
+### Arcade baremetal : lisibilité et entrées des PC portables
+
+- Rendu à la résolution physique du framebuffer, police embarquée de 48 pixels
+  avec filtrage de couverture et coordonnées souris alignées sur le rendu.
+- Démarrage UEFI 64 bits conservant les services du firmware ; clavier USB HID
+  avec vrais appuis/relâchements et combinaisons, souris boot et pointeurs HID
+  génériques, hubs, protocoles Simple/AbsolutePointer pour les touchpads exposés
+  par le firmware.
+- Sélection GOP native par EDID avec `--video-mode auto`, préférence explicite
+  possible ; adresse, pitch et format RGB du mode réellement actif utilisés.
+- Allocation explicite des arènes UEFI, déplacement des modules, application
+  statique liée à 32 Mio et restauration du contexte processeur lors des appels
+  au firmware. Le chemin BIOS/PS2 reste disponible.
+- Profils clavier `fr` (AZERTY) et `us`, préférence de résolution configurable,
+  tests graphiques et scénarios QEMU USB avec contrôleur PS/2 désactivé.
+- Clavier interne et interfaces clavier USB utilisables ensemble, y compris
+  avec un récepteur composite ; agrégation des touches et boutons maintenus,
+  prise en charge explicite du contrôleur i8042 après arrêt de ses pilotes EFI.
+- Sauvegardes temporaires en RAM si aucun disque IDE compatible n'est disponible,
+  avec message explicite dans l'interface ; initialisation d'un disque inconnu
+  toujours refusée.
+- Validation QEMU : souris/hub/tablette USB, Arcade réel en 2560×1600 et sortie
+  Échap, dix vues BIOS ; sonde de 128 polls vérifiant XMM/YMM, x87, MXCSR,
+  FS/GS et registres non volatils autour des appels EFI. Voir les
+  [tests baremetal](examples/arcade/baremetal/tests/README.md).
+
+### Formatage C/C++ avec Prettier
+
+- Adaptateur local Prettier pour C/C++ et CUDA, fondé sur `clang-format`,
+  avec Prettier 3.7.4 verrouillé dans les dépendances de développement.
+- Style partagé : quatre espaces, 100 colonnes, ordre des inclusions et
+  contenu des chaînes conservés ; dépendances tierces et sorties générées exclues.
+- Commandes `npm run format:cpp`, `format:cpp:check` et `test:format:cpp` ;
+  presets VS Code et génération IDE configurés pour Prettier en C/C++.
+- Sources C/C++ du projet reformatées ; tests sur macros, chaînes embarquées,
+  inférence du langage, CLI et idempotence. Voir le [guide IDE](ide/README.md).
+
+### Réorganisation des scripts par langage
+
+- Déplacement vers `scripts/{lua,js,python,bash,cpp,csharp,rust}/`, puis par
+  catégorie ; conservation des noms, arguments et API des scripts.
+- Regroupement des manifestes JSON avec leur générateur dans
+  `scripts/python/docs/` ; guides des benchmarks et de l'inférence conservés
+  dans leurs catégories Lua.
+- Actualisation des références du dépôt, des lanceurs, des configurations,
+  des outils et de la documentation. Les anciens chemins ne disposent pas de
+  wrappers de compatibilité ; les commandes personnelles doivent être adaptées.
+- Nouveau point d'entrée d'entraînement Lumen :
+  `scripts/lua/training/train_lumen_diffusion.lua`. L'arborescence et les
+  commandes Python/Bash sont décrites dans le [guide des scripts](scripts/README.md).
 
 ### Correction de la licence
 
@@ -526,9 +575,9 @@ dans l'[état du projet](docs/00-PROJECT-STATUS.md).
 - **`hf_vae_decoder`** : décodeur VAE SDXL exécutable (`first_stage_model.decoder`).
 - **`external_safetensors_base`** : base non-exécutable reflétant exactement les clés
   d'un checkpoint safetensors externe.
-- Scripts d'inférence associés dans `scripts/inferences/` (encodeurs HF, VAE decoder,
+- Scripts d'inférence associés dans `scripts/lua/inferences/` (encodeurs HF, VAE decoder,
   bloc transformer, base safetensors, `ponyxl_ddpm_text2img_hf_vae`) et entraînement
-  direct `scripts/training/ponyxl_ddpm_direct_train.lua`.
+  direct `ponyxl_ddpm_direct_train.lua` (script historique).
 - Tests unitaires runtime math (`attention`, `conv2d`, `linear`, `norms`) et smoke
   `external_safetensors_base`.
 
@@ -541,10 +590,10 @@ dans l'[état du projet](docs/00-PROJECT-STATUS.md).
 - **`Mimir.Architectures.dtypes()`** : liste les dtypes pris en charge par le
   framework (`name`, `aliases`, `bytes`, `kind`), sourcés depuis `src/DType.hpp`.
   - Binding C++ : `LuaScripting::lua_archDtypes`.
-- **Outil `scripts/tools/inspect_architectures.lua`** (anciennement
-  `scripts/tests/test_list_archi_conf.lua`) : CLI d'inspection avec sorties en
+- **Outil `scripts/lua/tools/inspect_architectures.lua`** (anciennement
+  `test_list_archi_conf.lua`) : CLI d'inspection avec sorties en
   tableaux colorés — `-a/--show-archs` (archis + dtypes), `-l <arch> -p`
-  (paramètres + dtype par défaut), `-d/--dtypes`. Parsing via `scripts/modules/args.lua`.
+  (paramètres + dtype par défaut), `-d/--dtypes`. Parsing via `scripts/lua/modules/args.lua`.
 
 ### ⚡ Performance
 
@@ -602,8 +651,8 @@ et mise à jour complète du stub EmmyLua.
   - `ponyxl_ddpm_vae_mu_moments(input)` — moments μ du VAE encoder
 
 - **Nouveaux templates Lua**
-  - `scripts/templates/template_pipeline_only.lua` : démarrage minimal via `pipeline_api.lua`, sans args
-  - `scripts/templates/template_pipeline_args.lua` : `args.lua` + `pipeline_api.lua` (CLI-driven)
+  - `scripts/lua/templates/template_pipeline_only.lua` : démarrage minimal via `pipeline_api.lua`, sans args
+  - `scripts/lua/templates/template_pipeline_args.lua` : `args.lua` + `pipeline_api.lua` (CLI-driven)
 
 - **Détection hardware au démarrage** (`bin/mimir --help`)
   - Affichage des optimisations CPU disponibles : AVX2, FMA, F16C, BMI2
@@ -611,11 +660,11 @@ et mise à jour complète du stub EmmyLua.
 
 #### Modifié
 
-- **`scripts/modules/pipeline_api.lua`** — `apply_model_dtype()` robuste
+- **`scripts/lua/modules/pipeline_api.lua`** — `apply_model_dtype()` robuste
   - Supporte `Mimir.model.dtype` (v3.0+) **et** `Mimir.Model.dtype` (rétrocompat)
   - Gestion silencieuse si ni l'un ni l'autre n'est disponible
 
-- **`scripts/templates/template_new_model.lua`** — mise à jour
+- **`scripts/lua/templates/template_new_model.lua`** — mise à jour
   - Architecture par défaut : `vae_conv` (nom canonique du registre)
   - Fallback auto sur `Mimir.Architectures.available()[1]` si l'archi n'est pas trouvée
   - `apply_dtype()` robuste (supporte les deux chemins)
@@ -660,7 +709,7 @@ Cette version introduit un système de sérialisation complet et retire tout le 
 - **Module Mimir::Serialization** - API unifiée de sérialisation
   - `Serialization::save()` et `Serialization::load()` avec détection automatique de format
   - Support de 3 formats: SafeTensors, RawFolder, DebugJson
-  
+
 - **SafeTensors Format** - Format production compatible HuggingFace
   - Conformité spec SafeTensors 0.3.0
   - Header JSON + données binaires contiguës little-endian
@@ -755,8 +804,8 @@ Cette version ajoute le support complet des architectures avec multi-inputs, bra
 
 - **Documentation**
   - `docs/MULTI_INPUT_SUPPORT.md` - Guide complet (50+ exemples)
-  - `scripts/tests/test_api_simple.lua` - Test API fonctionnel ✅
-  - `scripts/tests/test_branches.lua` - Suite de tests complète
+  - `test_api_simple.lua` - Test API fonctionnel historique ✅
+  - `test_branches.lua` - Suite de tests historique
 
 #### Cas d'Usage
 
@@ -837,7 +886,7 @@ Cette version apporte une refonte complète de la documentation de l'API Lua ave
   - Structures de données (HtopMetrics, VizMetrics, MemoryStats, etc.)
   - Notes de performance et optimisations
   - Best practices et guide de debugging
-  
+
 - **`docs/LUA_API_REFERENCE_QUICK.md`** (15K) - Référence rapide pratique
   - Tables de référence pour tous les modules
   - Workflow standard simplifié
@@ -845,7 +894,7 @@ Cette version apporte une refonte complète de la documentation de l'API Lua ave
   - Configurations types pour chaque architecture
   - 8 exemples rapides prêts à l'emploi
   - Section debugging et gestion d'erreurs
-  
+
 - **`docs/API_UPDATE_SUMMARY.md`** - Résumé technique de la mise à jour
   - Statistiques avant/après détaillées
   - Liste exhaustive des changements
@@ -859,12 +908,12 @@ Cette version apporte une refonte complète de la documentation de l'API Lua ave
   - Annotations EmmyLua complètes (`@class`, `@param`, `@return`, `@alias`)
   - Documentation inline pour autocomplétion IDE
   - Types stricts pour validation statique
-  
+
 - **`docs/INDEX.md`** - Section "API Lua" restructurée
   - Table complète des 11 modules
   - Compteurs de fonctions actualisés
   - Liens vers nouvelles documentations
-  
+
 - **`README.md`** - Section "Documentation" refaite
   - Nouvelle sous-section "API Lua Complète"
   - Description détaillée des 11 modules

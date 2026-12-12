@@ -44,24 +44,28 @@ def ensure_volume(image):
     initialize_volume(image)
 
 
-def build_x86(out, payload, archive, args, root, compiler='g++', linker='ld', objcopy='objcopy'):
+def build_x86(out, payload, archive, args, root, compiler='g++', linker='ld', objcopy='objcopy', runtime_defines=(), runtime_libraries=()):
     """Return all BIOS/UEFI/Multiboot artifacts for a static ELF64 payload."""
     out, payload, archive, root = map(lambda value: Path(value).resolve(), (out, payload, archive, root))
     out.mkdir(parents=True, exist_ok=True)
     shared = root / 'examples/arcade/baremetal'
     own = root / 'firmware/arch/x86_64'
     objects = []
-    for source in (shared / 'runtime/boot.S', own / 'kernel.cpp', own / 'fs.cpp'):
+    for source in (shared / 'runtime/boot.S', shared / 'runtime/uefi_bridge.S',
+                   shared / 'runtime/uefi_input.cpp', own / 'kernel.cpp', own / 'fs.cpp',
+                   root / 'firmware/runtime/console.cpp', root / 'firmware/runtime/pci.cpp',
+                   *(() if runtime_libraries else (root / 'firmware/runtime/net.cpp',))):
         target = out / (source.stem + '.o')
         run(compiler, '-c', source, '-o', target, '-m64', '-ffreestanding',
             '-fno-exceptions', '-fno-rtti', '-fno-stack-protector', '-fno-pie',
             '-mno-red-zone', '-mgeneral-regs-only', '-fno-builtin', '-mcmodel=small',
-            '-O2', '-std=c++17')
+            '-O2', '-std=c++17', *['-D'+item for item in runtime_defines])
         objects.append(target)
     kernel = out / 'mimir-loader.elf'
     raw = out / 'mimir-kernel.bin'
     run(linker, '-nostdlib', '-z', 'max-page-size=0x1000', '-T',
-        shared / 'runtime/kernel.ld', '-o', kernel, *objects)
+        shared / 'runtime/kernel.ld', '-o', kernel, *objects,
+        *(['--start-group', *runtime_libraries, '--end-group'] if runtime_libraries else []))
     run(objcopy, '-O', 'binary', kernel, raw)
     symbols = subprocess.check_output(['nm', '-n', str(kernel)], text=True)
     entry = next(int(line.split()[0], 16) for line in symbols.splitlines()
@@ -106,12 +110,14 @@ def build_x86(out, payload, archive, args, root, compiler='g++', linker='ld', ob
     efi = out / 'efi/EFI/BOOT/BOOTX64.EFI'
     efi.parent.mkdir(parents=True, exist_ok=True)
     config = out / 'grub.cfg'
-    config.write_text('set timeout=0\n'
+    graphical = 'BM_ENABLE_FRAMEBUFFER_CONSOLE=1' in runtime_defines
+    config.write_text('set timeout=0\n' +
+                      ('set gfxmode=1024x768x32,800x600x32,auto\nset gfxpayload=keep\ninsmod all_video\nterminal_output gfxterm\n' if graphical else '') +
                       f'multiboot2 (memdisk)/mimir-loader.elf {command}\n'
                       'module2 (memdisk)/mimir.elf app\n'
                       'module2 (memdisk)/assets.img fs\nboot\n')
     run('grub-mkstandalone', '-O', 'x86_64-efi', '-o', efi,
-        '--modules=multiboot2 normal', f'boot/grub/grub.cfg={config}',
+        '--modules=multiboot2 all_video gfxterm normal' if graphical else '--modules=multiboot2 normal', f'boot/grub/grub.cfg={config}',
         f'mimir-loader.elf={kernel}', f'mimir.elf={payload}', f'assets.img={archive}')
     storage = out / 'mimir-storage.img'
     ensure_volume(storage)

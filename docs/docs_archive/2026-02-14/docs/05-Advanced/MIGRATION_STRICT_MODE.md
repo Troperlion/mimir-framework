@@ -551,7 +551,7 @@ TEST(MemoryLeak, MultipleForwardPasses) {
 - [ ] `grep "pass-through" src/**` → 0 résultats
 - [ ] `grep "std::vector<float>" src/Model.cpp` runtime → 0 allocations sauvages
 - [ ] `make test` → 100% pass
-- [ ] `./scripts/generate_op_coverage.sh` → 100% coverage
+- [ ] `./scripts/bash/generate_op_coverage.sh` → 100% coverage
 - [ ] Benchmark performance (avant/après)
 
 ---
@@ -571,7 +571,7 @@ make -j$(nproc)
 make test
 
 # Générer coverage
-../scripts/generate_op_coverage.sh
+../scripts/bash/generate_op_coverage.sh
 ```
 
 ### Désactiver temporairement (debug)

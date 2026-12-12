@@ -14,7 +14,7 @@
 // Inputs: token ids in "__input__". Training uses configured windows; inference
 // expands the sequence dimension to fit the complete prompt and output budget.
 class CausalLMModel : public Model {
-public:
+  public:
     struct GenerationStepTrace {
         size_t prompt_length = 0;
         size_t logits_position = 0; // Zero-based sequence row, before vocab flattening.
@@ -41,8 +41,8 @@ public:
         int max_thinking_tokens = 32;
         std::string system_prompt;
         // Called with the complete input context, then each sampled token.
-        std::function<void(bool, const std::vector<int>&)> token_trace;
-        std::function<void(const GenerationStepTrace&)> step_trace;
+        std::function<void(bool, const std::vector<int> &)> token_trace;
+        std::function<void(const GenerationStepTrace &)> step_trace;
     };
 
     struct TextPreview {
@@ -50,12 +50,14 @@ public:
         bool validation = false;
     };
     std::vector<TextPreview> consumeTextPreviews() {
-        auto previews = std::move(text_previews_); text_previews_.clear(); return previews;
+        auto previews = std::move(text_previews_);
+        text_previews_.clear();
+        return previews;
     }
-    const std::string& lastPassPrompt() const { return last_pass_prompt_; }
-    const std::string& lastPassTop1() const { return last_pass_top1_; }
+    const std::string &lastPassPrompt() const { return last_pass_prompt_; }
+    const std::string &lastPassTop1() const { return last_pass_top1_; }
 
-    using TrainingCallback = std::function<void(int, const TrainStepResult&, const Optimizer&)>;
+    using TrainingCallback = std::function<void(int, const TrainStepResult &, const Optimizer &)>;
     using TrainingControl = std::function<bool(int)>;
 
     struct Config {
@@ -71,7 +73,7 @@ public:
         int full_attention_interval = 4;
         int attention_head_dim = 0; // 0 derives d_model / num_heads.
         float partial_rotary_factor = 0.25f;
-        int linear_num_key_heads = 0; // 0 derives num_kv_heads.
+        int linear_num_key_heads = 0;   // 0 derives num_kv_heads.
         int linear_num_value_heads = 0; // 0 derives num_heads.
         int linear_key_head_dim = 0;
         int linear_value_head_dim = 0;
@@ -94,59 +96,59 @@ public:
     };
 
     CausalLMModel();
-    void buildFromConfig(const Config& cfg);
-    static void buildInto(Model& model, const Config& cfg);
-    const Config& getConfig() const { return cfg_; }
+    void buildFromConfig(const Config &cfg);
+    static void buildInto(Model &model, const Config &cfg);
+    const Config &getConfig() const { return cfg_; }
 
     // The model owns its tokenizer, prepared corpus, training sampler, generator,
     // and conversation history. Call prepareTrainingCorpus before allocating params.
-    void prepareTrainingCorpus(const std::string& corpus, size_t vocab_capacity,
-                               int bpe_merges, const std::string& tokenizer_path,
-                               int seed = 1337, bool persist_tokenizer = true);
-    void prepareIndexedTrainingCorpus(const std::string& path, const std::string& profile,
-        size_t vocab_capacity, int bpe_merges, const std::string& tokenizer_path, int seed);
-    void setExternalValidationCorpus(const std::string& corpus, bool dialogue, size_t max_items);
-    void savePreparedTokenizer(const std::string& tokenizer_path);
+    void prepareTrainingCorpus(const std::string &corpus, size_t vocab_capacity, int bpe_merges,
+                               const std::string &tokenizer_path, int seed = 1337,
+                               bool persist_tokenizer = true);
+    void prepareIndexedTrainingCorpus(const std::string &path, const std::string &profile,
+                                      size_t vocab_capacity, int bpe_merges,
+                                      const std::string &tokenizer_path, int seed);
+    void setExternalValidationCorpus(const std::string &corpus, bool dialogue, size_t max_items);
+    void savePreparedTokenizer(const std::string &tokenizer_path);
     bool hasPreparedTrainingCorpus() const { return !training_spans_.empty(); }
-    int trainCorpus(int steps, Optimizer& optimizer, float learning_rate,
-                    int seed, const TrainingCallback& callback = {},
-                    const TrainingControl& continue_training = {});
-    std::optional<TrainStepResult> trainStep(const TrainStepRequest& request) override;
-    mimir::viz::LatentSpaceRawSnapshot captureLatentSpaceSnapshot(
-        size_t optimizer_step, size_t max_token_vectors = 48,
-        size_t max_sequence_positions = 64, size_t max_vectors_per_matrix = 3) const override;
+    int trainCorpus(int steps, Optimizer &optimizer, float learning_rate, int seed,
+                    const TrainingCallback &callback = {},
+                    const TrainingControl &continue_training = {});
+    std::optional<TrainStepResult> trainStep(const TrainStepRequest &request) override;
+    mimir::viz::LatentSpaceRawSnapshot
+    captureLatentSpaceSnapshot(size_t optimizer_step, size_t max_token_vectors = 48,
+                               size_t max_sequence_positions = 64,
+                               size_t max_vectors_per_matrix = 3) const override;
 
-    std::vector<int> generateTokenIds(const std::string& prompt,
-                                      const GenerationOptions& options);
-    std::string generateText(const std::string& prompt,
-                             const GenerationOptions& options);
-    std::string chat(const std::string& user_message, const std::string& memory_path,
-                     const GenerationOptions& options);
-    void resetConversationMemory(const std::string& memory_path);
-    size_t conversationMemorySize(const std::string& memory_path = {});
+    std::vector<int> generateTokenIds(const std::string &prompt, const GenerationOptions &options);
+    std::string generateText(const std::string &prompt, const GenerationOptions &options);
+    std::string chat(const std::string &user_message, const std::string &memory_path,
+                     const GenerationOptions &options);
+    void resetConversationMemory(const std::string &memory_path);
+    size_t conversationMemorySize(const std::string &memory_path = {});
 
     bool InitVizTips() override;
-    bool UpdateVizTips(const Layer& layer, VizFrame& frame) override;
-    const std::vector<float>& forwardPassNamedView(
-        const std::unordered_map<std::string, std::vector<float>>& float_inputs,
-        const std::unordered_map<std::string, std::vector<int>>& int_inputs,
-        bool training = true) override;
+    bool UpdateVizTips(const Layer &layer, VizFrame &frame) override;
+    const std::vector<float> &
+    forwardPassNamedView(const std::unordered_map<std::string, std::vector<float>> &float_inputs,
+                         const std::unordered_map<std::string, std::vector<int>> &int_inputs,
+                         bool training = true) override;
 
-private:
-    std::optional<TrainStepResult> trainStepImpl(const TrainStepRequest& request,
-                                                bool collect_gradient_statistics);
+  private:
+    std::optional<TrainStepResult> trainStepImpl(const TrainStepRequest &request,
+                                                 bool collect_gradient_statistics);
     struct ReinforcementExample {
         std::string id, prompt;
         std::vector<std::string> choices;
-        size_t answer=0;
+        size_t answer = 0;
         std::vector<int> prompt_tokens;
         std::vector<std::vector<int>> answers;
     };
     std::vector<ReinforcementExample> prepareReinforcementExamples() const;
-    TrainStepResult freeReinforcementStep(const ReinforcementExample& example,
-        Optimizer& optimizer, float learning_rate, int seed);
-    TrainStepResult reinforcementStep(const ReinforcementExample& example,
-        Optimizer& optimizer, float learning_rate, int seed);
+    TrainStepResult freeReinforcementStep(const ReinforcementExample &example, Optimizer &optimizer,
+                                          float learning_rate, int seed);
+    TrainStepResult reinforcementStep(const ReinforcementExample &example, Optimizer &optimizer,
+                                      float learning_rate, int seed);
     std::vector<TextPreview> text_previews_;
     std::string last_pass_prompt_, last_pass_top1_;
     std::string tokenizer_scan_index_;
@@ -171,13 +173,13 @@ private:
         std::string assistant;
     };
 
-    std::string decorateContext(const std::string& prompt) const;
-    std::string formatTrainingPrompt(const std::string& prompt) const;
-    std::vector<int> tokenizeContent(const std::string& text) const;
+    std::string decorateContext(const std::string &prompt) const;
+    std::string formatTrainingPrompt(const std::string &prompt) const;
+    std::vector<int> tokenizeContent(const std::string &text) const;
     ValidationResult evaluateValidation(size_t max_items);
     std::vector<int> generateFromTokenContext(std::vector<int> context,
-                                              const GenerationOptions& options);
-    void loadConversationMemory(const std::string& memory_path);
+                                              const GenerationOptions &options);
+    void loadConversationMemory(const std::string &memory_path);
     void saveConversationMemory() const;
 
     struct TrainingSpan {
@@ -185,10 +187,10 @@ private:
     };
     struct IndexedCorpusState;
     std::shared_ptr<IndexedCorpusState> indexed_corpus_;
-    void rebuildTrainingSpans(const std::vector<std::pair<size_t,size_t>>& boundaries);
-    void loadIndexedBlock(const std::string& text);
+    void rebuildTrainingSpans(const std::vector<std::pair<size_t, size_t>> &boundaries);
+    void loadIndexedBlock(const std::string &text);
     void advanceIndexedBlock(size_t optimizer_step);
-    std::vector<int> tokenizeCorpusContent(const std::string& text);
+    std::vector<int> tokenizeCorpusContent(const std::string &text);
     size_t corpus_unknown_tokens_ = 0;
     Config cfg_;
     bool training_corpus_prepared_ = false;

@@ -6,7 +6,7 @@
 #include <fstream>
 
 namespace {
-const char* bootstrap = R"JS(
+const char *bootstrap = R"JS(
 import __mimirFs from 'node:fs';
 {
 const fs = __mimirFs;
@@ -196,43 +196,60 @@ for (const [alias, name] of Object.entries({model:'Model', architectures:'Archit
 } // namespace
 
 JSScripting::JSScripting() : native_(std::make_unique<LuaScripting>()) {}
-JSScripting::~JSScripting() {JSContext::getInstance().datasetPrefetcher.reset();}
-void JSScripting::setArgs(const std::string& path, const std::vector<std::string>& args) { cacheArgs(path, args); }
-void JSScripting::setSystemConfig(const json& conf, const std::string& path, const std::string& dir) {
-    JSContext::getInstance().currentConfig = conf;
-    conf_path_ = path; conf_dir_ = dir;
+JSScripting::~JSScripting() { JSContext::getInstance().datasetPrefetcher.reset(); }
+void JSScripting::setArgs(const std::string &path, const std::vector<std::string> &args) {
+    cacheArgs(path, args);
 }
-bool JSScripting::loadScript(const std::string& path) {
+void JSScripting::setSystemConfig(const json &conf, const std::string &path,
+                                  const std::string &dir) {
+    JSContext::getInstance().currentConfig = conf;
+    conf_path_ = path;
+    conf_dir_ = dir;
+}
+bool JSScripting::loadScript(const std::string &path) {
     std::ifstream file(path);
-    if (!file) { JSContext::getInstance().addLog("[js] unable to open script: " + path); return false; }
+    if (!file) {
+        JSContext::getInstance().addLog("[js] unable to open script: " + path);
+        return false;
+    }
     file.close();
     return runScript("", std::filesystem::absolute(path).string());
 }
-bool JSScripting::executeScript(const std::string& code) { return runScript(code, ""); }
-bool JSScripting::runScript(const std::string& code, const std::string& source_file) {
-    auto& ctx = JSContext::getInstance();
+bool JSScripting::executeScript(const std::string &code) { return runScript(code, ""); }
+bool JSScripting::runScript(const std::string &code, const std::string &source_file) {
+    auto &ctx = JSContext::getInstance();
     try {
-    NativeBridge::TemporaryDirectory temporary;
-    std::string inline_path;
-    struct InlineCleanup {
-        std::string& path;
-        ~InlineCleanup() { if (!path.empty()) { std::error_code ec; std::filesystem::remove(path, ec); } }
-    } cleanup{inline_path};
-    return NativeBridge::execute(*native_, ctx, scriptPath(), scriptArgs(), ctx.currentConfig,
-        conf_path_, conf_dir_, [&](const json&) {
-            const auto preload = temporary.write("preload.mjs", std::string(bootstrap) + kMimirNNBootstrap);
-            std::string entry = source_file;
-            if (entry.empty()) {
-                const auto directory = scriptPath().empty() ? std::filesystem::current_path()
-                    : std::filesystem::absolute(scriptPath()).parent_path();
-                inline_path = NativeBridge::writeTemporary(directory, ".mjs", code);
-                entry = inline_path;
+        NativeBridge::TemporaryDirectory temporary;
+        std::string inline_path;
+        struct InlineCleanup {
+            std::string &path;
+            ~InlineCleanup() {
+                if (!path.empty()) {
+                    std::error_code ec;
+                    std::filesystem::remove(path, ec);
+                }
             }
-            std::vector<std::string> args{"node", "--import", preload, entry};
-            args.insert(args.end(), scriptArgs().begin(), scriptArgs().end());
-            return args;
-        }, "js");
-    } catch (const std::exception& error) {
+        } cleanup{inline_path};
+        return NativeBridge::execute(
+            *native_, ctx, scriptPath(), scriptArgs(), ctx.currentConfig, conf_path_, conf_dir_,
+            [&](const json &) {
+                const auto preload =
+                    temporary.write("preload.mjs", std::string(bootstrap) + kMimirNNBootstrap);
+                std::string entry = source_file;
+                if (entry.empty()) {
+                    const auto directory =
+                        scriptPath().empty()
+                            ? std::filesystem::current_path()
+                            : std::filesystem::absolute(scriptPath()).parent_path();
+                    inline_path = NativeBridge::writeTemporary(directory, ".mjs", code);
+                    entry = inline_path;
+                }
+                std::vector<std::string> args{"node", "--import", preload, entry};
+                args.insert(args.end(), scriptArgs().begin(), scriptArgs().end());
+                return args;
+            },
+            "js");
+    } catch (const std::exception &error) {
         ctx.addLog(std::string("[js] execution error: ") + error.what());
         return false;
     }

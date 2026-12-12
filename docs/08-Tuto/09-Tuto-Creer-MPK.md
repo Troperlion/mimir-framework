@@ -52,7 +52,7 @@ d'une activation :
 ```bash
 mkdir -p exports
 
-./bin/mimir --lua scripts/tools/build_mpk.lua -- \
+./bin/mimir --lua scripts/lua/tools/build_mpk.lua -- \
   --name configurable_stack \
   --type custom_graph \
   --author "$USER" \
@@ -83,7 +83,7 @@ Pour utiliser votre propre configuration, créez par exemple
 Puis reconstruisez le package :
 
 ```bash
-./bin/mimir --lua scripts/tools/build_mpk.lua -- \
+./bin/mimir --lua scripts/lua/tools/build_mpk.lua -- \
   --name my_stack \
   --type custom_graph \
   --config-json configs/my_stack.json \
@@ -106,7 +106,7 @@ nœud d'activation optionnel n'est pas ajouté.
 Affichez toutes les options avec :
 
 ```bash
-./bin/mimir --lua scripts/tools/build_mpk.lua -- --help
+./bin/mimir --lua scripts/lua/tools/build_mpk.lua -- --help
 ```
 
 ## 3. Produire manuellement une spécification MPK
@@ -122,7 +122,7 @@ Créez `scripts/local/create_my_stack_mpk.lua` avec le contenu suivant :
 ```lua
 ---@diagnostic disable: undefined-global
 
-local MPK = dofile(ROOTWORK.."/scripts/modules/mpk.lua")
+local MPK = dofile(ROOTWORK.."/scripts/lua/modules/mpk.lua")
 
 local config = {
   hidden_dim = 32,
@@ -328,7 +328,7 @@ checksum `fnv1a32` protège le payload complet.
 Vérifiez la source sans créer de modèle :
 
 ```bash
-./bin/mimir --lua scripts/tools/load_mpk.lua -- \
+./bin/mimir --lua scripts/lua/tools/load_mpk.lua -- \
   --in exports/my_configurable_stack.mpk \
   --verify-only
 ```
@@ -336,7 +336,7 @@ Vérifiez la source sans créer de modèle :
 Affichez la configuration décodée :
 
 ```bash
-./bin/mimir --lua scripts/tools/load_mpk.lua -- \
+./bin/mimir --lua scripts/lua/tools/load_mpk.lua -- \
   --in exports/my_configurable_stack.mpk \
   --show-config \
   --no-create
@@ -345,7 +345,7 @@ Affichez la configuration décodée :
 Compilez séparément si `--compile` n'a pas été utilisé :
 
 ```bash
-./bin/mimir --lua scripts/tools/compile_mpk.lua -- \
+./bin/mimir --lua scripts/lua/tools/compile_mpk.lua -- \
   --in exports/my_configurable_stack.mpk \
   --out exports/my_configurable_stack.mpk.bin
 ```
@@ -359,7 +359,7 @@ Pour une architecture `custom_graph`, demandez au chargeur de créer un modèle
 vide et d'appliquer les nœuds :
 
 ```bash
-./bin/mimir --lua scripts/tools/load_mpk.lua -- \
+./bin/mimir --lua scripts/lua/tools/load_mpk.lua -- \
   --in exports/my_configurable_stack.mpk.bin \
   --create \
   --apply-graph \
@@ -382,7 +382,7 @@ Le chargeur :
 Tous les types disponibles sont affichés avec :
 
 ```bash
-./bin/mimir --lua scripts/tools/mpk_node_wizard.lua -- --list-layer-types
+./bin/mimir --lua scripts/lua/tools/mpk_node_wizard.lua -- --list-layer-types
 ```
 
 ## 8. Utiliser les autres utilitaires
@@ -392,7 +392,7 @@ Tous les types disponibles sont affichés avec :
 Pour construire un graphe nœud par nœud sans écrire de table Lua :
 
 ```bash
-./bin/mimir --lua scripts/tools/mpk_node_wizard.lua --
+./bin/mimir --lua scripts/lua/tools/mpk_node_wizard.lua --
 ```
 
 L'assistant demande le type, le nom, les paramètres et les routes de chaque
@@ -404,7 +404,7 @@ utilisez un script générateur comme dans l'étape 3.
 Pour capturer les couches réellement créées par une architecture existante :
 
 ```bash
-./bin/mimir --lua scripts/tools/export_arch_mpk.lua -- \
+./bin/mimir --lua scripts/lua/tools/export_arch_mpk.lua -- \
   --arch lumen_diffusion \
   --name lumen_export \
   --compile \
@@ -424,7 +424,7 @@ Copiez la source ou le binaire validé dans `_archi/` :
 
 ```bash
 cp exports/my_configurable_stack.mpk.bin _archi/
-./bin/mimir --lua scripts/tools/inspect_architectures.lua -- -a
+./bin/mimir --lua scripts/lua/tools/inspect_architectures.lua -- -a
 ```
 
 Au démarrage, Mímir inspecte les `.mpk` et `.mpk.bin` de `_archi/`. Si le nom du

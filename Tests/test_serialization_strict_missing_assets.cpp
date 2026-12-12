@@ -11,13 +11,11 @@
 int main() {
     using namespace Mimir::Serialization;
 
-    json cfg = {
-        {"input_dim", 4},
-        {"hidden_dim", 8},
-        {"output_dim", 2},
-        {"hidden_layers", 1},
-        {"dropout", 0.0}
-    };
+    json cfg = {{"input_dim", 4},
+                {"hidden_dim", 8},
+                {"output_dim", 2},
+                {"hidden_layers", 1},
+                {"dropout", 0.0}};
 
     // 1) Intentionally absent assets are allowed; legacy/undeclared missing assets still fail.
     {
@@ -57,8 +55,9 @@ int main() {
         // Remove the new declaration to emulate the legacy strict contract.
         std::ifstream input(p, std::ios::binary);
         uint64_t length = 0;
-        input.read(reinterpret_cast<char*>(&length), 8);
-        std::string text(length, ' '); input.read(text.data(), length);
+        input.read(reinterpret_cast<char *>(&length), 8);
+        std::string text(length, ' ');
+        input.read(text.data(), length);
         auto header = json::parse(text);
         std::string payload((std::istreambuf_iterator<char>(input)), {});
         input.close();
@@ -67,9 +66,10 @@ int main() {
         text.append((8 - text.size() % 8) % 8, ' ');
         length = text.size();
         std::ofstream output(p, std::ios::binary | std::ios::trunc);
-        output.write(reinterpret_cast<const char*>(&length), 8);
+        output.write(reinterpret_cast<const char *>(&length), 8);
         output.write(text.data(), text.size());
-        output.write(payload.data(), payload.size()); output.close();
+        output.write(payload.data(), payload.size());
+        output.close();
         err.clear();
         TASSERT_TRUE(!load_checkpoint(*modelB, p.string(), lopts, &err));
         TASSERT_TRUE(!err.empty());
@@ -121,9 +121,15 @@ int main() {
         TASSERT_TRUE(load_checkpoint(*modelB, dir.string(), lopts, &err));
         TASSERT_TRUE(!modelB->getHasEncoder());
         json manifest;
-        { std::ifstream input(dir / "manifest.json"); input >> manifest; }
+        {
+            std::ifstream input(dir / "manifest.json");
+            input >> manifest;
+        }
         manifest["components"]["encoder"] = true;
-        { std::ofstream output(dir / "manifest.json"); output << manifest; }
+        {
+            std::ofstream output(dir / "manifest.json");
+            output << manifest;
+        }
         err.clear();
         TASSERT_TRUE(!load_checkpoint(*modelB, dir.string(), lopts, &err));
         TASSERT_TRUE(!err.empty());

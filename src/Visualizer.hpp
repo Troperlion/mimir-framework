@@ -44,15 +44,15 @@ struct GraphReportControl {
         return message;
     }
 
-private:
+  private:
     mutable std::mutex message_mutex;
     std::string message;
 };
 
 #ifdef ENABLE_VIZ
 class Visualizer {
-public:
-    Visualizer(const json& config);
+  public:
+    Visualizer(const json &config);
     ~Visualizer();
 
     // Ferme la fenêtre et libère les ressources du backend sélectionné.
@@ -68,7 +68,7 @@ public:
     // Traiter les événements (fermeture, etc.)
     void processEvents();
     // Thread-safe mailbox. Scene mutations are applied only by the Viz thread.
-    void configureScript(const json& config);
+    void configureScript(const json &config);
     json pollScriptEvents();
 
     // Requête de resynchronisation (thread-safe): utilisée pour que le thread
@@ -80,8 +80,10 @@ public:
     void requestStopTraining();
     bool stopTrainingRequested() const { return stop_training_requested_.load(); }
     bool consumeStopTrainingRequested();
-    void setTrainingPauseControl(std::shared_ptr<std::atomic<bool>> control) { std::atomic_store(&training_paused_, std::move(control)); }
-    void setMetricsHistory(const std::vector<MetricsRecord>& records, size_t offset = 0);
+    void setTrainingPauseControl(std::shared_ptr<std::atomic<bool>> control) {
+        std::atomic_store(&training_paused_, std::move(control));
+    }
+    void setMetricsHistory(const std::vector<MetricsRecord> &records, size_t offset = 0);
     void setGraphReportControl(std::shared_ptr<GraphReportControl> control) {
         std::atomic_store(&graph_report_control_, std::move(control));
     }
@@ -92,10 +94,12 @@ public:
     // Validation runtime: la configuration initialise l'état, puis tout clic
     // utilisateur devient prioritaire jusqu'à la fin de l'entraînement.
     void setRuntimeConfiguration(std::shared_ptr<LiveModelConfig> config) {
-        if (!config) config=std::make_shared<LiveModelConfig>();
+        if (!config)
+            config = std::make_shared<LiveModelConfig>();
         config->gradient_diagnostics.request();
-        auto previous=std::atomic_exchange(&runtime_config_,config);
-        if(previous && previous!=config) previous->requestModelGraph(false);
+        auto previous = std::atomic_exchange(&runtime_config_, config);
+        if (previous && previous != config)
+            previous->requestModelGraph(false);
     }
     std::shared_ptr<LiveModelConfig> runtime_config_ = std::make_shared<LiveModelConfig>();
     RuntimeConfigEditor config_editor_;
@@ -104,7 +108,8 @@ public:
     void setSkipConnectionControl(std::shared_ptr<SkipConnectionControl> control) {
         std::atomic_store(&skip_control_, std::move(control));
     }
-    std::shared_ptr<SkipConnectionControl> skip_control_ = std::make_shared<SkipConnectionControl>();
+    std::shared_ptr<SkipConnectionControl> skip_control_ =
+        std::make_shared<SkipConnectionControl>();
     void updateRuntimeValidationEnabled(bool enabled);
     void applyValidationControl(bool enabled);
     bool validationEnabledSnapshot() const;
@@ -123,12 +128,11 @@ public:
     };
     uint64_t liveTrainParamsVersion() const;
     LiveTrainParams liveTrainParamsSnapshot() const;
-    void applyLiveTrainParams(const LiveTrainParams& params);
+    void applyLiveTrainParams(const LiveTrainParams &params);
 
     enum class ValidationFeedbackIcon { None = 0, Reward = 1, Penalty = 2 };
-    void updateRuntimeTrainParams(float lr, int lr_warmup_steps,
-                                  float kl_beta, int kl_warmup_steps,
-                                  const std::string& recon_loss);
+    void updateRuntimeTrainParams(float lr, int lr_warmup_steps, float kl_beta, int kl_warmup_steps,
+                                  const std::string &recon_loss);
     void showValidationFeedback(ValidationFeedbackIcon icon);
 
     // Mettre à jour l'affichage
@@ -136,26 +140,33 @@ public:
 
     // Ajouter une image générée.
     // Compat legacy: l'ancienne API supposait une image carrée en 1 canal (w/h inférés via sqrt).
-    void addGeneratedImage(const std::vector<uint8_t>& image, const std::string& prompt);
+    void addGeneratedImage(const std::vector<uint8_t> &image, const std::string &prompt);
     // Nouvelle API: dimensions explicites (supporte RGB).
-    void addGeneratedImage(const std::vector<uint8_t>& image, int w, int h, int channels, const std::string& prompt, bool validation = false);
+    void addGeneratedImage(const std::vector<uint8_t> &image, int w, int h, int channels,
+                           const std::string &prompt, bool validation = false);
 
-    void addGeneratedText(const std::string& prompt, const std::string& generation,
-                          const std::string& reference, const std::string& details, bool validation=false);
+    void addGeneratedText(const std::string &prompt, const std::string &generation,
+                          const std::string &reference, const std::string &details,
+                          bool validation = false);
     void beginValidationImages();
 
     // Définir l'image du dataset actuellement utilisée (RGB ou grayscale).
-    void setDatasetImage(const std::vector<uint8_t>& pixels, int w, int h, int channels, const std::string& label, bool bbox_supervision = false, const DatasetBBoxOverlay::Boxes& boxes = {});
+    void setDatasetImage(const std::vector<uint8_t> &pixels, int w, int h, int channels,
+                         const std::string &label, bool bbox_supervision = false,
+                         const DatasetBBoxOverlay::Boxes &boxes = {});
 
     // Si le modele utilise du texte provenant du dataset: afficher le prompt,
     // les tags normalises, une forme tokenisee (ids) et un resume de l'encodage.
-    void setDatasetText(const std::string& raw_text, const std::string& tags, const std::string& tokenized, const std::string& encoded);
+    void setDatasetText(const std::string &raw_text, const std::string &tags,
+                        const std::string &tokenized, const std::string &encoded);
 
     // Définir la sortie de projection (visualisée en image/grille, généralement grayscale).
-    void setProjectionImage(const std::vector<uint8_t>& pixels, int w, int h, int channels, const std::string& label);
+    void setProjectionImage(const std::vector<uint8_t> &pixels, int w, int h, int channels,
+                            const std::string &label);
 
     // Définir une visualisation de “compréhension” (feature/projection) en heatmap/grille.
-    void setUnderstandingImage(const std::vector<uint8_t>& pixels, int w, int h, int channels, const std::string& label);
+    void setUnderstandingImage(const std::vector<uint8_t> &pixels, int w, int h, int channels,
+                               const std::string &label);
 
     struct Detection {
         float x1 = 0.0f;
@@ -167,7 +178,7 @@ public:
         std::string label;
     };
     enum class DetectionTarget { Dataset, Output, Both };
-    void setDetections(const std::vector<Detection>& detections, DetectionTarget target);
+    void setDetections(const std::vector<Detection> &detections, DetectionTarget target);
     void setDetectionOverlayEnabled(bool enabled);
     void setDetectionScoreThreshold(float threshold);
 
@@ -202,31 +213,27 @@ public:
         int tensor_sample_channels = 0;
         mimir::viz::LayerSpatialSnapshot spatial;
     };
-    void setLayerBlockImages(const std::vector<BlockFrame>& frames);
+    void setLayerBlockImages(const std::vector<BlockFrame> &frames);
 
     // Mettre à jour les métriques d'entraînement
     void updateMetrics(int epoch, int batch, float loss, float lr, float mse = 0.0f,
-                      float kl = 0.0f, float wass = 0.0f, float ent = 0.0f,
-                      float mom = 0.0f, float spat = 0.0f, float temp = 0.0f,
-                      float timestep = 0.0f,
-                      int total_epochs = 0, int total_batches = 0, float avg_loss = 0.0f,
-                      int batch_time_ms = 0, size_t memory_mb = 0,
-                      double allocator_memory_mb = 0.0, float bps = 0.0f, size_t params = 0,
-                      float grad_norm = 0.0f, float grad_max = 0.0f,
-                      int opt_type = 0, int opt_step = 0,
-                      float opt_beta1 = 0.0f, float opt_beta2 = 0.0f,
-                      float opt_eps = 0.0f, float opt_weight_decay = 0.0f,
-                      bool val_has = false, bool val_ok = false, int val_step = 0, int val_items = 0,
-                      float val_recon = 0.0f, float val_kl = 0.0f, float val_align = 0.0f,
-                      const std::string& recon_loss_type = std::string(),
-                      bool val_in_progress = false,
-                      int val_done = 0,
-                      int val_total = 0,
-                      float kl_beta_effective = 0.0f,
-                      const std::string& val_feedback = std::string(),
-                      const DetectionMetrics* detection_metrics = nullptr);
-    void setModelMetrics(const std::map<std::string, double>& metrics);
-    void setModelMetricText(const std::map<std::string, std::string>& text);
+                       float kl = 0.0f, float wass = 0.0f, float ent = 0.0f, float mom = 0.0f,
+                       float spat = 0.0f, float temp = 0.0f, float timestep = 0.0f,
+                       int total_epochs = 0, int total_batches = 0, float avg_loss = 0.0f,
+                       int batch_time_ms = 0, size_t memory_mb = 0,
+                       double allocator_memory_mb = 0.0, float bps = 0.0f, size_t params = 0,
+                       float grad_norm = 0.0f, float grad_max = 0.0f, int opt_type = 0,
+                       int opt_step = 0, float opt_beta1 = 0.0f, float opt_beta2 = 0.0f,
+                       float opt_eps = 0.0f, float opt_weight_decay = 0.0f, bool val_has = false,
+                       bool val_ok = false, int val_step = 0, int val_items = 0,
+                       float val_recon = 0.0f, float val_kl = 0.0f, float val_align = 0.0f,
+                       const std::string &recon_loss_type = std::string(),
+                       bool val_in_progress = false, int val_done = 0, int val_total = 0,
+                       float kl_beta_effective = 0.0f,
+                       const std::string &val_feedback = std::string(),
+                       const DetectionMetrics *detection_metrics = nullptr);
+    void setModelMetrics(const std::map<std::string, double> &metrics);
+    void setModelMetricText(const std::map<std::string, std::string> &text);
 
     // Ajouter un point au graphique de loss
     void addLossPoint(float loss);
@@ -239,21 +246,22 @@ public:
     bool isEnabled() const;
 
     // Sauvegarder l'historique de loss dans un fichier CSV
-    void saveLossHistory(const std::string& filepath) const;
+    void saveLossHistory(const std::string &filepath) const;
     void setLossLogEnabled(bool enabled);
 
     // Définir dynamiquement le chemin du CSV loss (appelé typiquement via AsyncMonitor).
-    void setLossLogFile(const std::string& filepath);
+    void setLossLogFile(const std::string &filepath);
 
-private:
+  private:
     friend struct VisualizerEventTestAccess;
-    std::string loss_log_file;  // Chemin du fichier de log
+    std::string loss_log_file; // Chemin du fichier de log
     bool loss_log_enabled_ = false;
-    std::shared_ptr<std::atomic<bool>> training_paused_ = std::make_shared<std::atomic<bool>>(false);
+    std::shared_ptr<std::atomic<bool>> training_paused_ =
+        std::make_shared<std::atomic<bool>>(false);
     std::optional<vizgfx::FloatRect> last_debug_json_button_rect_;
     std::optional<vizgfx::FloatRect> last_pause_button_rect_;
     std::unordered_set<std::string> expanded_component_usage_;
-    std::vector<std::pair<vizgfx::FloatRect,std::string>> component_usage_hits_;
+    std::vector<std::pair<vizgfx::FloatRect, std::string>> component_usage_hits_;
     std::optional<vizgfx::FloatRect> last_commands_rect_;
     std::optional<vizgfx::FloatRect> last_picker_rect_;
     std::string last_picker_text_;
@@ -337,8 +345,10 @@ private:
     std::optional<vizgfx::FloatRect> last_live_lr_thumb_;
     std::optional<vizgfx::FloatRect> last_live_lrwu_track_;
     std::optional<vizgfx::FloatRect> last_live_lrwu_thumb_;
-    std::optional<vizgfx::FloatRect> last_live_mu_track_, last_live_mu_thumb_, last_live_mu_value_box_;
-    std::optional<vizgfx::FloatRect> last_live_logvar_track_, last_live_logvar_thumb_, last_live_logvar_value_box_;
+    std::optional<vizgfx::FloatRect> last_live_mu_track_, last_live_mu_thumb_,
+        last_live_mu_value_box_;
+    std::optional<vizgfx::FloatRect> last_live_logvar_track_, last_live_logvar_thumb_,
+        last_live_logvar_value_box_;
     std::optional<vizgfx::FloatRect> last_live_klb_track_;
     std::optional<vizgfx::FloatRect> last_live_klb_thumb_;
     std::optional<vizgfx::FloatRect> last_live_klwu_track_;
@@ -350,7 +360,8 @@ private:
     std::optional<vizgfx::FloatRect> last_live_recon_loss_box_;
 
     // Toggles UI (panneau Blocks/Layers)
-    std::optional<vizgfx::FloatRect> last_blocks_mode_box_, last_blocks_smooth_box_, last_blocks_palette_box_;
+    std::optional<vizgfx::FloatRect> last_blocks_mode_box_, last_blocks_smooth_box_,
+        last_blocks_palette_box_;
     std::optional<vizgfx::FloatRect> last_blocks_hide_act_box_;
     std::optional<vizgfx::FloatRect> last_blocks_hide_norm_box_;
     std::optional<vizgfx::FloatRect> last_blocks_tips_limit_box_;
@@ -401,7 +412,7 @@ private:
     // Données de visualisation
     struct ImageData {
         std::vector<uint8_t> pixels;     // pixels actifs (affichés)
-        std::vector<uint8_t> pixels_alt;  // pixels alternatifs (heatmap ↔ naturel)
+        std::vector<uint8_t> pixels_alt; // pixels alternatifs (heatmap ↔ naturel)
         std::string prompt;
         int w = 0;
         int h = 0;
@@ -415,31 +426,30 @@ private:
 
         // Après copie ou déplacement, le sprite doit pointer vers la NOUVELLE adresse
         // de la texture (pas celle d'un ancien objet temporaire/réalloué).
-        ImageData(const ImageData& o)
-            : pixels(o.pixels), pixels_alt(o.pixels_alt), prompt(o.prompt)
-            , w(o.w), h(o.h), channels(o.channels), channels_alt(o.channels_alt)
-            , display_size(o.display_size)
-            , texture(o.texture)
-            , sprite(o.sprite)
-        {
+        ImageData(const ImageData &o)
+            : pixels(o.pixels), pixels_alt(o.pixels_alt), prompt(o.prompt), w(o.w), h(o.h),
+              channels(o.channels), channels_alt(o.channels_alt), display_size(o.display_size),
+              texture(o.texture), sprite(o.sprite) {
             sprite.setTexture(texture, true);
         }
 
-        ImageData(ImageData&& o) noexcept
-            : pixels(std::move(o.pixels)), pixels_alt(std::move(o.pixels_alt))
-            , prompt(std::move(o.prompt))
-            , w(o.w), h(o.h), channels(o.channels), channels_alt(o.channels_alt)
-            , display_size(o.display_size)
-            , texture(std::move(o.texture))
-            , sprite(std::move(o.sprite))
-        {
+        ImageData(ImageData &&o) noexcept
+            : pixels(std::move(o.pixels)), pixels_alt(std::move(o.pixels_alt)),
+              prompt(std::move(o.prompt)), w(o.w), h(o.h), channels(o.channels),
+              channels_alt(o.channels_alt), display_size(o.display_size),
+              texture(std::move(o.texture)), sprite(std::move(o.sprite)) {
             sprite.setTexture(texture, true);
         }
 
-        ImageData& operator=(const ImageData& o) {
+        ImageData &operator=(const ImageData &o) {
             if (this != &o) {
-                pixels = o.pixels; pixels_alt = o.pixels_alt; prompt = o.prompt;
-                w = o.w; h = o.h; channels = o.channels; channels_alt = o.channels_alt;
+                pixels = o.pixels;
+                pixels_alt = o.pixels_alt;
+                prompt = o.prompt;
+                w = o.w;
+                h = o.h;
+                channels = o.channels;
+                channels_alt = o.channels_alt;
                 display_size = o.display_size;
                 texture = o.texture;
                 sprite = o.sprite;
@@ -448,11 +458,15 @@ private:
             return *this;
         }
 
-        ImageData& operator=(ImageData&& o) noexcept {
+        ImageData &operator=(ImageData &&o) noexcept {
             if (this != &o) {
-                pixels = std::move(o.pixels); pixels_alt = std::move(o.pixels_alt);
+                pixels = std::move(o.pixels);
+                pixels_alt = std::move(o.pixels_alt);
                 prompt = std::move(o.prompt);
-                w = o.w; h = o.h; channels = o.channels; channels_alt = o.channels_alt;
+                w = o.w;
+                h = o.h;
+                channels = o.channels;
+                channels_alt = o.channels_alt;
                 display_size = o.display_size;
                 texture = std::move(o.texture);
                 sprite = std::move(o.sprite);
@@ -463,13 +477,18 @@ private:
     };
     struct GeneratedText {
         std::string prompt, generation, reference, details;
-        bool validation=false;
-        struct Line {std::string text;unsigned size;vizgfx::Color color;float y;};
+        bool validation = false;
+        struct Line {
+            std::string text;
+            unsigned size;
+            vizgfx::Color color;
+            float y;
+        };
         std::vector<Line> lines;
-        float layout_width=-1.f,layout_height=0.f;
-        size_t layout_stage=0,layout_cursor=0,layout_paragraph_end=size_t(-1);
-        bool layout_complete=false;
-        bool reference_expanded=false, details_expanded=false;
+        float layout_width = -1.f, layout_height = 0.f;
+        size_t layout_stage = 0, layout_cursor = 0, layout_paragraph_end = size_t(-1);
+        bool layout_complete = false;
+        bool reference_expanded = false, details_expanded = false;
         vizgfx::FloatRect reference_toggle{}, details_toggle{};
     };
     std::vector<GeneratedText> generated_texts_;
@@ -512,16 +531,20 @@ private:
     std::string dataset_text_encoded;
     enum class DatasetTextSection { Prompt = 0, Tags = 1, Tokens = 2, Encoder = 3, Count = 4 };
     struct DatasetTextLayout {
-        size_t cursor=0,paragraph_end=size_t(-1);
-        float width=-1.f;
+        size_t cursor = 0, paragraph_end = size_t(-1);
+        float width = -1.f;
         std::vector<std::string> lines;
     };
-    std::array<DatasetTextLayout, static_cast<size_t>(DatasetTextSection::Count)> dataset_text_layouts_{};
+    std::array<DatasetTextLayout, static_cast<size_t>(DatasetTextSection::Count)>
+        dataset_text_layouts_{};
     std::array<float, static_cast<size_t>(DatasetTextSection::Count)> dataset_text_scroll_y_{};
     std::array<float, static_cast<size_t>(DatasetTextSection::Count)> dataset_text_scroll_max_{};
-    std::array<vizgfx::FloatRect, static_cast<size_t>(DatasetTextSection::Count)> dataset_text_section_rects_{};
-    std::array<vizgfx::FloatRect, static_cast<size_t>(DatasetTextSection::Count)> dataset_text_content_rects_{};
-    std::array<vizgfx::FloatRect, static_cast<size_t>(DatasetTextSection::Count)> dataset_text_scroll_track_rects_{};
+    std::array<vizgfx::FloatRect, static_cast<size_t>(DatasetTextSection::Count)>
+        dataset_text_section_rects_{};
+    std::array<vizgfx::FloatRect, static_cast<size_t>(DatasetTextSection::Count)>
+        dataset_text_content_rects_{};
+    std::array<vizgfx::FloatRect, static_cast<size_t>(DatasetTextSection::Count)>
+        dataset_text_scroll_track_rects_{};
     static constexpr float kDatasetTextScrollSpeed = 32.0f;
 
     std::vector<BlockFrame> last_block_frames_;
@@ -589,7 +612,7 @@ private:
     bool has_loss_stats_ = false;
     float loss_min_ = 0.0f;
     float loss_max_ = 0.0f;
-    
+
     // Historique complet pour CSV (epoch, batch, loss, lr, mse, etc.)
     using LossRecord = MetricsRecord;
     std::vector<LossRecord> full_loss_history;
@@ -599,7 +622,7 @@ private:
     void renderBackground();
     void renderContextImages();
     void renderOutputImage();
-    void renderDetectionOverlay(const ImageData& image, float x, float y, float box_size,
+    void renderDetectionOverlay(const ImageData &image, float x, float y, float box_size,
                                 DetectionTarget rendered_target);
     void renderLayerBlocks();
     void renderGeneratedImages();
@@ -608,8 +631,8 @@ private:
     void renderMetrics();
 
     // Helpers
-    void createImageTexture(ImageData& img_data, int w, int h, int channels, int display_size);
-    void createLayerBlockTexture(ImageData& img_data, const std::string& label);
+    void createImageTexture(ImageData &img_data, int w, int h, int channels, int display_size);
+    void createLayerBlockTexture(ImageData &img_data, const std::string &label);
     vizgfx::Color getLossColor(float loss);
 
     // UI
@@ -636,23 +659,23 @@ private:
     vizgfx::Vector2f model_graph_last_mouse_{};
     vizgfx::FloatRect model_graph_canvas_{};
     size_t model_graph_selected_ = 0;
-    std::vector<std::pair<vizgfx::FloatRect,size_t>> model_graph_hits_;
+    std::vector<std::pair<vizgfx::FloatRect, size_t>> model_graph_hits_;
     std::shared_ptr<const json> model_graph_display_;
     bool model_graph_png_requested_ = false;
     std::string last_model_graph_path_;
 
     std::vector<std::pair<vizgfx::FloatRect, size_t>> config_row_rects_;
-    void emitScriptEvent(const json& event);
+    void emitScriptEvent(const json &event);
     bool show_prompt_text_ = true;
     bool zoom_active_ = false;
     bool zoom_actual_size_ = false;
     float zoom_info_scroll_ = 0.0f;
     float zoom_info_scroll_max_ = 0.0f;
     std::optional<vizgfx::FloatRect> last_layer_spatial_tip_rect_;
-    std::vector<std::pair<vizgfx::FloatRect,size_t>> last_layer_spatial_tip_hits_;
+    std::vector<std::pair<vizgfx::FloatRect, size_t>> last_layer_spatial_tip_hits_;
     std::string last_layer_spatial_tip_text_;
-    void renderLayerSpatialTip(const mimir::viz::LayerSpatialSnapshot& spatial,
-                               const vizgfx::FloatRect& bounds, const vizgfx::FloatRect& clip,
+    void renderLayerSpatialTip(const mimir::viz::LayerSpatialSnapshot &spatial,
+                               const vizgfx::FloatRect &bounds, const vizgfx::FloatRect &clip,
                                vizgfx::Color accent);
     bool smooth_layer_block_previews_ = true;
     enum class FocusTarget {
@@ -671,7 +694,16 @@ private:
     int focus_generated_index_ = 0;
 
     // Layout: panneaux déplaçables (drag & drop)
-    enum class PanelId { Context = 0, Blocks = 1, Generated = 2, Training = 3, Metrics = 4, Graph = 5, Output = 6, Count = 7 };
+    enum class PanelId {
+        Context = 0,
+        Blocks = 1,
+        Generated = 2,
+        Training = 3,
+        Metrics = 4,
+        Graph = 5,
+        Output = 6,
+        Count = 7
+    };
     struct Panel {
         vizgfx::Vector2f pos{0.f, 0.f};
         vizgfx::Vector2f size{0.f, 0.f};
@@ -687,7 +719,8 @@ private:
     std::optional<vizgfx::FloatRect> panel_manager_body_rect_, panel_manager_close_rect_;
     std::optional<vizgfx::FloatRect> panel_manager_list_rect_;
     std::optional<vizgfx::FloatRect> panel_manager_show_all_rect_, panel_manager_dismiss_rect_;
-    std::array<std::optional<vizgfx::FloatRect>, static_cast<size_t>(PanelId::Count)> panel_manager_row_rects_{};
+    std::array<std::optional<vizgfx::FloatRect>, static_cast<size_t>(PanelId::Count)>
+        panel_manager_row_rects_{};
     static constexpr float kPanelManagerRowHeight = 36.f;
     void setPanelVisible(PanelId id, bool visible);
     void openPanelManager();
@@ -723,10 +756,10 @@ private:
     vizgfx::FloatRect panelContentRect(PanelId id) const;
     vizgfx::FloatRect panelResizeHandleRect(PanelId id) const;
     vizgfx::FloatRect panelCloseButtonRect(PanelId id) const;
-    std::optional<PanelId> hitTestPanel(const vizgfx::Vector2f& mouse) const;
-    std::optional<PanelId> hitTestPanelTitle(const vizgfx::Vector2f& mouse) const;
-    std::optional<PanelId> hitTestPanelResizeHandle(const vizgfx::Vector2f& mouse) const;
-    std::optional<PanelId> hitTestPanelCloseButton(const vizgfx::Vector2f& mouse) const;
+    std::optional<PanelId> hitTestPanel(const vizgfx::Vector2f &mouse) const;
+    std::optional<PanelId> hitTestPanelTitle(const vizgfx::Vector2f &mouse) const;
+    std::optional<PanelId> hitTestPanelResizeHandle(const vizgfx::Vector2f &mouse) const;
+    std::optional<PanelId> hitTestPanelCloseButton(const vizgfx::Vector2f &mouse) const;
     void drawPanelChrome(PanelId id);
     void setPanelContentHeight(PanelId id, float content_height);
     void drawPanelScrollbar(PanelId id);
@@ -770,7 +803,8 @@ private:
     std::optional<vizgfx::FloatRect> last_skip_button_rect_;
     std::optional<vizgfx::FloatRect> last_graph_report_button_rect_;
     std::optional<vizgfx::FloatRect> last_latent_space_button_rect_;
-    std::shared_ptr<GraphReportControl> graph_report_control_ = std::make_shared<GraphReportControl>();
+    std::shared_ptr<GraphReportControl> graph_report_control_ =
+        std::make_shared<GraphReportControl>();
     std::shared_ptr<mimir::viz::LatentSpaceControl> latent_space_control_ =
         std::make_shared<mimir::viz::LatentSpaceControl>();
     bool show_latent_space_ = false;
@@ -780,8 +814,9 @@ private:
     std::optional<vizgfx::FloatRect> last_latent_space_synapses_rect_;
     std::optional<vizgfx::FloatRect> last_latent_space_heatspots_rect_;
     vizgfx::Texture latent_space_heatspot_texture_;
-    std::shared_ptr<const mimir::viz::LatentSpaceProjection> latent_space_heatspot_cached_projection_;
-    std::array<float,7> latent_space_heatspot_cache_key_{};
+    std::shared_ptr<const mimir::viz::LatentSpaceProjection>
+        latent_space_heatspot_cached_projection_;
+    std::array<float, 7> latent_space_heatspot_cache_key_{};
     bool latent_space_heatspot_cached_organic_ = false;
     uint64_t latent_space_heatspot_cached_geometry_revision_ = 0;
     double latent_space_organic_capture_time_ = 0.;
@@ -806,13 +841,17 @@ private:
     std::shared_ptr<const mimir::viz::LatentSpaceProjection> latent_space_live_weight_projection_;
     mimir::viz::LiveWeightDynamicsScene latent_space_live_weight_scene_;
     std::vector<std::string> latent_space_live_weight_labels_;
-    std::vector<std::array<float,3>> latent_space_live_weight_from_, latent_space_live_weight_targets_;
-    std::vector<std::array<float,3>> latent_space_live_weight_positions_, latent_space_displayed_positions_;
+    std::vector<std::array<float, 3>> latent_space_live_weight_from_,
+        latent_space_live_weight_targets_;
+    std::vector<std::array<float, 3>> latent_space_live_weight_positions_,
+        latent_space_displayed_positions_;
     double latent_space_live_weight_elapsed_ = .25, latent_space_live_weight_last_time_ = 0.;
     bool latent_space_live_weight_was_realtime_ = false;
-    uint64_t latent_space_live_weight_geometry_revision_ = 0, latent_space_displayed_geometry_revision_ = 0;
-    void updateLiveWeightDisplay(const std::shared_ptr<const mimir::viz::LatentSpaceProjection>& projection,
-                                bool realtime, double now);
+    uint64_t latent_space_live_weight_geometry_revision_ = 0,
+             latent_space_displayed_geometry_revision_ = 0;
+    void updateLiveWeightDisplay(
+        const std::shared_ptr<const mimir::viz::LatentSpaceProjection> &projection, bool realtime,
+        double now);
     float latent_space_displayed_yaw_ = -0.55f, latent_space_displayed_pitch_ = 0.25f;
     float latent_space_displayed_zoom_ = 1.f, latent_space_displayed_threshold_ = .65f;
     unsigned latent_space_displayed_canvas_width_ = 0, latent_space_displayed_canvas_height_ = 0;
@@ -882,9 +921,9 @@ private:
 
     // UI layout settings (persisted to JSON)
     json serializeUILayout() const;
-    bool applyUILayout(const json& layout);
-    bool loadUISettings(json& out) const;
-    bool saveUISettings(const json& s) const;
+    bool applyUILayout(const json &layout);
+    bool loadUISettings(json &out) const;
+    bool saveUISettings(const json &s) const;
     void saveUILayoutToLast();
     void saveUILayoutToSlot(int slot);
     void loadUILayoutFromSlot(int slot);
@@ -920,14 +959,14 @@ private:
 
 // Version headless (MIMIR_VIZ_BACKEND=NONE) : API compatible, pas de rendu.
 class Visualizer {
-public:
-    explicit Visualizer(const json&) {}
+  public:
+    explicit Visualizer(const json &) {}
     ~Visualizer() = default;
 
     bool initialize() { return false; }
     bool isOpen() const { return false; }
     void processEvents() {}
-    void configureScript(const json&) { throw std::runtime_error("Viz backend NONE"); }
+    void configureScript(const json &) { throw std::runtime_error("Viz backend NONE"); }
     json pollScriptEvents() { return json::array(); }
     void update() {}
 
@@ -940,9 +979,9 @@ public:
     bool stopTrainingRequested() const { return false; }
     bool consumeStopTrainingRequested() { return false; }
     void setTrainingPauseControl(std::shared_ptr<std::atomic<bool>>) {}
-    void setMetricsHistory(const std::vector<MetricsRecord>&, size_t = 0) {}
-    void setModelMetrics(const std::map<std::string, double>&) {}
-    void setModelMetricText(const std::map<std::string, std::string>&) {}
+    void setMetricsHistory(const std::vector<MetricsRecord> &, size_t = 0) {}
+    void setModelMetrics(const std::map<std::string, double> &) {}
+    void setModelMetricText(const std::map<std::string, std::string> &) {}
     void setGraphReportControl(std::shared_ptr<GraphReportControl>) {}
     void setLatentSpaceControl(std::shared_ptr<mimir::viz::LatentSpaceControl>) {}
     void setRuntimeConfiguration(std::shared_ptr<LiveModelConfig> config) {
@@ -953,7 +992,8 @@ public:
     void setSkipConnectionControl(std::shared_ptr<SkipConnectionControl> control) {
         std::atomic_store(&skip_control_, std::move(control));
     }
-    std::shared_ptr<SkipConnectionControl> skip_control_ = std::make_shared<SkipConnectionControl>();
+    std::shared_ptr<SkipConnectionControl> skip_control_ =
+        std::make_shared<SkipConnectionControl>();
     void updateRuntimeValidationEnabled(bool) {}
     void applyValidationControl(bool) {}
     bool validationEnabledSnapshot() const { return false; }
@@ -971,19 +1011,23 @@ public:
     };
     uint64_t liveTrainParamsVersion() const { return 0; }
     LiveTrainParams liveTrainParamsSnapshot() const { return {}; }
-    void applyLiveTrainParams(const LiveTrainParams&) {}
+    void applyLiveTrainParams(const LiveTrainParams &) {}
     enum class ValidationFeedbackIcon { None = 0, Reward = 1, Penalty = 2 };
-    void updateRuntimeTrainParams(float, int, float, int, const std::string&) {}
+    void updateRuntimeTrainParams(float, int, float, int, const std::string &) {}
     void showValidationFeedback(ValidationFeedbackIcon) {}
 
-    void addGeneratedImage(const std::vector<uint8_t>&, int, int, int, const std::string&, bool = false) {}
-    void addGeneratedText(const std::string&, const std::string&, const std::string&, const std::string&, bool=false) {}
+    void addGeneratedImage(const std::vector<uint8_t> &, int, int, int, const std::string &,
+                           bool = false) {}
+    void addGeneratedText(const std::string &, const std::string &, const std::string &,
+                          const std::string &, bool = false) {}
     void beginValidationImages() {}
 
-    void setDatasetImage(const std::vector<uint8_t>&, int, int, int, const std::string&, bool = false, const DatasetBBoxOverlay::Boxes& = {}) {}
-    void setDatasetText(const std::string&, const std::string&, const std::string&, const std::string&) {}
-    void setProjectionImage(const std::vector<uint8_t>&, int, int, int, const std::string&) {}
-    void setUnderstandingImage(const std::vector<uint8_t>&, int, int, int, const std::string&) {}
+    void setDatasetImage(const std::vector<uint8_t> &, int, int, int, const std::string &,
+                         bool = false, const DatasetBBoxOverlay::Boxes & = {}) {}
+    void setDatasetText(const std::string &, const std::string &, const std::string &,
+                        const std::string &) {}
+    void setProjectionImage(const std::vector<uint8_t> &, int, int, int, const std::string &) {}
+    void setUnderstandingImage(const std::vector<uint8_t> &, int, int, int, const std::string &) {}
 
     struct Detection {
         float x1 = 0.0f;
@@ -995,7 +1039,7 @@ public:
         std::string label;
     };
     enum class DetectionTarget { Dataset, Output, Both };
-    void setDetections(const std::vector<Detection>&, DetectionTarget) {}
+    void setDetections(const std::vector<Detection> &, DetectionTarget) {}
     void setDetectionOverlayEnabled(bool) {}
     void setDetectionScoreThreshold(float) {}
 
@@ -1029,34 +1073,24 @@ public:
         int tensor_sample_channels = 0;
         mimir::viz::LayerSpatialSnapshot spatial;
     };
-    void setLayerBlockImages(const std::vector<BlockFrame>&) {}
+    void setLayerBlockImages(const std::vector<BlockFrame> &) {}
 
-    void updateMetrics(int, int, float, float, float = 0.0f,
-                      float = 0.0f, float = 0.0f, float = 0.0f,
-                      float = 0.0f, float = 0.0f, float = 0.0f,
-                      float = 0.0f,
-                      int = 0, int = 0, float = 0.0f,
-                      int = 0, size_t = 0, size_t = 0, float = 0.0f, size_t = 0,
-                      float = 0.0f, float = 0.0f,
-                      int = 0, int = 0,
-                      float = 0.0f, float = 0.0f,
-                      float = 0.0f, float = 0.0f,
-                      bool = false, bool = false, int = 0, int = 0,
-                      float = 0.0f, float = 0.0f, float = 0.0f,
-                      const std::string& = std::string(),
-                      bool = false,
-                      int = 0,
-                      int = 0,
-                      float = 0.0f,
-                      const std::string& = std::string(),
-                      const DetectionMetrics* = nullptr) {}
+    void updateMetrics(int, int, float, float, float = 0.0f, float = 0.0f, float = 0.0f,
+                       float = 0.0f, float = 0.0f, float = 0.0f, float = 0.0f, float = 0.0f,
+                       int = 0, int = 0, float = 0.0f, int = 0, size_t = 0, size_t = 0,
+                       float = 0.0f, size_t = 0, float = 0.0f, float = 0.0f, int = 0, int = 0,
+                       float = 0.0f, float = 0.0f, float = 0.0f, float = 0.0f, bool = false,
+                       bool = false, int = 0, int = 0, float = 0.0f, float = 0.0f, float = 0.0f,
+                       const std::string & = std::string(), bool = false, int = 0, int = 0,
+                       float = 0.0f, const std::string & = std::string(),
+                       const DetectionMetrics * = nullptr) {}
 
     void addLossPoint(float) {}
-    void setLossLogFile(const std::string&) {}
+    void setLossLogFile(const std::string &) {}
     void clearImages() {}
     void setEnabled(bool) {}
     bool isEnabled() const { return false; }
-    void saveLossHistory(const std::string&) const {}
+    void saveLossHistory(const std::string &) const {}
     void setLossLogEnabled(bool) {}
 };
 

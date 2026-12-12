@@ -13,7 +13,7 @@
 // - Not a medical device; do not interpret as therapy.
 
 class NeuroPulseModel : public Model {
-public:
+  public:
     enum class Band {
         Delta,
         Theta,
@@ -44,13 +44,13 @@ public:
         // derived from (time + text hash features). Used to gently modulate AM depth and
         // light intensity in a deterministic way.
         bool organic_nn = true;
-        int nn_control_fps = 200;     // control points per second
+        int nn_control_fps = 200; // control points per second
         int nn_hidden_dim = 32;
         int nn_hidden_layers = 2;
-        double nn_dropout = 0.0;      // 0..0.95 (used only in training, kept for symmetry)
-        double nn_strength = 0.35;    // 0..1 (applied to modulation)
-        double nn_smooth = 0.85;      // 0..0.999 (IIR smoothing in control domain)
-        unsigned int nn_seed = 0;     // 0 => derived from sha256(text)
+        double nn_dropout = 0.0;   // 0..0.95 (used only in training, kept for symmetry)
+        double nn_strength = 0.35; // 0..1 (applied to modulation)
+        double nn_smooth = 0.85;   // 0..0.999 (IIR smoothing in control domain)
+        unsigned int nn_seed = 0;  // 0 => derived from sha256(text)
 
         std::string out_wav = "neuropulse.wav";
         std::string out_light_csv = "neuropulse_light.csv";
@@ -79,12 +79,13 @@ public:
 
     NeuroPulseModel() = default;
 
-    void buildFromConfig(const Config& cfg);
-    const Config& getConfig() const { return cfg_; }
+    void buildFromConfig(const Config &cfg);
+    const Config &getConfig() const { return cfg_; }
 
-    static Result paramsFromText(const std::string& text, const Config& cfg);
-    static bool renderToFiles(const std::string& text, const Config& cfg, Result* out_result, std::string* out_err);
+    static Result paramsFromText(const std::string &text, const Config &cfg);
+    static bool renderToFiles(const std::string &text, const Config &cfg, Result *out_result,
+                              std::string *out_err);
 
-private:
+  private:
     Config cfg_;
 };

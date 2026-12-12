@@ -309,5 +309,5 @@ Avec le Lua Language Server configuré, vous bénéficiez de :
 ## Ressources
 
 - Documentation complète : `docs/API_LUA.md`
-- Exemples : `scripts/example_*.lua`
+- Exemples : `scripts/lua/example_*.lua`
 - Architecture C++ : `docs/ARCHITECTURE.md`

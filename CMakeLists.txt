@@ -551,18 +551,18 @@ if(MIMIR_VIZ_RSVG_CONVERT AND MIMIR_VIZ_BRAND_PYTHON)
     set(MIMIR_VIZ_BRAND_DATA "${CMAKE_CURRENT_BINARY_DIR}/generated/viz/MimirIconData.hpp")
     add_custom_command(OUTPUT "${MIMIR_VIZ_BRAND_DATA}"
         COMMAND "${MIMIR_VIZ_BRAND_PYTHON}"
-            "${CMAKE_CURRENT_SOURCE_DIR}/scripts/tools/generate_viz_brand.py"
+            "${CMAKE_CURRENT_SOURCE_DIR}/scripts/python/tools/generate_viz_brand.py"
             --svg "${CMAKE_CURRENT_SOURCE_DIR}/assets/viz/mimir.svg"
             --output "${MIMIR_VIZ_BRAND_DATA}" --renderer "${MIMIR_VIZ_RSVG_CONVERT}"
         DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/assets/viz/mimir.svg"
-            "${CMAKE_CURRENT_SOURCE_DIR}/scripts/tools/generate_viz_brand.py"
+            "${CMAKE_CURRENT_SOURCE_DIR}/scripts/python/tools/generate_viz_brand.py"
         VERBATIM)
     add_custom_target(mimir_viz_brand_data DEPENDS "${MIMIR_VIZ_BRAND_DATA}")
 else()
     file(SHA256 "${CMAKE_CURRENT_SOURCE_DIR}/assets/viz/mimir.svg" _MIMIR_VIZ_SVG_HASH)
     file(STRINGS "${MIMIR_VIZ_BRAND_DATA}" _MIMIR_VIZ_CACHE_HASH REGEX "sourceHash =")
     if(NOT _MIMIR_VIZ_CACHE_HASH MATCHES "${_MIMIR_VIZ_SVG_HASH}")
-        message(FATAL_ERROR "The Mimir SVG icon cache is stale. Regenerate src/viz/MimirIconData.hpp with scripts/tools/generate_viz_brand.py and rsvg-convert.")
+        message(FATAL_ERROR "The Mimir SVG icon cache is stale. Regenerate src/viz/MimirIconData.hpp with scripts/python/tools/generate_viz_brand.py and rsvg-convert.")
     endif()
 endif()
 set_source_files_properties(src/viz/BrandAssets.cpp PROPERTIES
@@ -1098,6 +1098,31 @@ if((MIMIR_BUILD_CLI AND BUILD_MIMIR_STATIC) OR MIMIR_ARCADE_STATIC)
         add_dependencies(mimir_core_static mimir_viz_brand_data)
     endif()
 
+    # Optional developer-provided, fully static native GPU runtime providers.
+    # They implement AbstractRuntime directly and do not require the OS SDK
+    # ENABLE_VULKAN/OPENCL/CUDA/ROCM source branches in this target.
+    set(_mimir_baremetal_static_providers OFF)
+    foreach(_api IN ITEMS VULKAN OPENCL CUDA ROCM)
+        set(MIMIR_BAREMETAL_DRIVER_${_api}_LIBRARIES "" CACHE STRING
+            "Semicolon-separated absolute static provider archives for bare-metal ${_api}")
+        if(MIMIR_BAREMETAL_DRIVER_${_api}_LIBRARIES)
+            foreach(_archive IN LISTS MIMIR_BAREMETAL_DRIVER_${_api}_LIBRARIES)
+                if(NOT IS_ABSOLUTE "${_archive}" OR NOT EXISTS "${_archive}" OR
+                   IS_DIRECTORY "${_archive}" OR NOT _archive MATCHES "\\.a$")
+                    message(FATAL_ERROR "Bare-metal ${_api} driver must be an existing absolute .a archive: ${_archive}")
+                endif()
+            endforeach()
+            set(_mimir_baremetal_static_providers ON)
+            target_compile_definitions(mimir_core_static PRIVATE MIMIR_BAREMETAL_STATIC_${_api}=1)
+            target_link_libraries(mimir_core_static PUBLIC ${MIMIR_BAREMETAL_DRIVER_${_api}_LIBRARIES})
+            message(STATUS "mimir_core_static: bare-metal ${_api} provider ${MIMIR_BAREMETAL_DRIVER_${_api}_LIBRARIES}")
+        endif()
+    endforeach()
+    if(_mimir_baremetal_static_providers)
+        target_sources(mimir_core_static PRIVATE src/runtimes/baremetal/StaticDrivers.cpp)
+        target_compile_definitions(mimir_core_static PRIVATE MIMIR_BAREMETAL_STATIC_DRIVERS=1)
+    endif()
+
     target_include_directories(mimir_core_static PUBLIC
         ${CMAKE_CURRENT_SOURCE_DIR}/src
         ${CMAKE_CURRENT_SOURCE_DIR}/src/runtimes/cpu
@@ -1249,9 +1274,9 @@ endif()
 # Scripts Lua
 # ============================================================================
 
-# Copier les scripts Lua dans le dossier de build (optionnel)
-file(GLOB LUA_SCRIPTS "${CMAKE_CURRENT_SOURCE_DIR}/scripts/*.lua")
-file(COPY ${LUA_SCRIPTS} DESTINATION ${CMAKE_CURRENT_BINARY_DIR}/scripts)
+# Conserver les catégories et modules du langage dans le dossier de build.
+file(COPY "${CMAKE_CURRENT_SOURCE_DIR}/scripts/lua"
+    DESTINATION "${CMAKE_CURRENT_BINARY_DIR}/scripts")
 
 # ============================================================================
 # Installation
@@ -1334,8 +1359,8 @@ install(DIRECTORY docs/licenses/
     FILES_MATCHING PATTERN "*.txt")
 
 # Installer les scripts Lua
-install(DIRECTORY scripts/
-    DESTINATION share/mimir/scripts
+install(DIRECTORY scripts/lua/
+    DESTINATION share/mimir/scripts/lua
     COMPONENT Runtime
     FILES_MATCHING PATTERN "*.lua"
 )

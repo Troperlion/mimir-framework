@@ -26,7 +26,7 @@ int main() {
     TASSERT_TRUE(model->modelConfig["output_channels"].get<int>() == 7);
     TASSERT_TRUE(model->modelConfig["output_dim"].get<int>() == 28);
 
-    const Layer* head = model->getLayerByName("medical_detector/head");
+    const Layer *head = model->getLayerByName("medical_detector/head");
     TASSERT_TRUE(head != nullptr);
     TASSERT_TRUE(head->type == "Conv2d");
     TASSERT_TRUE(head->out_channels == 7);
@@ -70,8 +70,9 @@ int main() {
     const auto taps = model->consumeVizTaps();
     TASSERT_TRUE(!taps.empty());
     bool has_medical_section = false;
-    for (const auto& tap : taps) {
-        if (tap.label.find("medical_detector/") == 0) has_medical_section = true;
+    for (const auto &tap : taps) {
+        if (tap.label.find("medical_detector/") == 0)
+            has_medical_section = true;
     }
     TASSERT_TRUE(has_medical_section);
 
@@ -84,8 +85,8 @@ int main() {
     })";
     std::vector<MedicalDetectorModel::Box> boxes;
     std::string parse_error;
-    TASSERT_TRUE(MedicalDetectorModel::parseAnnotation(
-        annotation, 100, 200, 2, &boxes, &parse_error));
+    TASSERT_TRUE(
+        MedicalDetectorModel::parseAnnotation(annotation, 100, 200, 2, &boxes, &parse_error));
     TASSERT_TRUE(boxes.size() == 1);
     TASSERT_NEAR(boxes[0].x1, 0.1f, 1e-6f);
     TASSERT_NEAR(boxes[0].y2, 0.4f, 1e-6f);
@@ -103,8 +104,8 @@ int main() {
     synthetic[3 * cells + box_cell] = -1.3862944f;
     synthetic[4 * cells + box_cell] = -0.8472979f;
     synthetic[6 * cells + box_cell] = 10.0f;
-    const auto detections = MedicalDetectorModel::decodeDetections(
-        synthetic, 2, 2, 2, 0.5f, 0.5f, 10);
+    const auto detections =
+        MedicalDetectorModel::decodeDetections(synthetic, 2, 2, 2, 0.5f, 0.5f, 10);
     TASSERT_TRUE(detections.size() == 1);
     TASSERT_TRUE(detections[0].class_id == 1);
     TASSERT_TRUE(detections[0].score > 0.9f);

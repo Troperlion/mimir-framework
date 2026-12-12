@@ -121,7 +121,7 @@ Un **modèle** est un conteneur de couches (layers) avec :
 local model = Mimir.Model.create("custom")
 
 -- Le modèle est configuré via JSON, pas avec API layers
--- Voir scripts/example_*.lua pour exemples complets
+-- Voir scripts/lua/example_*.lua pour exemples complets
 
 -- Forward pass
 local output = Mimir.Model.forward(model, input_data)

@@ -70,4 +70,4 @@ Makefile text
 *.lua linguist-language=Lua
 *.hpp linguist-language=C++
 docs/*.md linguist-documentation
-scripts/*.lua linguist-vendored=false
+scripts/lua/*.lua linguist-vendored=false

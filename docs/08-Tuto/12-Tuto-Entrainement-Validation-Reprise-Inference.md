@@ -30,8 +30,8 @@ checkpoint. Pour poursuivre des poids existants, utilisez explicitement la repri
 ## 1. Lire les options du script utilisé
 
 ```bash
-./run_mimir.sh --lua scripts/training/train_causal_lm.lua -- --help
-./run_mimir.sh --lua scripts/inferences/causal_lm_generate.lua -- --help
+./run_mimir.sh --lua scripts/lua/training/train_causal_lm.lua -- --help
+./run_mimir.sh --lua scripts/lua/inferences/causal_lm_generate.lua -- --help
 ```
 
 `--seq-len` règle ici la fenêtre d'entraînement. La génération ajuste la séquence
@@ -47,7 +47,7 @@ La préparation du corpus et le BPE ont lieu avant l'allocation des poids.
 ```bash
 env OMP_NUM_THREADS=1 MIMIR_DISABLE_CUDA=1 MIMIR_DISABLE_ROCM=1 \
   MIMIR_DISABLE_VULKAN=1 MIMIR_DISABLE_OPENCL=1 \
-  ./run_mimir.sh --lua scripts/training/train_causal_lm.lua -- \
+  ./run_mimir.sh --lua scripts/lua/training/train_causal_lm.lua -- \
   --corpus /tmp/mimir_tutoriels/corpus.txt \
   --tokenizer /tmp/mimir_tutoriels/causal/tokenizer.json \
   --checkpoint-dir /tmp/mimir_tutoriels/causal \
@@ -109,7 +109,7 @@ token après token à partir de ses propres sorties.
 ```bash
 env OMP_NUM_THREADS=1 MIMIR_DISABLE_CUDA=1 MIMIR_DISABLE_ROCM=1 \
   MIMIR_DISABLE_VULKAN=1 MIMIR_DISABLE_OPENCL=1 \
-  ./run_mimir.sh --lua scripts/training/train_causal_lm.lua -- \
+  ./run_mimir.sh --lua scripts/lua/training/train_causal_lm.lua -- \
   --corpus /tmp/mimir_tutoriels/corpus.txt \
   --checkpoint-dir /tmp/mimir_tutoriels/causal \
   --resume --steps 6 --bpe-merges 40 --log-every 1 --save-every 2 \
@@ -140,7 +140,7 @@ PY
 ```bash
 env OMP_NUM_THREADS=1 MIMIR_DISABLE_CUDA=1 MIMIR_DISABLE_ROCM=1 \
   MIMIR_DISABLE_VULKAN=1 MIMIR_DISABLE_OPENCL=1 \
-  ./run_mimir.sh --lua scripts/inferences/causal_lm_generate.lua -- \
+  ./run_mimir.sh --lua scripts/lua/inferences/causal_lm_generate.lua -- \
   --checkpoint /tmp/mimir_tutoriels/causal/final \
   --prompt "Que regarde le chat ?" --max-new-tokens 8 \
   --system-prompt "Tu expliques avec des phrases simples." \

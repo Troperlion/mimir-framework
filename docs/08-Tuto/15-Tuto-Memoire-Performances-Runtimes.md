@@ -108,7 +108,7 @@ l'accélération, mais ne sélectionne pas une carte par son nom.
 Pour examiner les déclarations du binaire sans les confondre avec une trace :
 
 ```bash
-./run_mimir.sh --lua scripts/tools/inspect_architectures.lua -- --ops --runtime
+./run_mimir.sh --lua scripts/lua/tools/inspect_architectures.lua -- --ops --runtime
 ```
 
 L'ordre de base est ROCm, CUDA, Vulkan, OpenCL, TPU si sa session est fournie,
@@ -159,7 +159,7 @@ ctest --test-dir build --output-on-failure \
 Choisir ensuite les tests de la famille modifiée : attention, convolutions ND,
 optimiseurs, fusion ou primitives Primer. Ne pas lancer un benchmark nommé
 `safe` sans lire ses dimensions ; certains profils de construction restent gros.
-Les [benchmarks disponibles](../../scripts/benchmarks/README.md) indiquent leurs
+Les [benchmarks disponibles](../../scripts/lua/benchmarks/README.md) indiquent leurs
 charges et limites.
 
 ## 6. Exercices et erreurs fréquentes

@@ -162,7 +162,7 @@ export MIMIR_CUDA_CONV=1       # Conv2d → im2col + SGEMM
 export MIMIR_CUDA_NORM=1       # LayerNorm/RMSNorm → kernels CUDA
 export MIMIR_CUDA_ATTENTION=1  # Attention → multi-SGEMM
 
-./bin/mimir --lua scripts/training/train_vae_conv.lua
+./bin/mimir --lua scripts/lua/training/train_vae_conv.lua
 ```
 
 ### Activer tous les fast-paths sur ROCm
@@ -173,7 +173,7 @@ export MIMIR_ROCM_CONV=1
 export MIMIR_ROCM_NORM=1
 export MIMIR_ROCM_ATTENTION=1
 
-./bin/mimir --lua scripts/training/train_vae_conv.lua
+./bin/mimir --lua scripts/lua/training/train_vae_conv.lua
 ```
 
 > **Conseil :** ajoutez ces exports dans votre script de lancement (`.sh`) ou dans votre `.env` pour ne pas les réécrire à chaque fois. Voir `run_mimir.sh` à la racine du projet comme exemple.
@@ -271,7 +271,7 @@ détection avant NMS. Ce contrat est commun à CPU, CUDA, OpenCL et Vulkan.
 Pour consulter les déclarations du binaire :
 
 ```bash
-./bin/mimir --lua scripts/tools/inspect_architectures.lua -- --runtime
+./bin/mimir --lua scripts/lua/tools/inspect_architectures.lua -- --runtime
 ```
 
 `Native` signifie un calcul natif ; `NativeOptimized` identifie un chemin

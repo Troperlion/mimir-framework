@@ -4,7 +4,7 @@
 #include <iostream>
 #include <string>
 
-static void printModelInfo(const Model& model, const std::string& title) {
+static void printModelInfo(const Model &model, const std::string &title) {
     std::cout << "\n━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━" << std::endl;
     std::cout << "  " << title << std::endl;
     std::cout << "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━" << std::endl;
@@ -106,8 +106,7 @@ int main() {
     // ========== Résumé ==========
     std::cout << "\n╔════════════════════════════════════════════════╗" << std::endl;
     std::cout << "║              Architectures Disponibles         ║" << std::endl;
-    std::cout << "╚════════════════════════════════════════════════╝" << std::endl
-              << std::endl;
+    std::cout << "╚════════════════════════════════════════════════╝" << std::endl << std::endl;
 
     std::cout << "  ✓ UNet          - Segmentation, U-shaped encoder-decoder" << std::endl;
     std::cout << "  ✓ ViT           - Vision Transformer, classification" << std::endl;

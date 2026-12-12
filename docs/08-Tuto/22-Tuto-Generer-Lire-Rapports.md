@@ -103,8 +103,8 @@ Vérifiez les options dans les aides locales si vous travaillez sur une autre
 révision :
 
 ```bash
-./run_mimir.sh --lua scripts/tools/show-graph.lua --help
-./run_mimir.sh --lua scripts/tools/analyze_model.lua -- --help-script
+./run_mimir.sh --lua scripts/lua/tools/show-graph.lua --help
+./run_mimir.sh --lua scripts/lua/tools/analyze_model.lua -- --help-script
 ```
 
 `show-graph.lua` possède son propre parseur : placez ses options **directement
@@ -113,7 +113,7 @@ utilise le parseur commun et accepte le séparateur, comme les autres exemples
 Lua de la documentation.
 
 ```bash
-OMP_NUM_THREADS=1 ./run_mimir.sh --lua scripts/tools/show-graph.lua \
+OMP_NUM_THREADS=1 ./run_mimir.sh --lua scripts/lua/tools/show-graph.lua \
   --csv "$MIMIR_REPORT_DIR/metrics.csv" \
   --checkpoint "$MIMIR_REPORT_DIR/final" \
   --model basic_mlp --optimizer sgd --recon-loss mse \
@@ -232,7 +232,7 @@ Utilisez l'analyseur natif pour lire le graphe et les tenseurs :
 
 ```bash
 OMP_NUM_THREADS=1 NO_COLOR=1 ./run_mimir.sh \
-  --lua scripts/tools/analyze_model.lua -- \
+  --lua scripts/lua/tools/analyze_model.lua -- \
   --in "$MIMIR_REPORT_DIR/final" --graph-format table --top-tensors 8
 ```
 
@@ -256,7 +256,7 @@ Ne comptez pas ces deux représentations comme des paramètres supplémentaires.
 Pour obtenir un graphe textuel Mermaid :
 
 ```bash
-NO_COLOR=1 ./run_mimir.sh --lua scripts/tools/analyze_model.lua -- \
+NO_COLOR=1 ./run_mimir.sh --lua scripts/lua/tools/analyze_model.lua -- \
   --in "$MIMIR_REPORT_DIR/final" --graph-format mermaid --max-layers 20
 ```
 
@@ -303,7 +303,7 @@ nulle de la machine ou du modèle.
 ## Avancé : vérifier les artefacts et leur provenance
 
 Le chargement RawFolder de
-[report_artifacts.lua](../../scripts/modules/report_artifacts.lua) utilise
+[report_artifacts.lua](../../scripts/lua/modules/report_artifacts.lua) utilise
 `validate_checksums=true`, restaure les métadonnées et l'optimiseur, puis exporte
 un DebugJSON d'inspection. Il n'initialise pas de nouveaux poids. Pour vérifier
 également les fichiers de cet atelier avec la bibliothèque standard Python :
@@ -400,7 +400,7 @@ Pour produire un rapport à partir d'un snapshot d'inspection déjà choisi,
 remplacez `--checkpoint` par `--debug-json` dans la commande de génération :
 
 ```bash
-./run_mimir.sh --lua scripts/tools/show-graph.lua \
+./run_mimir.sh --lua scripts/lua/tools/show-graph.lua \
   --csv "$MIMIR_REPORT_DIR/metrics.csv" \
   --debug-json "$MIMIR_REPORT_DIR/rapport.html.debug.json" \
   --model basic_mlp --optimizer sgd --recon-loss mse \

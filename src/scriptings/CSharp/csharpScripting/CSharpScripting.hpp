@@ -10,31 +10,32 @@
 class LuaScripting;
 
 class CSharpScripting : public ScriptingRuntime {
-public:
+  public:
     CSharpScripting();
     ~CSharpScripting() override;
-    void setArgs(const std::string& script_path,
-                 const std::vector<std::string>& script_args) override;
-    bool loadScript(const std::string& filepath) override;
-    bool executeScript(const std::string& code) override;
+    void setArgs(const std::string &script_path,
+                 const std::vector<std::string> &script_args) override;
+    bool loadScript(const std::string &filepath) override;
+    bool executeScript(const std::string &code) override;
     void registerAPI() override;
-    void setSystemConfig(const json& conf, const std::string& path, const std::string& dir);
+    void setSystemConfig(const json &conf, const std::string &path, const std::string &dir);
 
-private:
-    bool runScript(const std::string& code, const std::string& source_file);
+  private:
+    bool runScript(const std::string &code, const std::string &source_file);
     std::unique_ptr<LuaScripting> native_;
     std::string conf_path_, conf_dir_;
 };
 
 class CSharpContext : public ScriptingContext {
-public:
-    static CSharpContext& getInstance() {
+  public:
+    static CSharpContext &getInstance() {
         static CSharpContext instance;
         return instance;
     }
-private:
+
+  private:
     CSharpContext() = default;
     ~CSharpContext() = default;
-    CSharpContext(const CSharpContext&) = delete;
-    CSharpContext& operator=(const CSharpContext&) = delete;
+    CSharpContext(const CSharpContext &) = delete;
+    CSharpContext &operator=(const CSharpContext &) = delete;
 };

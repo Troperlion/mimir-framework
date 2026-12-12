@@ -29,11 +29,10 @@ double sigmoid(double value) {
 }
 
 double bceWithLogits(double logit, double target) {
-    return std::max(logit, 0.0) - logit * target +
-           std::log1p(std::exp(-std::abs(logit)));
+    return std::max(logit, 0.0) - logit * target + std::log1p(std::exp(-std::abs(logit)));
 }
 
-double smoothL1(double difference, double* derivative) {
+double smoothL1(double difference, double *derivative) {
     const double magnitude = std::abs(difference);
     if (magnitude < 1.0) {
         *derivative = difference;
@@ -43,9 +42,10 @@ double smoothL1(double difference, double* derivative) {
     return magnitude - 0.5;
 }
 
-bool readTextFile(const std::filesystem::path& path, std::string* contents) {
+bool readTextFile(const std::filesystem::path &path, std::string *contents) {
     std::ifstream stream(path, std::ios::binary);
-    if (!stream) return false;
+    if (!stream)
+        return false;
     std::ostringstream buffer;
     buffer << stream.rdbuf();
     *contents = buffer.str();
@@ -59,12 +59,12 @@ MedicalDetectorModel::MedicalDetectorModel() {
     setHasEncoder(false);
 }
 
-void MedicalDetectorModel::buildFromConfig(const Config& cfg) {
+void MedicalDetectorModel::buildFromConfig(const Config &cfg) {
     cfg_ = cfg;
     buildInto(*this, cfg_);
 }
 
-void MedicalDetectorModel::buildInto(Model& model, const Config& cfg) {
+void MedicalDetectorModel::buildInto(Model &model, const Config &cfg) {
     model.getMutableLayers().clear();
     model.setModelName("MedicalDetectorModel");
 
@@ -91,7 +91,7 @@ void MedicalDetectorModel::buildInto(Model& model, const Config& cfg) {
     model.modelConfig["detection_layout"] = "chw_grid_obj_xywh_classes";
 
     model.push("medical_detector/raw_in", "Identity", 0);
-    if (auto* layer = model.getLayerByName("medical_detector/raw_in")) {
+    if (auto *layer = model.getLayerByName("medical_detector/raw_in")) {
         layer->inputs = {"__input__"};
         layer->output = "medical_detector/in";
     }
@@ -110,7 +110,7 @@ void MedicalDetectorModel::buildInto(Model& model, const Config& cfg) {
 
         model.push(prefix + "/conv", "Conv2d",
                    static_cast<size_t>(out_c) * static_cast<size_t>(current_c) * 9U);
-        if (auto* layer = model.getLayerByName(prefix + "/conv")) {
+        if (auto *layer = model.getLayerByName(prefix + "/conv")) {
             layer->inputs = {current};
             layer->output = conv_output;
             layer->in_channels = current_c;
@@ -124,7 +124,7 @@ void MedicalDetectorModel::buildInto(Model& model, const Config& cfg) {
         }
 
         model.push(prefix + "/norm", "LayerNorm", 0);
-        if (auto* layer = model.getLayerByName(prefix + "/norm")) {
+        if (auto *layer = model.getLayerByName(prefix + "/norm")) {
             layer->inputs = {conv_output};
             layer->output = prefix + "/norm_y";
             layer->in_channels = out_c;
@@ -136,7 +136,7 @@ void MedicalDetectorModel::buildInto(Model& model, const Config& cfg) {
         }
 
         model.push(prefix + "/relu", "ReLU", 0);
-        if (auto* layer = model.getLayerByName(prefix + "/relu")) {
+        if (auto *layer = model.getLayerByName(prefix + "/relu")) {
             layer->inputs = {prefix + "/norm_y"};
             layer->output = prefix + "/out";
         }
@@ -150,7 +150,7 @@ void MedicalDetectorModel::buildInto(Model& model, const Config& cfg) {
     model.push("medical_detector/head", "Conv2d",
                static_cast<size_t>(output_channels) * static_cast<size_t>(current_c) +
                    static_cast<size_t>(output_channels));
-    if (auto* layer = model.getLayerByName("medical_detector/head")) {
+    if (auto *layer = model.getLayerByName("medical_detector/head")) {
         layer->inputs = {current};
         layer->output = "x";
         layer->in_channels = current_c;
@@ -168,12 +168,13 @@ void MedicalDetectorModel::buildInto(Model& model, const Config& cfg) {
     model.modelConfig["output_dim"] = output_channels * current_h * current_w;
 }
 
-std::optional<Model::TrainStepResult> MedicalDetectorModel::trainStep(
-    const TrainStepRequest& request) {
+std::optional<Model::TrainStepResult>
+MedicalDetectorModel::trainStep(const TrainStepRequest &request) {
     applyRuntimeConfiguration();
-    if (!request.optimizer || !request.target) return std::nullopt;
+    if (!request.optimizer || !request.target)
+        return std::nullopt;
 
-    const std::vector<float>* input = nullptr;
+    const std::vector<float> *input = nullptr;
     if (const auto it = request.float_inputs.find("__input__");
         it != request.float_inputs.end() && it->second) {
         input = it->second;
@@ -181,7 +182,8 @@ std::optional<Model::TrainStepResult> MedicalDetectorModel::trainStep(
                it != request.float_inputs.end() && it->second) {
         input = it->second;
     }
-    if (!input) return std::nullopt;
+    if (!input)
+        return std::nullopt;
     if (layers.empty() || layer_weight_blocks.empty()) {
         throw std::runtime_error(
             "MedicalDetectorModel::trainStep: model not built or weights not allocated");
@@ -193,14 +195,14 @@ std::optional<Model::TrainStepResult> MedicalDetectorModel::trainStep(
     const int channels = 5 + num_classes;
     const size_t cells = static_cast<size_t>(grid_h) * static_cast<size_t>(grid_w);
     const size_t expected = cells * static_cast<size_t>(channels);
-    if (grid_h <= 0 || grid_w <= 0 || num_classes <= 0 ||
-        request.target->size() != expected) {
+    if (grid_h <= 0 || grid_w <= 0 || num_classes <= 0 || request.target->size() != expected) {
         throw std::invalid_argument(
             "MedicalDetectorModel::trainStep: target size does not match detection grid");
     }
 
-    if (request.mode == TrainStepMode::Optimize) zeroGradients();
-    const std::vector<float>& prediction = forwardPassView(*input, true);
+    if (request.mode == TrainStepMode::Optimize)
+        zeroGradients();
+    const std::vector<float> &prediction = forwardPassView(*input, true);
     if (prediction.size() != expected) {
         throw std::runtime_error(
             "MedicalDetectorModel::trainStep: model output does not match detection grid");
@@ -210,26 +212,29 @@ std::optional<Model::TrainStepResult> MedicalDetectorModel::trainStep(
     const float box_weight = modelConfig.value("box_loss_weight", 5.0f);
     const float class_weight = modelConfig.value("class_loss_weight", 1.0f);
     const float positive_weight = modelConfig.value("object_pos_weight", 8.0f);
-    const std::vector<float>& target = *request.target;
-    auto spatial = BBoxSupervision::makeWeights(request.annotation,grid_w,grid_h,channels,
-        BBoxSupervision::Layout::CHW,modelConfig.value("bbox_loss_weight",1.0f), &modelConfig);
-    if (request.loss_weights) BBoxSupervision::combineMask(spatial,*request.loss_weights);
-    if (!spatial.values.empty() && spatial.values.size()!=expected)
+    const std::vector<float> &target = *request.target;
+    auto spatial = BBoxSupervision::makeWeights(
+        request.annotation, grid_w, grid_h, channels, BBoxSupervision::Layout::CHW,
+        modelConfig.value("bbox_loss_weight", 1.0f), &modelConfig);
+    if (request.loss_weights)
+        BBoxSupervision::combineMask(spatial, *request.loss_weights);
+    if (!spatial.values.empty() && spatial.values.size() != expected)
         throw std::invalid_argument("MedicalDetectorModel: spatial weights size mismatch");
     auto weight = [&](size_t index) -> double {
-        return spatial.values.empty() ? 1.0 : std::max(0.0f,spatial.values[index]);
+        return spatial.values.empty() ? 1.0 : std::max(0.0f, spatial.values[index]);
     };
-
 
     size_t positives = 0;
     for (size_t cell = 0; cell < cells; ++cell) {
-        if (target[cell] >= 0.5f) ++positives;
+        if (target[cell] >= 0.5f)
+            ++positives;
     }
 
     const double object_scale = 1.0 / static_cast<double>(std::max<size_t>(1, cells));
     const double box_scale = 1.0 / static_cast<double>(std::max<size_t>(1, positives * 4U));
     const double class_scale =
-        1.0 / static_cast<double>(std::max<size_t>(1, positives * static_cast<size_t>(num_classes)));
+        1.0 /
+        static_cast<double>(std::max<size_t>(1, positives * static_cast<size_t>(num_classes)));
 
     std::vector<float> gradient(expected, 0.0f);
     double object_loss = 0.0;
@@ -239,14 +244,13 @@ std::optional<Model::TrainStepResult> MedicalDetectorModel::trainStep(
     for (size_t cell = 0; cell < cells; ++cell) {
         const double object_target = target[cell] >= 0.5f ? 1.0 : 0.0;
         const double object_logit = prediction[cell];
-        const double object_factor = (object_target > 0.5 ? positive_weight : 1.0)*weight(cell);
-        object_loss += bceWithLogits(object_logit, object_target) *
-                       object_factor * object_scale;
-        gradient[cell] = static_cast<float>(
-            (sigmoid(object_logit) - object_target) * object_factor *
-            object_scale * object_weight);
+        const double object_factor = (object_target > 0.5 ? positive_weight : 1.0) * weight(cell);
+        object_loss += bceWithLogits(object_logit, object_target) * object_factor * object_scale;
+        gradient[cell] = static_cast<float>((sigmoid(object_logit) - object_target) *
+                                            object_factor * object_scale * object_weight);
 
-        if (object_target < 0.5) continue;
+        if (object_target < 0.5)
+            continue;
 
         for (int channel = 1; channel <= 4; ++channel) {
             const size_t index = static_cast<size_t>(channel) * cells + cell;
@@ -254,8 +258,8 @@ std::optional<Model::TrainStepResult> MedicalDetectorModel::trainStep(
             const double difference = activated - static_cast<double>(target[index]);
             double derivative = 0.0;
             box_loss += smoothL1(difference, &derivative) * box_scale * weight(index);
-            gradient[index] = static_cast<float>(
-                derivative * activated * (1.0 - activated) * box_scale * box_weight * weight(index));
+            gradient[index] = static_cast<float>(derivative * activated * (1.0 - activated) *
+                                                 box_scale * box_weight * weight(index));
         }
 
         for (int class_id = 0; class_id < num_classes; ++class_id) {
@@ -263,44 +267,49 @@ std::optional<Model::TrainStepResult> MedicalDetectorModel::trainStep(
             const double class_target = std::clamp<double>(target[index], 0.0, 1.0);
             const double class_logit = prediction[index];
             class_loss += bceWithLogits(class_logit, class_target) * class_scale * weight(index);
-            gradient[index] = static_cast<float>(
-                (sigmoid(class_logit) - class_target) * class_scale * class_weight * weight(index));
+            gradient[index] = static_cast<float>((sigmoid(class_logit) - class_target) *
+                                                 class_scale * class_weight * weight(index));
         }
     }
 
-    double relation_loss=0;
+    double relation_loss = 0;
     if (!spatial.relations.empty()) {
         std::vector<float> probabilities(prediction.size());
-        for(size_t i=0;i<prediction.size();++i) probabilities[i]=sigmoid(prediction[i]);
+        for (size_t i = 0; i < prediction.size(); ++i)
+            probabilities[i] = sigmoid(prediction[i]);
         RuntimeLossGrad::PixelLossOptions relation_options;
-        relation_options.weights=&spatial.values;relation_options.relations=&spatial.relations;
-        relation_options.relation_only=true;
-        const auto relational=RuntimeLossGrad::pixel_loss_and_grad(probabilities,target,"mse",relation_options);
-        relation_loss=relational.relation_loss;
-        for(size_t i=0;i<gradient.size();++i)
-            gradient[i]+=relational.grad[i]*probabilities[i]*(1-probabilities[i]);
+        relation_options.weights = &spatial.values;
+        relation_options.relations = &spatial.relations;
+        relation_options.relation_only = true;
+        const auto relational =
+            RuntimeLossGrad::pixel_loss_and_grad(probabilities, target, "mse", relation_options);
+        relation_loss = relational.relation_loss;
+        for (size_t i = 0; i < gradient.size(); ++i)
+            gradient[i] += relational.grad[i] * probabilities[i] * (1 - probabilities[i]);
     }
 
     if (request.grad_scale != 1.0f) {
-        for (float& value : gradient) value *= request.grad_scale;
+        for (float &value : gradient)
+            value *= request.grad_scale;
     }
     backwardPass(gradient);
 
     TrainStepResult result;
-    result.metrics["bbox_count"]=static_cast<float>(spatial.bbox_count);
-    result.metrics["bbox_loss_weight"]=spatial.strength;
-    result.metrics["relation_loss"]=static_cast<float>(relation_loss);
-    result.metrics["relation_count"]=static_cast<float>(spatial.relations.size());
+    result.metrics["bbox_count"] = static_cast<float>(spatial.bbox_count);
+    result.metrics["bbox_loss_weight"] = spatial.strength;
+    result.metrics["relation_loss"] = static_cast<float>(relation_loss);
+    result.metrics["relation_count"] = static_cast<float>(spatial.relations.size());
     result.loss = static_cast<float>(object_loss * object_weight + box_loss * box_weight +
                                      class_loss * class_weight + relation_loss);
     result.metrics["object_loss"] = static_cast<float>(object_loss);
     result.metrics["box_loss"] = static_cast<float>(box_loss);
     result.metrics["class_loss"] = static_cast<float>(class_loss);
     result.metrics["positive_cells"] = static_cast<float>(positives);
-    if (request.capture_prediction) result.prediction = prediction;
+    if (request.capture_prediction)
+        result.prediction = prediction;
 
     double gradient_sum_sq = 0.0;
-    for (const auto& layer : layers) {
+    for (const auto &layer : layers) {
         for (float value : layer.grad_weights) {
             gradient_sum_sq += static_cast<double>(value) * static_cast<double>(value);
             result.grad_max_abs = std::max(result.grad_max_abs, std::abs(value));
@@ -314,31 +323,33 @@ std::optional<Model::TrainStepResult> MedicalDetectorModel::trainStep(
     return result;
 }
 
-bool MedicalDetectorModel::parseAnnotation(const std::string& json_text,
-                                           int fallback_width,
-                                           int fallback_height,
-                                           int num_classes,
-                                           std::vector<Box>* boxes,
-                                           std::string* error) {
-    if (!boxes) return false;
+bool MedicalDetectorModel::parseAnnotation(const std::string &json_text, int fallback_width,
+                                           int fallback_height, int num_classes,
+                                           std::vector<Box> *boxes, std::string *error) {
+    if (!boxes)
+        return false;
     boxes->clear();
     try {
         const json document = json::parse(json_text);
         if (!document.is_object()) {
-            if (error) *error = "annotation root must be an object";
+            if (error)
+                *error = "annotation root must be an object";
             return false;
         }
         if (document.contains("entities")) {
-            (void)BBoxSupervision::makeWeights(&document,1,1,1,BBoxSupervision::Layout::CHW);
-            for (const auto& entity:document["entities"]) {
-                if (!entity.contains("bbox")) continue;
+            (void)BBoxSupervision::makeWeights(&document, 1, 1, 1, BBoxSupervision::Layout::CHW);
+            for (const auto &entity : document["entities"]) {
+                if (!entity.contains("bbox"))
+                    continue;
                 Box box;
-                box.x1=entity["bbox"][0]; box.y1=entity["bbox"][1];
-                box.x2=entity["bbox"][2]; box.y2=entity["bbox"][3];
-                box.class_id=entity.value("class_id",0);
-                if (box.class_id<0 || box.class_id>=num_classes)
+                box.x1 = entity["bbox"][0];
+                box.y1 = entity["bbox"][1];
+                box.x2 = entity["bbox"][2];
+                box.y2 = entity["bbox"][3];
+                box.class_id = entity.value("class_id", 0);
+                if (box.class_id < 0 || box.class_id >= num_classes)
                     throw std::invalid_argument("Entity class_id outside detector class range");
-                box.label=entity.value("phrase",std::string("anomaly"));
+                box.label = entity.value("phrase", std::string("anomaly"));
                 boxes->push_back(std::move(box));
             }
             return true;
@@ -348,15 +359,17 @@ bool MedicalDetectorModel::parseAnnotation(const std::string& json_text,
         const bool normalized = document.value("normalized", false);
         const auto it = document.find("boxes");
         if (it == document.end() || !it->is_array()) {
-            if (error) *error = "annotation must contain a boxes array";
+            if (error)
+                *error = "annotation must contain a boxes array";
             return false;
         }
 
-        for (const auto& value : *it) {
-            if (!value.is_object()) continue;
+        for (const auto &value : *it) {
+            if (!value.is_object())
+                continue;
             Box box;
-            if (value.contains("x1") && value.contains("y1") &&
-                value.contains("x2") && value.contains("y2")) {
+            if (value.contains("x1") && value.contains("y1") && value.contains("x2") &&
+                value.contains("y2")) {
                 box.x1 = value.value("x1", 0.0f);
                 box.y1 = value.value("y1", 0.0f);
                 box.x2 = value.value("x2", 0.0f);
@@ -382,62 +395,66 @@ bool MedicalDetectorModel::parseAnnotation(const std::string& json_text,
             box.class_id = value.value("class_id", value.value("class", 0));
             box.class_id = std::clamp(box.class_id, 0, std::max(0, num_classes - 1));
             box.label = value.value("label", std::string("anomaly"));
-            if (box.x2 > box.x1 && box.y2 > box.y1) boxes->push_back(std::move(box));
+            if (box.x2 > box.x1 && box.y2 > box.y1)
+                boxes->push_back(std::move(box));
         }
         return true;
-    } catch (const std::exception& exception) {
-        if (error) *error = exception.what();
+    } catch (const std::exception &exception) {
+        if (error)
+            *error = exception.what();
         return false;
     }
 }
 
-bool MedicalDetectorModel::loadAnnotationForImage(const std::string& image_path,
-                                                  int fallback_width,
-                                                  int fallback_height,
-                                                  int num_classes,
-                                                  std::vector<Box>* boxes,
-                                                  std::string* annotation_path,
-                                                  std::string* error) {
+bool MedicalDetectorModel::loadAnnotationForImage(const std::string &image_path, int fallback_width,
+                                                  int fallback_height, int num_classes,
+                                                  std::vector<Box> *boxes,
+                                                  std::string *annotation_path,
+                                                  std::string *error) {
     const std::filesystem::path image(image_path);
     const std::filesystem::path base = image.parent_path() / image.stem();
     const std::vector<std::filesystem::path> candidates = {
         std::filesystem::path(base.string() + ".json"),
-        std::filesystem::path(base.string() + ".boxes.json")
-    };
+        std::filesystem::path(base.string() + ".boxes.json")};
     std::string contents;
-    for (const auto& candidate : candidates) {
-        if (!readTextFile(candidate, &contents)) continue;
-        if (annotation_path) *annotation_path = candidate.string();
-        return parseAnnotation(contents, fallback_width, fallback_height,
-                               num_classes, boxes, error);
+    for (const auto &candidate : candidates) {
+        if (!readTextFile(candidate, &contents))
+            continue;
+        if (annotation_path)
+            *annotation_path = candidate.string();
+        return parseAnnotation(contents, fallback_width, fallback_height, num_classes, boxes,
+                               error);
     }
-    if (boxes) boxes->clear();
-    if (error) *error = "annotation sidecar not found (.json or .boxes.json)";
+    if (boxes)
+        boxes->clear();
+    if (error)
+        *error = "annotation sidecar not found (.json or .boxes.json)";
     return false;
 }
 
-size_t MedicalDetectorModel::encodeTarget(const std::vector<Box>& boxes,
-                                          int grid_h,
-                                          int grid_w,
-                                          int num_classes,
-                                          std::vector<float>* target) {
-    if (!target || grid_h <= 0 || grid_w <= 0 || num_classes <= 0) return 0;
+size_t MedicalDetectorModel::encodeTarget(const std::vector<Box> &boxes, int grid_h, int grid_w,
+                                          int num_classes, std::vector<float> *target) {
+    if (!target || grid_h <= 0 || grid_w <= 0 || num_classes <= 0)
+        return 0;
     const size_t cells = static_cast<size_t>(grid_h) * static_cast<size_t>(grid_w);
     target->assign(static_cast<size_t>(5 + num_classes) * cells, 0.0f);
     std::vector<float> cell_areas(cells, -1.0f);
     size_t assigned = 0;
-    for (const Box& box : boxes) {
+    for (const Box &box : boxes) {
         const float cx = 0.5f * (box.x1 + box.x2);
         const float cy = 0.5f * (box.y1 + box.y2);
         const float width = box.x2 - box.x1;
         const float height = box.y2 - box.y1;
-        if (!(width > 0.0f && height > 0.0f)) continue;
+        if (!(width > 0.0f && height > 0.0f))
+            continue;
         const int grid_x = std::clamp(static_cast<int>(cx * grid_w), 0, grid_w - 1);
         const int grid_y = std::clamp(static_cast<int>(cy * grid_h), 0, grid_h - 1);
         const size_t cell = static_cast<size_t>(grid_y * grid_w + grid_x);
         const float area = width * height;
-        if (area <= cell_areas[cell]) continue;
-        if (cell_areas[cell] < 0.0f) ++assigned;
+        if (area <= cell_areas[cell])
+            continue;
+        if (cell_areas[cell] < 0.0f)
+            ++assigned;
         cell_areas[cell] = area;
         (*target)[cell] = 1.0f;
         (*target)[cells + cell] = std::clamp(cx * grid_w - grid_x, 0.0f, 1.0f);
@@ -452,7 +469,7 @@ size_t MedicalDetectorModel::encodeTarget(const std::vector<Box>& boxes,
     return assigned;
 }
 
-float MedicalDetectorModel::intersectionOverUnion(const Box& a, const Box& b) {
+float MedicalDetectorModel::intersectionOverUnion(const Box &a, const Box &b) {
     const float x1 = std::max(a.x1, b.x1);
     const float y1 = std::max(a.y1, b.y1);
     const float x2 = std::min(a.x2, b.x2);
@@ -464,18 +481,16 @@ float MedicalDetectorModel::intersectionOverUnion(const Box& a, const Box& b) {
     return union_area > 0.0f ? intersection / union_area : 0.0f;
 }
 
-std::vector<MedicalDetectorModel::Detection> MedicalDetectorModel::decodeDetections(
-    const std::vector<float>& output,
-    int grid_h,
-    int grid_w,
-    int num_classes,
-    float score_threshold,
-    float nms_iou_threshold,
-    int max_detections) {
+std::vector<MedicalDetectorModel::Detection>
+MedicalDetectorModel::decodeDetections(const std::vector<float> &output, int grid_h, int grid_w,
+                                       int num_classes, float score_threshold,
+                                       float nms_iou_threshold, int max_detections) {
     std::vector<Detection> candidates;
-    if (grid_h <= 0 || grid_w <= 0 || num_classes <= 0) return candidates;
+    if (grid_h <= 0 || grid_w <= 0 || num_classes <= 0)
+        return candidates;
     const size_t cells = static_cast<size_t>(grid_h) * static_cast<size_t>(grid_w);
-    if (output.size() != static_cast<size_t>(5 + num_classes) * cells) return candidates;
+    if (output.size() != static_cast<size_t>(5 + num_classes) * cells)
+        return candidates;
 
     for (int grid_y = 0; grid_y < grid_h; ++grid_y) {
         for (int grid_x = 0; grid_x < grid_w; ++grid_x) {
@@ -492,9 +507,11 @@ std::vector<MedicalDetectorModel::Detection> MedicalDetectorModel::decodeDetecti
                 }
             }
             const float score = objectness * best_class_score;
-            if (score < score_threshold) continue;
+            if (score < score_threshold)
+                continue;
             const float cx = (grid_x + static_cast<float>(sigmoid(output[cells + cell]))) / grid_w;
-            const float cy = (grid_y + static_cast<float>(sigmoid(output[2 * cells + cell]))) / grid_h;
+            const float cy =
+                (grid_y + static_cast<float>(sigmoid(output[2 * cells + cell]))) / grid_h;
             const float width = static_cast<float>(sigmoid(output[3 * cells + cell]));
             const float height = static_cast<float>(sigmoid(output[4 * cells + cell]));
             Detection detection;
@@ -511,22 +528,23 @@ std::vector<MedicalDetectorModel::Detection> MedicalDetectorModel::decodeDetecti
         }
     }
 
-    std::stable_sort(candidates.begin(), candidates.end(),
-                     [](const Detection& left, const Detection& right) {
-                         return left.score > right.score;
-                     });
+    std::stable_sort(
+        candidates.begin(), candidates.end(),
+        [](const Detection &left, const Detection &right) { return left.score > right.score; });
     std::vector<Detection> kept;
-    for (const Detection& candidate : candidates) {
+    for (const Detection &candidate : candidates) {
         bool suppressed = false;
-        for (const Detection& accepted : kept) {
+        for (const Detection &accepted : kept) {
             if (candidate.class_id == accepted.class_id &&
                 intersectionOverUnion(candidate, accepted) > nms_iou_threshold) {
                 suppressed = true;
                 break;
             }
         }
-        if (!suppressed) kept.push_back(candidate);
-        if (max_detections > 0 && static_cast<int>(kept.size()) >= max_detections) break;
+        if (!suppressed)
+            kept.push_back(candidate);
+        if (max_detections > 0 && static_cast<int>(kept.size()) >= max_detections)
+            break;
     }
     return kept;
 }

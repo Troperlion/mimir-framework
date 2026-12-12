@@ -14,50 +14,62 @@
 
 int main() {
     RuntimeLayerOps::setHardwareAcceleration(false);
-    #ifdef _OPENMP
+#ifdef _OPENMP
     omp_set_dynamic(0);
     omp_set_num_threads(4);
-    #endif
+#endif
 
-    for (int in_features : {17, 1027}) for (bool bias : {false,true}) {
-        const int out_features=in_features>1000?513:19;
-        Layer layer;layer.type_enum=LayerType::Linear;
-        layer.in_features=in_features;layer.out_features=out_features;
-        layer.seq_len=1;layer.use_bias=bias;
-        const size_t matrix_size=size_t(in_features)*out_features;
-        layer.weights.resize(matrix_size+(bias?out_features:0),.125f);
-        layer.grad_weights.resize(layer.weights.size(),.013f);
-        if(bias)layer.grad_bias.resize(out_features,.02f);
-        std::vector<float> x(in_features),dy(out_features);
-        for(int i=0;i<in_features;++i)x[i]=float(i%13-6)*.125f;
-        for(int o=0;o<out_features;++o)dy[o]=float(o-9)*.0625f;
-        std::vector<std::vector<float>> dx;
-        for(int accumulation=1;accumulation<=2;++accumulation){
-            TASSERT_TRUE(RuntimeLayerDispatch::cpu_backward_layer({&x},{&dy},dx,layer,true));
-            for(int o=0;o<out_features;++o){
-                for(int i=0;i<in_features;++i)
-                    TASSERT_NEAR(layer.grad_weights[size_t(o)*in_features+i],.013f+accumulation*dy[o]*x[i],1e-5f);
-                if(bias){
-                    TASSERT_NEAR(layer.grad_weights[matrix_size+o],.013f+accumulation*dy[o],1e-5f);
-                    TASSERT_NEAR(layer.grad_bias[o],.02f+accumulation*dy[o],1e-5f);
+    for (int in_features : {17, 1027})
+        for (bool bias : {false, true}) {
+            const int out_features = in_features > 1000 ? 513 : 19;
+            Layer layer;
+            layer.type_enum = LayerType::Linear;
+            layer.in_features = in_features;
+            layer.out_features = out_features;
+            layer.seq_len = 1;
+            layer.use_bias = bias;
+            const size_t matrix_size = size_t(in_features) * out_features;
+            layer.weights.resize(matrix_size + (bias ? out_features : 0), .125f);
+            layer.grad_weights.resize(layer.weights.size(), .013f);
+            if (bias)
+                layer.grad_bias.resize(out_features, .02f);
+            std::vector<float> x(in_features), dy(out_features);
+            for (int i = 0; i < in_features; ++i)
+                x[i] = float(i % 13 - 6) * .125f;
+            for (int o = 0; o < out_features; ++o)
+                dy[o] = float(o - 9) * .0625f;
+            std::vector<std::vector<float>> dx;
+            for (int accumulation = 1; accumulation <= 2; ++accumulation) {
+                TASSERT_TRUE(
+                    RuntimeLayerDispatch::cpu_backward_layer({&x}, {&dy}, dx, layer, true));
+                for (int o = 0; o < out_features; ++o) {
+                    for (int i = 0; i < in_features; ++i)
+                        TASSERT_NEAR(layer.grad_weights[size_t(o) * in_features + i],
+                                     .013f + accumulation * dy[o] * x[i], 1e-5f);
+                    if (bias) {
+                        TASSERT_NEAR(layer.grad_weights[matrix_size + o],
+                                     .013f + accumulation * dy[o], 1e-5f);
+                        TASSERT_NEAR(layer.grad_bias[o], .02f + accumulation * dy[o], 1e-5f);
+                    }
                 }
+                float sum = 0.f;
+                for (float g : dy)
+                    sum += g * .125f;
+                for (float value : dx[0])
+                    TASSERT_NEAR(value, sum, 1e-6f);
             }
-            float sum=0.f;for(float g:dy)sum+=g*.125f;
-            for(float value:dx[0])TASSERT_NEAR(value,sum,1e-6f);
         }
-    }
 
-    // A small graph must execute without even a serialized OpenMP region.
-    // `parallel for if(false)` still enters one and adds a cost to every op.
-    #ifdef _OPENMP
+// A small graph must execute without even a serialized OpenMP region.
+// `parallel for if(false)` still enters one and adds a cost to every op.
+#ifdef _OPENMP
     {
         std::vector<int> levels(63, -1);
-        RuntimeParallel::forEach(levels.size(), 1, [&](size_t i) {
-            levels[i] = omp_get_level();
-        });
-        for (int level : levels) TASSERT_TRUE(level == 0);
+        RuntimeParallel::forEach(levels.size(), 1, [&](size_t i) { levels[i] = omp_get_level(); });
+        for (int level : levels)
+            TASSERT_TRUE(level == 0);
     }
-    #endif
+#endif
     for (size_t count : {size_t(1), size_t(63), size_t(4099), size_t(65537), size_t(262147)}) {
         std::vector<float> a(count), b(count);
         for (size_t i = 0; i < count; ++i) {
@@ -104,13 +116,12 @@ int main() {
         layer.pad_h = 1;
         layer.pad_w = 1;
         const auto padded = LayerOpsExt::zero_pad2d_forward({1, 2, 3, 4, 99}, layer);
-        const std::vector<float> expected = {0, 0, 0, 0, 0, 1, 2, 0,
-                                             0, 3, 4, 0, 0, 0, 0, 0};
+        const std::vector<float> expected = {0, 0, 0, 0, 0, 1, 2, 0, 0, 3, 4, 0, 0, 0, 0, 0};
         TASSERT_TRUE(padded == expected);
         bool rejected = false;
         try {
             LayerOpsExt::zero_pad2d_forward({1, 2, 3}, layer);
-        } catch (const std::runtime_error&) {
+        } catch (const std::runtime_error &) {
             rejected = true;
         }
         TASSERT_TRUE(rejected);
@@ -134,7 +145,8 @@ int main() {
             TASSERT_NEAR(output[column], expected, 1e-5f);
         }
         const auto first = output;
-        HardwareOpt::matmul_add_fma_saturated(output.data(), left.data(), right.data(), 1, columns, 4);
+        HardwareOpt::matmul_add_fma_saturated(output.data(), left.data(), right.data(), 1, columns,
+                                              4);
         for (size_t column = 0; column < columns; ++column) {
             TASSERT_NEAR(output[column], 2.0f * first[column], 1e-5f);
         }
@@ -149,7 +161,8 @@ int main() {
             matrix[i] = static_cast<float>(static_cast<int>(i % 11) - 5) * 0.1f;
         }
 
-        SIMD::matmul_transpose_avx2(output.data(), row.data(), matrix.data(), 1, columns, row.size());
+        SIMD::matmul_transpose_avx2(output.data(), row.data(), matrix.data(), 1, columns,
+                                    row.size());
         for (size_t column = 0; column < columns; ++column) {
             float expected = 0.0f;
             for (size_t k = 0; k < row.size(); ++k) {
@@ -158,8 +171,8 @@ int main() {
             TASSERT_NEAR(output[column], expected, 1e-5f);
         }
 
-        RuntimeMatMul::forwardBatched(row.data(), matrix.data(), output.data(),
-            1, 1, row.size(), columns);
+        RuntimeMatMul::forwardBatched(row.data(), matrix.data(), output.data(), 1, 1, row.size(),
+                                      columns);
         for (size_t column = 0; column < columns; ++column) {
             float expected = 0.0f;
             for (size_t k = 0; k < row.size(); ++k) {
@@ -234,7 +247,7 @@ int main() {
         bool rejected_merge = false;
         try {
             RuntimeLayerOps::branchMerge({1.0f}, {1.0f, 2.0f}, merged, MergeOperation::ADD);
-        } catch (const std::invalid_argument&) {
+        } catch (const std::invalid_argument &) {
             rejected_merge = true;
         }
         TASSERT_TRUE(rejected_merge);
@@ -242,7 +255,7 @@ int main() {
         bool rejected_split = false;
         try {
             RuntimeLayerOps::branchSplit({1.0f, 2.0f}, split, {1});
-        } catch (const std::invalid_argument&) {
+        } catch (const std::invalid_argument &) {
             rejected_split = true;
         }
         TASSERT_TRUE(rejected_split);

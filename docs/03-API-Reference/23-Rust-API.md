@@ -7,7 +7,7 @@ Les namespaces et leurs méthodes sont découverts dans le registre natif à cha
 exécution, y compris les closures `Layers` et les builders `Database`.
 
 ```sh
-./run_mimir.sh --rust scripts/examples/bridge_smoke.rs
+./run_mimir.sh --rust scripts/rust/examples/bridge_smoke.rs
 ./run_mimir.sh --rust mon_script.rs -- argument1 argument2
 ```
 
@@ -74,7 +74,7 @@ Les modes `rust.script`, `rust.scripts`, `run.rust` et `tasks`/`--run` injectent
 la configuration complète selon les mêmes conventions que JS et Lua :
 
 ```json
-{"rust":{"scripts":[{"script":"scripts/examples/bridge_smoke.rs","args":["exemple"]}]}}
+{"rust":{"scripts":[{"script":"scripts/rust/examples/bridge_smoke.rs","args":["exemple"]}]}}
 ```
 
 Le modèle, tokenizer, dataset et moniteur persistent entre les exécutions d'un
@@ -127,7 +127,7 @@ Les helpers sont dans [ide/rust](../../ide/rust/Cargo.toml) ; voir
 `"ONNX"` pour un fichier `.onnx`. La lecture ne réinitialise pas les poids.
 
 ```sh
-./bin/mimir --rust scripts/examples/bridge_onnx.rs -- /tmp/model.onnx
+./bin/mimir --rust scripts/rust/examples/bridge_onnx.rs -- /tmp/model.onnx
 ```
 
 L’export couvre les graphes séquentiels FLOAT32 `Linear`/`Gemm`, `ReLU`,

@@ -1,14 +1,12 @@
 # Mímir bare metal : matériel, interfaces et pilotes statiques
 
-> **Publication du 12 décembre 2026 — documentation seule.** Ce guide décrit le travail bare metal implémenté et testé dans le checkout local. Les nouvelles sources (questionnaire matériel, consoles TUI/Lua et framebuffer Mímir, fournisseurs GPU/réseau statiques et déploiement externe) ne sont pas incluses dans ce commit sur `develop`. Les commandes qui les utilisent supposent ce checkout ; cloner uniquement la branche publiée ne suffit pas encore. Le socle firmware CPU/Lua déjà versionné reste distinct de ces extensions.
-
 La cible bare metal construit le véritable programme Mímir C++17/Lua et un
 runtime de carte autonome, sans noyau Linux. Le calcul CPU, les modèles
 enregistrés, autograd, les optimiseurs et les checkpoints utilisent les mêmes
 API natives que le framework. Le runtime reste mono-thread ; ses pilotes sont
 interrogés par polling.
 
-Le [guide des firmwares](https://github.com/brit45/mimir-framework/blob/develop/firmware/README.md) détaille les plateformes,
+Le [guide des firmwares](../../firmware/README.md) détaille les plateformes,
 formats de démarrage et prérequis. Cette page décrit le questionnaire matériel,
 les interfaces interactives et l'ajout de pilotes fournis par le développeur.
 
@@ -43,7 +41,7 @@ lancer QEMU. La forme historique `./config.sh --firmware ARCH` lance QEMU si
 La construction des firmwares nécessite un hôte Linux et les outils de la
 cible. ARM64/RISC-V demandent leur compilateur croisé et les dépendances
 statiques ; voir les options `--toolchain-root`, `--sources-dir` et
-`--fetch-deps` du [constructeur](https://github.com/brit45/mimir-framework/blob/develop/firmware/build.py).
+`--fetch-deps` du [constructeur](../../firmware/build.py).
 
 ## Questions matérielles et profil sauvegardé
 
@@ -127,7 +125,7 @@ l'interface graphique propre au jeu. L'image Arcade n'ouvre pas le menu Lua
 de Mímir.
 
 Dans le menu Mímir, saisir `l` pour lancer le
-programme de console (`firmware/examples/console.lua`, source locale non publiée). Par exemple :
+[programme de console](../../firmware/examples/console.lua). Par exemple :
 
 ```text
 mimir> =Mimir ~= nil
@@ -139,7 +137,7 @@ mimir> :exit
 
 Les lignes Lua sont exécutées dans le contexte réel du programme avec les API
 `Mimir` enregistrées. `=expression` affiche son résultat. `:smoke` exécute
-[smoke.lua](https://github.com/brit45/mimir-framework/blob/develop/firmware/examples/smoke.lua) : modèle `causal_lm`, forward,
+[smoke.lua](../../firmware/examples/smoke.lua) : modèle `causal_lm`, forward,
 backward, mise à jour AdamW, sauvegarde et reprise de l'optimiseur. L'opération
 utilise les checkpoints du guest ; choisir RAM seule pour des fichiers
 volatils. `:exit` termine le programme et provoque l'arrêt du runtime.
@@ -177,8 +175,8 @@ les empreintes SHA256. Les archives `thin` sont refusées.
 
 Chaque factory retourne un `AbstractRuntime*` appartenant au fournisseur,
 avec une durée de vie couvrant le processus. Le contrat complet est dans
-StaticDrivers.hpp (`src/runtimes/baremetal/StaticDrivers.hpp`, source locale non publiée) et le
-[guide des fournisseurs](https://github.com/brit45/mimir-framework/blob/develop/src/runtimes/baremetal/README.md). Il exige le
+[StaticDrivers.hpp](../../src/runtimes/baremetal/StaticDrivers.hpp) et le
+[guide des fournisseurs](../../src/runtimes/baremetal/README.md). Il exige le
 même checkout Mímir, la même architecture et une ABI C++17 compatible avec le
 programme cible.
 
@@ -224,14 +222,14 @@ datagrammes.
 Pour un autre contrôleur ou BSP, `network_driver=static` lie les archives
 absolues de `network_libraries` au runtime de carte. L'archive doit exporter
 `bm_net_init`, `bm_net_ready`, `bm_net_poll`, `bm_net_read` et `bm_net_write`,
-selon net.hpp (`firmware/runtime/net.hpp`, source locale non publiée). Elle remplace le pilote intégré
+selon [net.hpp](../../firmware/runtime/net.hpp). Elle remplace le pilote intégré
 et fournit sa propre implémentation freestanding, compilée pour la cible.
 Cette possibilité n'établit pas une validation physique du pilote du
 développeur.
 
 La console UDP intégrée n'a ni authentification, ni chiffrement, ni
 retransmission ; l'utiliser uniquement sur un réseau de développement isolé.
-Le client (`firmware/net_console.py`, source locale non publiée) joint la machine par son IPv4 :
+Le [client](../../firmware/net_console.py) joint la machine par son IPv4 :
 
 ```sh
 python3 firmware/net_console.py --host 10.0.2.15 --command status
@@ -247,7 +245,7 @@ l'entrée `-netdev` existante pour ajouter la redirection UDP vers le guest :
 ```
 
 Le client peut alors joindre `127.0.0.1`. Le protocole et les limites sont
-détaillés dans [NETWORK.md](https://github.com/brit45/mimir-framework/blob/develop/firmware/NETWORK.md).
+détaillés dans [NETWORK.md](../../firmware/NETWORK.md).
 
 ## Écriture optionnelle sur un périphérique externe
 
@@ -307,4 +305,4 @@ capacités, le dispatch et les désactivations avec un fournisseur de test
 explicitement simulé. Il ne valide aucun GPU matériel. La disponibilité
 physique d'un GPU ou d'un pilote externe doit être établie avec les archives
 et le matériel du développeur. La matrice des autres BSP et leurs limites
-reste celle du [guide firmware](https://github.com/brit45/mimir-framework/blob/develop/firmware/README.md).
+reste celle du [guide firmware](../../firmware/README.md).

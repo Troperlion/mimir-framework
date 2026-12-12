@@ -348,7 +348,7 @@ Les domaines singuliers et les résultats non finis restent refusés sur CPU.
 niveaux de capacité distincts. Pour l'inventaire actuel du binaire :
 
 ```bash
-./bin/mimir --lua scripts/tools/inspect_architectures.lua -- --runtime
+./bin/mimir --lua scripts/lua/tools/inspect_architectures.lua -- --runtime
 ```
 
 Cet inventaire déclare les capacités ; les traces et les tests avec

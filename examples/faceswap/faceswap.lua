@@ -1,6 +1,6 @@
 -- Transfert de visage avec reconstruction VAEConv native Mímir.
 local root = ROOTWORK or "."
-local Help = dofile(root.."/scripts/modules/help_cli.lua")
+local Help = dofile(root.."/scripts/lua/modules/help_cli.lua")
 Help.auto_exit_help({description="Transfert de visage par VAEConv natif Mímir, puis fusion elliptique.",
   options={"--checkpoint PATH : checkpoint VAEConv RGB 2D entraîné sur des visages",
     "--source PATH, --target PATH : images PPM P6 RGB 8 bits",
@@ -8,7 +8,7 @@ Help.auto_exit_help({description="Transfert de visage par VAEConv natif Mímir, 
     "--output PATH : image PPM résultat (chemin distinct des entrées)",
     "--format FORMAT, --config PATH : options du checkpoint"},
   examples={"./run_mimir.sh --lua examples/faceswap/faceswap.lua -- --checkpoint checkpoint/visages/final --source source.ppm --target cible.ppm --source-box 20,10,100,120 --target-box 80,40,100,120 --output resultat.ppm"}})
-local Args = dofile(root.."/scripts/modules/args.lua")
+local Args = dofile(root.."/scripts/lua/modules/args.lua")
 local opts = Args.parse(arg) or {}
 local function required(key)
   assert(type(opts[key]) == "string" and opts[key] ~= "", "--"..key.." requis")
@@ -49,7 +49,7 @@ local function box(key, image)
 end
 local source, target = read_ppm(source_path), read_ppm(target_path)
 local sb,tb = box("source-box",source),box("target-box",target)
-local Inference = dofile(root.."/scripts/modules/vae_conv_inference.lua")
+local Inference = dofile(root.."/scripts/lua/modules/vae_conv_inference.lua")
 required("checkpoint")
 local ctx = Inference.resolve(opts)
 local cfg = ctx.cfg

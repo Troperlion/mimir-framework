@@ -7,7 +7,7 @@
 // Output: float[num_classes]
 
 class VGG19Model : public Model {
-public:
+  public:
     struct Config {
         int image_w = 224;
         int image_h = 224;
@@ -19,14 +19,14 @@ public:
     };
 
     VGG19Model();
-    void buildFromConfig(const Config& cfg);
-    const Config& getConfig() const { return cfg_; }
+    void buildFromConfig(const Config &cfg);
+    const Config &getConfig() const { return cfg_; }
 
-    static void buildInto(Model& model, const Config& cfg);
+    static void buildInto(Model &model, const Config &cfg);
 
     bool InitVizTips() override;
-    bool UpdateVizTips(const Layer& layer, VizFrame& frame) override;
+    bool UpdateVizTips(const Layer &layer, VizFrame &frame) override;
 
-private:
+  private:
     Config cfg_;
 };

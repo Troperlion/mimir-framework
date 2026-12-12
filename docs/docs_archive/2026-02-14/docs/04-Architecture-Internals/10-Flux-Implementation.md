@@ -166,7 +166,7 @@ make -j4
 ## Tests Disponibles
 
 ### Script de Test
-`scripts/test_flux_complete.lua`
+`scripts/lua/test_flux_complete.lua`
 
 **Vérifie** :
 1. ✅ Création du modèle
@@ -179,7 +179,7 @@ make -j4
 
 ### Exécution
 ```bash
-./bin/mimir scripts/test_flux_complete.lua
+./bin/mimir scripts/lua/test_flux_complete.lua
 ```
 
 ## Documentation

@@ -4,9 +4,9 @@
   
   "lua": {
     "scripts": [
-      "scripts/templates/template_conf_load_and_train.lua",
+      "scripts/lua/templates/template_conf_load_and_train.lua",
       {
-        "script": "scripts/examples/example_conf_inference.lua",
+        "script": "scripts/lua/examples/example_conf_inference.lua",
         "args": ["--num-samples", "10"]
       }
     ]

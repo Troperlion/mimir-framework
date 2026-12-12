@@ -75,19 +75,19 @@ write_json("unet_default_config.json", cfg)
 
 Les scripts suivants sont alignés avec l’implémentation (à utiliser comme référence) :
 
-> Astuce: plusieurs scripts font `require("arch")` (fichier `scripts/modules/arch.lua`).
+> Astuce: plusieurs scripts font `require("arch")` (fichier `scripts/lua/modules/arch.lua`).
 > Si vous voyez `module 'arch' not found`, lancez avec :
-> `LUA_PATH='scripts/modules/?.lua;;' ./bin/mimir --lua <script.lua>`
+> `LUA_PATH='scripts/lua/modules/?.lua;;' ./bin/mimir --lua <script.lua>`
 
-- `transformer` : `scripts/examples/example_gpt.lua`, `scripts/examples/example_simple.lua`
+- `transformer` : `scripts/lua/examples/example_gpt.lua`, `scripts/lua/examples/example_simple.lua`
 - `unet` : `scripts/demos/demo_unet.lua`
 - `vae` : `scripts/demos/demo_vae.lua`
 - `vit` : `scripts/demos/demo_vit.lua`
 - `resnet` : `scripts/demos/demo_resnet.lua`
 - `mobilenet` : `scripts/demos/demo_mobilenet.lua`
 - `diffusion` : `scripts/demos/demo_diffusion.lua`
-- `basic_mlp` : `scripts/examples/train_basic_mlp.lua`
-- `t2i_autoencoder` : `scripts/examples/t2i_autoencoder_generate.lua`
+- `basic_mlp` : `scripts/lua/examples/train_basic_mlp.lua`
+- `t2i_autoencoder` : `scripts/lua/examples/t2i_autoencoder_generate.lua`
 
 <!--
 LEGACY (obsolète) : l'ancien contenu ci-dessous est conservé pour historique.

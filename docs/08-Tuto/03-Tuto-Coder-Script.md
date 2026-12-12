@@ -27,10 +27,10 @@ Le format MPK transporte l’architecture sans les poids et reste expérimental.
 
 ## Sources de vérité
 
-- `scripts/modules/args.lua`
-- `scripts/modules/pipeline.lua`
-- `scripts/modules/pipeline_api.lua`
-- `scripts/templates/template_pipeline_args.lua`
+- `scripts/lua/modules/args.lua`
+- `scripts/lua/modules/pipeline.lua`
+- `scripts/lua/modules/pipeline_api.lua`
+- `scripts/lua/templates/template_pipeline_args.lua`
 - `src/scriptings/Lua/luaScripting/`
 
 `pipeline.lua` est un module de compatibilité qui retourne actuellement
@@ -60,7 +60,7 @@ Le premier `--` termine les options de `mimir`. `args.lua` analyse ensuite la
 table globale `arg`.
 
 ```lua
-local Args = dofile(ROOTWORK.."/scripts/modules/args.lua")
+local Args = dofile(ROOTWORK.."/scripts/lua/modules/args.lua")
 local opts = Args.parse(arg) or {}
 
 local arch = Args.get_str(opts, "arch", "basic_mlp")
@@ -78,8 +78,8 @@ Ce script utilise uniquement des méthodes présentes dans
 `pipeline_api.lua` :
 
 ```lua
-local Args = dofile(ROOTWORK.."/scripts/modules/args.lua")
-local P = dofile(ROOTWORK.."/scripts/modules/pipeline.lua")
+local Args = dofile(ROOTWORK.."/scripts/lua/modules/args.lua")
+local P = dofile(ROOTWORK.."/scripts/lua/modules/pipeline.lua")
 
 local opts = Args.parse(arg) or {}
 local arch = Args.get_str(opts, "arch", "basic_mlp")
@@ -140,9 +140,9 @@ Le template utilise directement le registre, sans wrapper pipeline. Les flags
 spécifiques ne modifient la configuration que lorsqu’ils sont fournis :
 
 ```bash
-./bin/mimir --lua scripts/templates/template_pipeline_args.lua -- --help
+./bin/mimir --lua scripts/lua/templates/template_pipeline_args.lua -- --help
 
-./bin/mimir --lua scripts/templates/template_pipeline_args.lua -- \
+./bin/mimir --lua scripts/lua/templates/template_pipeline_args.lua -- \
   --from-registry \
   --arch basic_mlp \
   --no-train \
@@ -168,8 +168,8 @@ mkdir -p /tmp/mimir-ateliers-progressifs
 ```
 
 ```lua
-local Args = dofile(ROOTWORK .. '/scripts/modules/args.lua')
-local FS = dofile(ROOTWORK .. '/scripts/modules/fs.lua')
+local Args = dofile(ROOTWORK .. '/scripts/lua/modules/args.lua')
+local FS = dofile(ROOTWORK .. '/scripts/lua/modules/fs.lua')
 local opts = Args.parse(arg) or {}
 local configuration = type(CONF) == 'table' and CONF or {}
 local cfg = configuration.model or {
@@ -276,7 +276,7 @@ chaîne ; le `Model.forward` numérique de l’atelier possède un contrat diff�
 
 - Vérifiez les couples `(ok, erreur)` retournés par l'API.
 - Ne supposez pas qu'une option est disponible : lancez `--help`.
-- Utilisez `scripts/modules/fs.lua` plutôt que des commandes shell pour les
+- Utilisez `scripts/lua/modules/fs.lua` plutôt que des commandes shell pour les
   opérations de fichiers portables.
 - Sauvegardez seulement après un `build` ou un chargement réussi.
 - N'initialisez jamais de nouveau les poids après le chargement d'un

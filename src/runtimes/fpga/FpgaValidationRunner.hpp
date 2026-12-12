@@ -12,7 +12,7 @@
 class FpgaRuntime;
 
 class FpgaValidationRunner {
-public:
+  public:
     struct DatasetInput {
         std::vector<uint8_t> image_rgb;
         std::vector<int> text_token_ids;
@@ -30,55 +30,39 @@ public:
         std::vector<int32_t> outputs;
     };
 
-    using Execute = std::function<bool(
-        const std::vector<int8_t>&,
-        std::vector<int32_t>&
-    )>;
+    using Execute = std::function<bool(const std::vector<int8_t> &, std::vector<int32_t> &)>;
 
-    explicit FpgaValidationRunner(FpgaRuntime& runtime);
+    explicit FpgaValidationRunner(FpgaRuntime &runtime);
     explicit FpgaValidationRunner(Execute execute);
     ~FpgaValidationRunner();
 
-    FpgaValidationRunner(const FpgaValidationRunner&) = delete;
-    FpgaValidationRunner& operator=(const FpgaValidationRunner&) = delete;
+    FpgaValidationRunner(const FpgaValidationRunner &) = delete;
+    FpgaValidationRunner &operator=(const FpgaValidationRunner &) = delete;
 
-    bool submit(
-        uint64_t training_step,
-        std::vector<int8_t> input,
-        std::vector<int32_t> expected = {},
-        std::string sample_id = {}
-    );
+    bool submit(uint64_t training_step, std::vector<int8_t> input,
+                std::vector<int32_t> expected = {}, std::string sample_id = {});
 
     // Convertit une entree Mimir normalisee dans [-1, 1] vers le format
     // d'activation signe attendu par le noyau FPGA. La quantification est
     // symetrique (zero-point 0), avec saturation dans [-127, 127].
     // Retourne false si l'entree est vide ou contient une valeur non finie.
-    static bool quantizeNormalizedInput(
-        const std::vector<float>& input,
-        std::vector<int8_t>& quantized
-    );
+    static bool quantizeNormalizedInput(const std::vector<float> &input,
+                                        std::vector<int8_t> &quantized);
 
     // Compose les representations deja chargees par Mimir en un vecteur
     // normalise de taille fixe pour le probe matriciel FPGA. Chaque modalite
     // presente recoit une part du vecteur; aucune donnee compressee brute n'est
     // acceptee ici.
-    static bool composeDatasetInput(
-        const DatasetInput& dataset,
-        size_t target_elements,
-        std::vector<float>& normalized
-    );
+    static bool composeDatasetInput(const DatasetInput &dataset, size_t target_elements,
+                                    std::vector<float> &normalized);
 
-    bool submitNormalized(
-        uint64_t training_step,
-        const std::vector<float>& input,
-        std::vector<int32_t> expected = {},
-        std::string sample_id = {}
-    );
+    bool submitNormalized(uint64_t training_step, const std::vector<float> &input,
+                          std::vector<int32_t> expected = {}, std::string sample_id = {});
     std::optional<Result> poll();
     bool busy() const;
     void wait();
 
-private:
+  private:
     struct Job {
         uint64_t training_step = 0;
         std::vector<int8_t> input;

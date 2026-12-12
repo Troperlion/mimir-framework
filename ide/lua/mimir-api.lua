@@ -2701,7 +2701,7 @@ function write_json(path, obj) end
 function print(...) end
 
 --=============================================================================
--- Modules Lua (`dofile(ROOTWORK.."/scripts/modules/...")`)
+-- Modules Lua (`dofile(ROOTWORK.."/scripts/lua/modules/...")`)
 --=============================================================================
 -- Ces types décrivent des helpers écrits en Lua. Ils ne sont pas membres de
 -- `Mimir` et leur chargement reste explicite.
@@ -2804,7 +2804,7 @@ function print(...) end
 --=============================================================================
 -- Pipeline API (optionnel)
 --=============================================================================
--- Si vous chargez `scripts/modules/pipeline_api.lua` (ou `pipeline.lua`),
+-- Si vous chargez `scripts/lua/modules/pipeline_api.lua` (ou `pipeline.lua`),
 -- l'IDE bénéficiera de ces signatures pour l'autocomplétion.
 
 ---@class PipelineOptions

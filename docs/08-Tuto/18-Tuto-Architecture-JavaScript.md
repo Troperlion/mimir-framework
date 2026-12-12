@@ -11,10 +11,10 @@ plateforme POSIX, ainsi que Node.js compatible avec `--import`. Le bridge est
 validé avec Node.js 22.22.1. Pour choisir le profil de compilation, consultez
 [l’installation](../01-Getting-Started/02-Installation.md).
 
-Depuis la racine du dépôt, lancez l’[exemple fourni](../../scripts/examples/js_architecture.js) :
+Depuis la racine du dépôt, lancez l’[exemple fourni](../../scripts/js/examples/js_architecture.js) :
 
 ```bash
-./run_mimir.sh --js scripts/examples/js_architecture.js -- /tmp/prototype.mpk
+./run_mimir.sh --js scripts/js/examples/js_architecture.js -- /tmp/prototype.mpk
 ```
 
 Le script produit trois fichiers et affiche une prédiction à deux valeurs :

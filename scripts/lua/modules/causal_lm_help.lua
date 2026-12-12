@@ -1,0 +1,106 @@
+-- Explicit help for the two native causal entry points; no model/dataset loading.
+local Help = dofile(ROOTWORK .. "/scripts/lua/modules/help_cli.lua")
+local common = {
+  "--help, -h  Afficher cette aide sans préparer le dataset ni charger un checkpoint",
+  "--conf <fichier>  Configuration JSON (défaut : configs/causal_lm.json)",
+  "--override <clé=valeur>  Surcharge de configuration, répétable",
+  "--viz / --no-viz  Visualisation ; --htop / --no-htop : moniteur terminal",
+  "--csv-path <fichier>  Journal CSV des métriques",
+}
+local specs = {
+  training = {
+    script_path = "scripts/lua/training/train_causal_lm.lua",
+    description = "Entraînement causal natif. Sur un index, le tokenizer lit tous les profils et tous les splits avant les pas d'entraînement. Seul le train du profil choisi met à jour les poids. Les IDs et fusions BPE existants sont conservés.",
+    options = {
+      "--corpus <chemin>  Texte, dataset.index.json ou dossier contenant cet index",
+      "--dataset-index FILE|DIR  Index natif (alternative à --corpus / --dataset-root)",
+      "--dataset-split train  Seul train met à jour les poids ; validation/test restent réservés",
+      "--dataset-profile <nom>  Profil des fenêtres d'entraînement ; ne limite pas le parcours du tokenizer",
+      "--tokenizer <fichier>  Tokenizer à créer ou réutiliser ; celui du checkpoint fait autorité en reprise",
+      "--vocab-size <n>  Capacité initiale ; la couverture globale peut agrandir le vocabulaire",
+      "--bpe-threads <n>  Workers de l’étude BPE : 0 auto, 1 à 64 ; préparation sur index plafonnée à 8 pour limiter la RAM",
+      "--tokenizer-threads <n>  Workers de tokenisation : 0 auto, ou 1 à 64 ; scan sur index plafonné à 8 pour limiter la RAM",
+      "--tokenizer-cache / --no-tokenizer-cache  Tampon de préparation et reprise automatique (défaut : activé)",
+      "--tokenizer-cache-path <fichier>  Défaut : checkpoint-dir/tokenizer-preparation.buffer",
+      "--tokenizer-cache-seconds <n>  Intervalle des sauvegardes du scan (défaut : 30 s ; 0 : chaque bloc) ; BPE : validation après 64 petits blocs ou ~1 s, et aux changements de phase",
+      "--bpe-merges <n>  Fusions initiales après lecture et comptage de tout l'index ; BPE existant figé",
+      "--dataset-streaming <bool>  Blocs de train en mémoire bornée (défaut : activé pour un nouvel index)",
+      "--dataset-block-bytes <n>  Taille de bloc : 1024 à 16777216 octets",
+      "--dataset-steps-per-block <n>  Pas avant changement de bloc : 1 à 1000000",
+      "--steps <n>  Pas par epoch ; --epochs <n> / --epoch <n> : total d'epochs visé",
+      "--checkpoint-dir <dossier>  Destination des checkpoints",
+      "--resume / --resume-from <dossier>  Reprendre tokenizer, poids et état optimiseur",
+      "--force  Accepter un index modifié en reprise ; réinitialiser son curseur, conserver IDs/BPE existants",
+      "--seq-len <n> / --train-window <n>  Fenêtre d'entraînement",
+      "--d-model <n>  Dimension cachée ; --layers <n> : blocs ; --heads <n> / --kv-heads <n> : attention",
+      "--mlp-hidden <n> / --latent-dim <n>  Dimensions FFN et goulot latent",
+      "--dataset-sampling <stratified|sequential> / --dataset-steps-per-block <n>  Routage des blocs (transition explicite en reprise)",
+      "--validation-sampling <stratified|prefix>  Fragments fixes répartis entre fichiers réservés",
+      "--rl-accuracy-first <bool> / --rl-reference-weight <0..10>  Exactitude et apprentissage sur référence (reprise : --rl-new-phase)",
+      "--reflection-steps <0..8>  Révisions contextuelles avec porte de décision apprise (0 : désactivé)",
+      "--causal-arch-version <1|2|3>  Version 3 : decodeur texte hybride natif Gated DeltaNet / GQA avec porte",
+      "--full-attention-interval <n> / --attention-head-dim <n> / --partial-rotary-factor <f>",
+      "--linear-key-heads <n> / --linear-value-heads <n> / --linear-key-head-dim <n> / --linear-value-head-dim <n>",
+      "--linear-conv-kernel <n>  Convolution interne de Gated DeltaNet (defaut 4)",
+      "--local-conv-kernel <n> / --local-conv-dilation <n> / --fused-swiglu <bool>  Extensions natives optionnelles",
+      "--lr <n> / --optimizer <nom> / --weight-decay <n> / --grad-clip-norm <n>  Optimisation",
+      "--rl / --no-rl  Activer/désactiver REINFORCE natif sur un jeu de choix distinct de la validation",
+      "--rl-mode <choice|free>  Choix de réponses (défaut) ou génération libre REINFORCE",
+      "--rl-max-new-tokens <n>  Budget en génération libre (défaut : 16 ; 1 à 256)",
+      "--rl-new-phase  Accepter une nouvelle politique RL en conservant poids/optimiseur/scheduler",
+      "--rl-examples <json>  Exemples RL d’entraînement (défaut : configs/causal_reinforcement_train_fr.json)",
+      "--rl-every-steps <n> / --rl-scale <n>  Une étape RL sur N (défaut : 10), poids du gradient (défaut : 0.1)",
+      "--rl-reward-correct <n> / --rl-penalty-incorrect <n>  Barème RL bonnes réponses/erreurs (défaut : 1)",
+      "--rl-penalty-repetition <n> / --rl-penalty-empty <n>  Barème RL répétitions/vides (défaut : 1)",
+      "--gradient-accumulation-steps <1..64>  Fenêtres moyennées par mise à jour (défaut 1 ; reprise explicite si changement)",
+      "--warmup-steps <n>  Montée linéaire du LR ; défaut : 3 % des pas totaux, plafond 2000 ; 0 désactive",
+      "--seed <n> / --dtype <nom> / --amp <bool> / --amp-dtype <nom> / --ddp <bool>  Exécution",
+      "--log-every <n>  Cadence des logs ; checkpoints par époque et final",
+      "--validation-probes <json>  Batterie fixe de connaissances/concepts (chaîne vide : désactiver)",
+      "--validate-every-steps <n> / --validate-items <n>  Cadence et nombre d'exemples de validation",
+      "--validate-holdout <bool> / --validate-holdout-frac <n> / --validate-holdout-items <n>  Réserve des corpus hors index",
+      "--validation-generate-preview <bool>  Génération autonome dans Generated (défaut : true, si Viz active)",
+      "--validation-preview-items <n>  Previews par validation (défaut : 2 ; 0 à 8)",
+      "--validation-reward-correct <n> / --validation-penalty-incorrect <n>  Poids bonne réponse/erreur (défaut : 1)",
+      "--validation-penalty-repetition <n> / --validation-penalty-empty <n>  Poids répétitions/vides (défaut : 1)",
+      "--validation-preview-tokens <n>  Budget par génération de validation (défaut : 48 ; 1 à 256)",
+    },
+    examples = {
+      "./run_mimir.sh --lua scripts/lua/training/train_causal_lm.lua -- --corpus /datasets/dataset-lm-causal --dataset-profile pretraining --checkpoint-dir checkpoints/causal --tokenizer checkpoints/causal/tokenizer.json --steps 2000 --epochs 5 --viz",
+      "./run_mimir.sh --lua scripts/lua/training/train_causal_lm.lua -- --corpus /datasets/dataset-lm-causal --dataset-profile pretraining --resume-from checkpoints/causal/final --checkpoint-dir checkpoints/causal --force --epochs 6",
+    },
+  },
+  inference = {
+    script_path = "scripts/lua/inferences/causal_lm_generate.lua",
+    description = "Génération causale native depuis un checkpoint. Affiche le texte, les IDs du prompt et de la génération, les logits et la phase de contrôle. Le tokenizer chargé reste figé ; aucun parcours du dataset en inférence.",
+    options = {
+      "--checkpoint <chemin>  Checkpoint entraîné obligatoire ; sa topologie et son template font autorité",
+      "--format <nom>  raw_folder (défaut) ou safetensors",
+      "--tokenizer <fichier>  Tokenizer compatible ; par défaut celui du checkpoint RawFolder",
+      "--prompt <texte> / --prompt-file <fichier>  Prompt complet, options mutuellement exclusives",
+      "--system-prompt <texte> / --no-system-prompt  Consigne système facultative ; chaîne vide pour l'omettre",
+      "--raw-prompt  Texte brut avec BOS ; ignore formatage, mémoire et contraintes de contrôle",
+      "--max-new-tokens <n>  Budget total incluant réflexion et frontières (défaut : 64)",
+      "--thinking <bool> / --no-thinking  Commencer dans la réflexion si le dialogue la déclare avant ASSISTANT",
+      "--max-thinking-tokens <n>  Plafond de réflexion (défaut : 32), dans le budget total",
+      "--temperature <n>  Température (défaut : 0.8 ; 0 : glouton)",
+      "--top-k <n> / --top-p <n>  Filtres (défauts : 40 et 0.95)",
+      "--seed <n>  Graine réinitialisée à chaque appel (défaut : 1337)",
+      "--stop-id <n>  Arrêt supplémentaire (défaut : -1, EOS reste actif)",
+      "--interactive  Chat ; commandes /quit, /reset et /memory",
+      "--memory <bool> / --memory-file <fichier>  Historique persistant, sans mise à jour des poids",
+    },
+    examples = {
+      "./run_mimir.sh --lua scripts/lua/inferences/causal_lm_generate.lua -- --checkpoint checkpoints/causal/final --prompt 'Calcule 17 + 25' --no-system-prompt --max-new-tokens 96 --max-thinking-tokens 24",
+      "./run_mimir.sh --lua scripts/lua/inferences/causal_lm_generate.lua -- --checkpoint checkpoints/causal/final --prompt-file prompt.txt --raw-prompt --temperature 0 --no-viz",
+    },
+  },
+}
+local M = {}
+function M.show(name)
+  local spec = specs[name]
+  if not spec then error("unknown causal CLI: "..tostring(name), 2) end
+  spec.common_flags = common
+  Help.auto_exit_help(spec)
+end
+return M

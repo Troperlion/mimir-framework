@@ -1,7 +1,7 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1200" height="1233" viewBox="0 0 1200 1233" role="img" aria-labelledby="title desc">
 <title id="title">CPU-first : référence et repli</title>
 <desc id="desc">Le CPU est la référence générale et le repli lorsqu’il est activé et compatible. Le routeur peut préférer un backend natif admissible selon la politique ou la calibration. Les variantes SIMD sont choisies selon les capacités du CPU et de l’OS. Sources : src/runtimes/RuntimeRouter.cpp, src/runtimes/cpu/SimdDispatch.cpp, src/Planning/ExecutionPolicy.hpp</desc>
-<metadata>{&quot;generator&quot;: &quot;scripts/docs/generate_diagrams.py&quot;, &quot;sources&quot;: [&quot;src/runtimes/RuntimeRouter.cpp&quot;, &quot;src/runtimes/cpu/SimdDispatch.cpp&quot;, &quot;src/Planning/ExecutionPolicy.hpp&quot;], &quot;related_docs&quot;: [&quot;docs/04-Architecture-Internals/03-Hardware-Backends.md&quot;, &quot;docs/08-Tuto/15-Tuto-Memoire-Performances-Runtimes.md&quot;]}</metadata>
+<metadata>{&quot;generator&quot;: &quot;scripts/python/docs/generate_diagrams.py&quot;, &quot;sources&quot;: [&quot;src/runtimes/RuntimeRouter.cpp&quot;, &quot;src/runtimes/cpu/SimdDispatch.cpp&quot;, &quot;src/Planning/ExecutionPolicy.hpp&quot;], &quot;related_docs&quot;: [&quot;docs/04-Architecture-Internals/03-Hardware-Backends.md&quot;, &quot;docs/08-Tuto/15-Tuto-Memoire-Performances-Runtimes.md&quot;]}</metadata>
 <defs>
 <marker id="arrow-blue" markerWidth="9" markerHeight="9" refX="8" refY="4.5" orient="auto"><path d="M1,1 L8,4.5 L1,8 Z" fill="#2563eb"/></marker>
 <marker id="arrow-teal" markerWidth="9" markerHeight="9" refX="8" refY="4.5" orient="auto"><path d="M1,1 L8,4.5 L1,8 Z" fill="#0f766e"/></marker>

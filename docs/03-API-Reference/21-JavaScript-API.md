@@ -14,7 +14,7 @@ L’API objet `Mimir.nn`, propre au bridge JS, compose les graphes de prototypes
 Lua reste une dépendance du moteur.
 
 ```sh
-./run_mimir.sh --js scripts/examples/bridge_smoke.js
+./run_mimir.sh --js scripts/js/examples/bridge_smoke.js
 ```
 
 Chaque appel est synchrone et exécuté immédiatement dans le processus Mímir.
@@ -170,10 +170,10 @@ séparément avec `save`. Les scripts de modules et de compilation MPK du
 framework doivent être accessibles sous `ROOTWORK`. Le rechargement du graphe
 valide les opérateurs pris en charge par `custom_graph`.
 
-L’exemple complet est [js_architecture.js](../../scripts/examples/js_architecture.js) :
+L’exemple complet est [js_architecture.js](../../scripts/js/examples/js_architecture.js) :
 
 ```sh
-./run_mimir.sh --js scripts/examples/js_architecture.js -- /tmp/prototype.mpk
+./run_mimir.sh --js scripts/js/examples/js_architecture.js -- /tmp/prototype.mpk
 ```
 
 ## Sérialisation ONNX
@@ -185,11 +185,11 @@ vers une implémentation JavaScript. Le format `"onnx"` exporte un graphe d’in
 reconnaît automatiquement. Les autres formats restent `"safetensors"`,
 `"raw_folder"` et `"debug_json"` (ce dernier en écriture seulement).
 
-L’exemple [bridge_onnx.js](../../scripts/examples/bridge_onnx.js) construit un
+L’exemple [bridge_onnx.js](../../scripts/js/examples/bridge_onnx.js) construit un
 petit graphe compatible, exporte ses poids, les relit et exécute une prédiction :
 
 ```sh
-./run_mimir.sh --js scripts/examples/bridge_onnx.js -- /tmp/model.onnx
+./run_mimir.sh --js scripts/js/examples/bridge_onnx.js -- /tmp/model.onnx
 ```
 
 ```js
@@ -226,7 +226,7 @@ que les tâches existantes. Les chemins de scripts restent relatifs au répertoi
 courant, comme pour Lua.
 
 ```json
-{"js":{"scripts":[{"script":"scripts/examples/bridge_smoke.js","args":["example"]}]}}
+{"js":{"scripts":[{"script":"scripts/js/examples/bridge_smoke.js","args":["example"]}]}}
 ```
 
 ## Transport et limites

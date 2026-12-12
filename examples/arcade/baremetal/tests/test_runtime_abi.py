@@ -18,7 +18,22 @@ void bm_fs_initialize(){}
 void bm_fs_seed(const char*,const void*,size_t){}
 void bm_fs_mount_disk(){}
 long bm_fs_flush(){return 0;}
+bool bm_fs_volatile(){return false;}
+uint64_t bm_efi_live=0;
+bool bm_efi_prepare(uint32_t,uint32_t){return false;}
+void bm_efi_input_poll(){}
+bool bm_efi_has_keyboard(){return false;}
+bool bm_efi_ps2_owned(){return true;}
+bool bm_efi_framebuffer(void*){return false;}
+uintptr_t bm_efi_allocate(size_t,uintptr_t){return 0;}
+bool bm_efi_relocate_module(uint32_t*,uint32_t*){return false;}
 }
+#if BM_ENABLE_CONSOLE
+namespace bm_console {
+size_t readline(const Io&,char*,size_t,bool){return 0;}
+bool boot_menu(const Io&,char*,size_t,const char*){return true;}
+}
+#endif
 struct Guard {uint64_t before;unsigned char object[112];uint64_t after;};
 struct Usage {uint64_t before;unsigned char object[144];uint64_t after;};
 int main(){
@@ -37,6 +52,44 @@ int main(){
  if(map_allocate(4096,0,false))return 9;
  if(map_release(MapStart,MapEnd-MapStart))return 10;
  if(map_allocate(4096,MapStart+8192,true)!=MapStart+8192)return 11;
+ bm_input_key(0x10,true);bm_input_key(0x10,false);
+ const unsigned expected_a=BM_KEYBOARD_FR?0x1e:0x10;
+ if(event_queue[0].kind!=1||event_queue[0].code!=expected_a||event_queue[1].kind!=2||event_queue[1].code!=expected_a)return 23;
+ framebuffer.width=1920;framebuffer.height=1080;
+ bm_input_absolute(500,250,1000,1000,1);
+ if(mouse_x!=959||mouse_y!=269||mouse_buttons!=1)return 24;
+ bm_input_mouse(10000,-10000,0);
+ if(mouse_x!=1919||mouse_y!=0||mouse_buttons!=0)return 25;
+ unsigned edge=event_write;
+ bm_input_key(0x1f,true);ps2_key(0x1f,true);bm_input_key(0x1f,false);
+ if(event_write!=edge+1||event_queue[edge].kind!=1||event_queue[edge].code!=0x1f)return 26;
+ ps2_key(0x1f,false);
+ if(event_write!=edge+2||event_queue[edge+1].kind!=2)return 27;
+ edge=event_write;
+ ps2_key(0x13,true);bm_input_key(0x13,true);ps2_key(0x13,false);
+ if(event_write!=edge+1)return 28;
+ bm_input_key(0x13,false);if(event_write!=edge+2||event_queue[edge+1].kind!=2)return 29;
+ edge=event_write;bm_input_key(0x1f,true);bm_input_key(0x1f,true);ps2_key(0x1f,false);
+ if(event_write!=edge+1)return 30;bm_input_key(0x1f,false);
+ bm_input_key(512,true);ps2_key(512,false);if(event_write!=edge+2)return 31;
+ edge=event_write;ps2_key(0x10,true);bm_input_key(0x10,true);ps2_key(0x10,false);
+ if(event_write!=edge+1||event_queue[edge].code!=expected_a)return 32;
+ bm_input_key(0x10,false);if(event_queue[edge+1].kind!=2)return 33;
+#if BM_ENABLE_CONSOLE
+ keyboard_read=keyboard_write=0;
+ bm_input_key(0x2a,true);ps2_key(0x2a,true);bm_input_key(0x2a,false);
+ ps2_key(0x1f,true);bm_input_key(0x1f,true);ps2_key(0x1f,false);
+ if(keyboard_write!=1||keyboard_bytes[0]!='S'||!keyboard_left_shift)return 34;
+ bm_input_key(0x1f,false);ps2_key(0x2a,false);
+ if(keyboard_left_shift||keyboard_write!=1)return 35;
+#endif
+ edge=event_write;bm_input_mouse(0,0,1);ps2_pointer(0,0,1);bm_input_mouse(0,0,0);
+ if(event_write!=edge+1||mouse_buttons!=1)return 36;
+ ps2_pointer(0,0,0);if(event_write!=edge+2||event_queue[edge+1].kind!=5||mouse_buttons)return 37;
+ ps2_pointer(0,0,2);bm_input_absolute(500,500,1000,1000,1);
+ if(mouse_buttons!=3)return 38;
+ bm_input_mouse(0,0,0);if(mouse_buttons!=2)return 39;
+ ps2_pointer(0,0,0);if(mouse_buttons)return 40;
  return 0;
 }
 '''.replace('KERNEL_PATH', str(kernel))
@@ -45,7 +98,10 @@ with tempfile.TemporaryDirectory(prefix='mimir-baremetal-abi-') as name:
     code = directory / 'probe.cpp'
     executable = directory / 'probe'
     code.write_text(source)
-    subprocess.run(['g++', '-std=c++17', '-O2', '-fno-builtin', '-fno-pie',
-                    '-no-pie', '-mgeneral-regs-only', str(code), '-o', str(executable)], check=True)
-    subprocess.run([str(executable)], check=True)
-print('BAREMETAL_RUNTIME_ABI_OK sysinfo112 rusage144 affinity_bounds copy_bounds mmap_reuse_10000')
+    for layout in (0,1):
+        for console in (0,1):
+            subprocess.run(['g++', '-std=c++17', '-O2', '-fno-builtin', '-fno-pie',
+                            '-no-pie', '-mgeneral-regs-only', f'-DBM_KEYBOARD_FR={layout}',
+                            f'-DBM_ENABLE_CONSOLE={console}', str(code), '-o', str(executable)], check=True)
+            subprocess.run([str(executable)], check=True)
+print('BAREMETAL_RUNTIME_ABI_OK sysinfo112 rusage144 affinity_bounds copy_bounds mmap_reuse_10000 mixed_input_US_FR_console')

@@ -31,8 +31,8 @@ vérification explicite. Voir [l'atelier MPK](09-Tuto-Creer-MPK.md).
 Sur POSIX, enregistrer dans `/tmp/mimir_exporter.lua` :
 
 ```lua
-local Args = dofile(ROOTWORK .. "/scripts/modules/args.lua")
-local FS = dofile(ROOTWORK .. "/scripts/modules/fs.lua")
+local Args = dofile(ROOTWORK .. "/scripts/lua/modules/args.lua")
+local FS = dofile(ROOTWORK .. "/scripts/lua/modules/fs.lua")
 local opts = Args.parse(arg) or {}
 local destination = Args.get_str(opts, "out", "runs/tutoriels/export")
 assert(FS.mkdir_p(destination))
@@ -153,8 +153,8 @@ Avant de proposer le changement :
 
 ```bash
 git diff --check
-python3 scripts/tools/verify_docs.py
-bash scripts/tools/verify_api_sync.sh
+python3 scripts/python/tools/verify_docs.py
+bash scripts/bash/tools/verify_api_sync.sh
 ctest --test-dir build --output-on-failure -R '^LuaTest\.ApiBasics$'
 ```
 

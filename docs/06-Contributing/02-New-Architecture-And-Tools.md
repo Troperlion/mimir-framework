@@ -14,7 +14,7 @@ Cette page explique, de manière opérationnelle, comment :
 - ajouter une nouvelle architecture de modèle dans le framework,
 - l'enregistrer dans le registre C++,
 - écrire un script Lua de training/inférence pour l'utiliser,
-- utiliser les scripts de `scripts/tools/`.
+- utiliser les scripts de `scripts/<langage>/tools/`.
 
 ## Sur cette page
 
@@ -22,7 +22,7 @@ Cette page explique, de manière opérationnelle, comment :
 - [2. Enregistrer l'architecture dans le registre](#2-enregistrer-larchitecture-dans-le-registre)
 - [3. Écrire un script Lua pour utiliser l'architecture](#3-écrire-un-script-lua-pour-utiliser-larchitecture)
 - [4. Checklist d'intégration](#4-checklist-dintégration)
-- [5. Scripts outils (scripts/tools/.lua)](#5-scripts-outils-scriptstoolslua)
+- [5. Scripts outils (scripts/lua/tools/.lua)](#5-scripts-outils-scriptstoolslua)
 - [6. Commandes rapides pour un dev](#6-commandes-rapides-pour-un-dev)
 - [Étapes suivantes](#étapes-suivantes)
 
@@ -111,25 +111,25 @@ registry.registerArchitecture({
 Valider que l'architecture est visible côté runtime :
 
 ```bash
-./bin/mimir --lua scripts/tools/inspect_architectures.lua -- -a
+./bin/mimir --lua scripts/lua/tools/inspect_architectures.lua -- -a
 ```
 
 ## 3. Écrire un script Lua pour utiliser l'architecture
 
 Partir de :
 
-- `scripts/templates/template_new_model.lua` (API directe bas niveau)
-- `scripts/templates/template_pipeline_only.lua` (pipeline minimal)
-- `scripts/templates/template_pipeline_args.lua` (pipeline + args + registry-first)
+- `scripts/lua/templates/template_new_model.lua` (API directe bas niveau)
+- `scripts/lua/templates/template_pipeline_only.lua` (pipeline minimal)
+- `scripts/lua/templates/template_pipeline_args.lua` (pipeline + args + registry-first)
 
 ### 3.1 Mode pipeline + registry-first (recommandé)
 
-C'est le flux moderne via `scripts/modules/pipeline.lua`.
+C'est le flux moderne via `scripts/lua/modules/pipeline.lua`.
 
 Pattern simple :
 
 ```lua
-local P = dofile(ROOTWORK.."/scripts/modules/pipeline.lua")
+local P = dofile(ROOTWORK.."/scripts/lua/modules/pipeline.lua")
 
 -- Créer un pipeline générique basé sur le registre.
 local pipe, err = P.FromRegistry("my_new_model")
@@ -157,12 +157,12 @@ Avantages :
 
 ### 3.2 Avec parseur d'arguments (template complet)
 
-Voir [scripts/templates/template_pipeline_args.lua](../../scripts/templates/template_pipeline_args.lua) pour un exemple complet avec `--from-registry` et `--arch`.
+Voir [scripts/lua/templates/template_pipeline_args.lua](../../scripts/lua/templates/template_pipeline_args.lua) pour un exemple complet avec `--from-registry` et `--arch`.
 
 Usage :
 
 ```bash
-./bin/mimir --lua scripts/templates/template_pipeline_args.lua -- \
+./bin/mimir --lua scripts/lua/templates/template_pipeline_args.lua -- \
   --from-registry --arch transformer \
   --d-model 256 --layers 4 --heads 8 --seq-len 128 \
   --override mlp_hidden=1024 \
@@ -181,7 +181,7 @@ Avant de merger une nouvelle architecture :
 - documenter les paramètres principaux dans la doc API,
 - ajouter au moins un script smoke test.
 
-## 5. Scripts outils (`scripts/tools/*.lua`)
+## 5. Scripts outils (`scripts/lua/tools/*.lua`)
 
 Ces scripts sont pensés pour le debug, la conversion d'artefacts et l'inspection rapide.
 
@@ -192,9 +192,9 @@ Rôle : lister les architectures disponibles, dtypes, paramètres de config, cou
 Usage typique :
 
 ```bash
-./bin/mimir --lua scripts/tools/inspect_architectures.lua -- -a
-./bin/mimir --lua scripts/tools/inspect_architectures.lua -- -l vae_conv -p --layers
-./bin/mimir --lua scripts/tools/inspect_architectures.lua -- --json
+./bin/mimir --lua scripts/lua/tools/inspect_architectures.lua -- -a
+./bin/mimir --lua scripts/lua/tools/inspect_architectures.lua -- -l vae_conv -p --layers
+./bin/mimir --lua scripts/lua/tools/inspect_architectures.lua -- --json
 ```
 
 Options clés : `-a`, `-l`, `-p`, `--layers`, `--stats`, `-d`, `--json`.
@@ -204,7 +204,7 @@ configuration et des packages MPK éventuellement découverts. Pour obtenir une
 sortie du checkout courant :
 
 ```bash
-./run_mimir.sh --lua scripts/tools/inspect_architectures.lua -- \
+./run_mimir.sh --lua scripts/lua/tools/inspect_architectures.lua -- \
   -a -l vae_conv -p --layers --stats --runtime
 ```
 
@@ -221,14 +221,14 @@ Rôle : analyser un checkpoint/model (RawFolder, SafeTensors, Debug JSON), affic
 Usage typique :
 
 ```bash
-./bin/mimir --lua scripts/tools/analyze_model.lua -- --in checkpoint/vae_conv_run
-./bin/mimir --lua scripts/tools/analyze_model.lua -- --in checkpoint/model.safetensors
+./bin/mimir --lua scripts/lua/tools/analyze_model.lua -- --in checkpoint/vae_conv_run
+./bin/mimir --lua scripts/lua/tools/analyze_model.lua -- --in checkpoint/model.safetensors
 ```
 
 Exemple concret (sortie versionnee dans la doc) :
 
 ```bash
-lua scripts/tools/analyze_model.lua --in checkpoint/vae_conv-generique/epoch_0020-final --all true --graph-format mermaid
+lua scripts/lua/tools/analyze_model.lua --in checkpoint/vae_conv-generique/epoch_0020-final --all true --graph-format mermaid
 ```
 
 Exemple de sortie generee : [docs/graphs/analyze-model-report.md](../graphs/analyze-model-report.md)
@@ -242,7 +242,7 @@ Rôle : construire un vocabulaire de tags à partir des fichiers `.txt` d'un dat
 Usage typique :
 
 ```bash
-./bin/mimir --lua scripts/tools/build_tags_vocab.lua -- \
+./bin/mimir --lua scripts/lua/tools/build_tags_vocab.lua -- \
   --dataset-root dataset_2 \
   --out checkpoint/tags_vocab.txt \
   --min-freq 2 --top-k 5000
@@ -257,7 +257,7 @@ Rôle : convertir un checkpoint RawFolder vers SafeTensors.
 Usage typique :
 
 ```bash
-./bin/mimir --lua scripts/tools/convert_checkpoint2safetensor.lua -- \
+./bin/mimir --lua scripts/lua/tools/convert_checkpoint2safetensor.lua -- \
   --checkpoint checkpoint/vae_conv_run \
   --out checkpoint/vae_conv_run.safetensors
 ```
@@ -271,7 +271,7 @@ Rôle : convertir un checkpoint SafeTensors vers RawFolder.
 Usage typique :
 
 ```bash
-./bin/mimir --lua scripts/tools/convert_safetensors2raw_folder.lua -- \
+./bin/mimir --lua scripts/lua/tools/convert_safetensors2raw_folder.lua -- \
   --in checkpoint/model.safetensors \
   --out checkpoint/model_raw
 ```
@@ -283,14 +283,14 @@ Rôle : générer un rapport HTML interactif (Chart.js) à partir des CSV d'entr
 Usage typique :
 
 ```bash
-./bin/mimir --lua scripts/tools/show-graph.lua checkpoints/loss_history.csv
-./bin/mimir --lua scripts/tools/show-graph.lua --csv-dir checkpoints --watch --out graph_report.html
+./bin/mimir --lua scripts/lua/tools/show-graph.lua checkpoints/loss_history.csv
+./bin/mimir --lua scripts/lua/tools/show-graph.lua --csv-dir checkpoints --watch --out graph_report.html
 ```
 
 Exemple à adapter à un CSV et un checkpoint existants du même run :
 
 ```bash
-./bin/mimir --lua scripts/tools/show-graph.lua --csv checkpoint/vae_conv-generique/loss_history.csv --checkpoint checkpoint/vae_conv-generique/final --strict-context --validate-every-steps 100 --out /tmp/mimir_graph_report.html --no-interactive
+./bin/mimir --lua scripts/lua/tools/show-graph.lua --csv checkpoint/vae_conv-generique/loss_history.csv --checkpoint checkpoint/vae_conv-generique/final --strict-context --validate-every-steps 100 --out /tmp/mimir_graph_report.html --no-interactive
 ```
 
 Exemple de sortie generee : [docs/graphs/graph-report.html](../graphs/graph-report.html)
@@ -306,20 +306,20 @@ création du CSV, suivre le [tutoriel d’observation](../08-Tuto/14-Tuto-Viz-Me
 Lister les archis + vérifier la nouvelle :
 
 ```bash
-./bin/mimir --lua scripts/tools/inspect_architectures.lua -- -a
+./bin/mimir --lua scripts/lua/tools/inspect_architectures.lua -- -a
 ```
 
 Tester conversion checkpoint :
 
 ```bash
-./bin/mimir --lua scripts/tools/convert_checkpoint2safetensor.lua -- --checkpoint checkpoint/my_run --out checkpoint/my_run.safetensors
-./bin/mimir --lua scripts/tools/convert_safetensors2raw_folder.lua -- --in checkpoint/my_run.safetensors --out checkpoint/my_run_raw
+./bin/mimir --lua scripts/lua/tools/convert_checkpoint2safetensor.lua -- --checkpoint checkpoint/my_run --out checkpoint/my_run.safetensors
+./bin/mimir --lua scripts/lua/tools/convert_safetensors2raw_folder.lua -- --in checkpoint/my_run.safetensors --out checkpoint/my_run_raw
 ```
 
 Analyser un artefact :
 
 ```bash
-./bin/mimir --lua scripts/tools/analyze_model.lua -- --in checkpoint/my_run
+./bin/mimir --lua scripts/lua/tools/analyze_model.lua -- --in checkpoint/my_run
 ```
 
 ## Étapes suivantes

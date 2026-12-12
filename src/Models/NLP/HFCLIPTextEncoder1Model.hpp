@@ -3,7 +3,7 @@
 #include "../../Model.hpp"
 
 class HFCLIPTextEncoder1Model : public Model {
-public:
+  public:
     struct Config {
         int vocab_size = 49408;
         int padding_idx = 0;
@@ -16,9 +16,9 @@ public:
     };
 
     HFCLIPTextEncoder1Model();
-    void buildFromConfig(const Config& cfg);
-    static void buildInto(Model& model, const Config& cfg);
+    void buildFromConfig(const Config &cfg);
+    static void buildInto(Model &model, const Config &cfg);
 
-private:
+  private:
     Config cfg_;
 };

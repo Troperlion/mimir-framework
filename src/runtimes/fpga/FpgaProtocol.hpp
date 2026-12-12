@@ -8,12 +8,9 @@
 
 namespace Mimir::FpgaProtocol {
 
-inline constexpr std::array<uint8_t, 8> kGetCapabilities = {
-    'M', 'I', 'M', 'I', 'R', '?', 1, '\n'
-};
-inline constexpr std::array<uint8_t, 8> kCapabilitiesSignature = {
-    'M', 'I', 'M', 'I', 'R', 'F', 'P', 'G'
-};
+inline constexpr std::array<uint8_t, 8> kGetCapabilities = {'M', 'I', 'M', 'I', 'R', '?', 1, '\n'};
+inline constexpr std::array<uint8_t, 8> kCapabilitiesSignature = {'M', 'I', 'M', 'I',
+                                                                  'R', 'F', 'P', 'G'};
 inline constexpr std::array<uint8_t, 4> kDotCommand = {'D', 'O', 'T', '8'};
 inline constexpr std::array<uint8_t, 4> kDotResponse = {'D', 'R', 'E', 'S'};
 inline constexpr std::array<uint8_t, 4> kLoadWeightsCommand = {'L', 'O', 'A', 'D'};
@@ -69,13 +66,9 @@ inline constexpr std::array<BoardGpioPin, kBoardGpioPinCount> kBoardGpioPins = {
 }};
 #undef MIMIR_FPGA_GPIO_PIN
 
-inline std::optional<uint8_t> gpioPinIndex(
-    std::string_view connector,
-    std::string_view site
-) {
+inline std::optional<uint8_t> gpioPinIndex(std::string_view connector, std::string_view site) {
     for (size_t index = 0; index < kBoardGpioPins.size(); ++index) {
-        if (kBoardGpioPins[index].connector == connector &&
-            kBoardGpioPins[index].site == site) {
+        if (kBoardGpioPins[index].connector == connector && kBoardGpioPins[index].site == site) {
             return static_cast<uint8_t>(index);
         }
     }
@@ -89,10 +82,6 @@ struct Capabilities {
     uint16_t max_vector_elements = 0;
 };
 
-bool decodeCapabilities(
-    const uint8_t* response,
-    size_t response_size,
-    Capabilities& capabilities
-);
+bool decodeCapabilities(const uint8_t *response, size_t response_size, Capabilities &capabilities);
 
 } // namespace Mimir::FpgaProtocol

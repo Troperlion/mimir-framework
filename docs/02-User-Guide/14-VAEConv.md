@@ -30,7 +30,7 @@ Comprendre le graphe réel de `vae_conv`, choisir une configuration cohérente e
 - configuration du registre : `src/Models/Registry/ModelArchitectures.cpp`;
 - loss VAE et backward : `src/Models/VAETraining.cpp`, via le contrat natif du modèle ;
 - boucle Lua haut niveau : `src/scriptings/Lua/luaScripting/LuaScriptingModelAndRegistry.cpp`;
-- script fourni : `scripts/training/train_vae_conv.lua`.
+- script fourni : `scripts/lua/training/train_vae_conv.lua`.
 
 ## 1. Graphe réel
 
@@ -266,7 +266,7 @@ Attention : le coût mémoire de la SelfAttention croît quadratiquement avec le
 
 ## 6. Exemple : inspecter la configuration sans dataset
 
-Le dépôt fournit `scripts/examples/inspect_vae_conv.lua`. Sa structure essentielle est :
+Le dépôt fournit `scripts/lua/examples/inspect_vae_conv.lua`. Sa structure essentielle est :
 
 ```lua
 local cfg, err = Mimir.Architectures.default_config("vae_conv")
@@ -298,7 +298,7 @@ end
 Puis exécute :
 
 ```bash
-./bin/mimir --lua scripts/examples/inspect_vae_conv.lua
+./bin/mimir --lua scripts/lua/examples/inspect_vae_conv.lua
 ```
 
 Ce test construit et alloue le modèle, mais ne charge aucune donnée.
@@ -330,18 +330,18 @@ assert(#rgb == cfg.image_w * cfg.image_h * cfg.image_c)
 
 Un décodeur initialisé aléatoirement ne produit pas une image utile. Pour une reconstruction réelle, charge les poids du décodeur provenant du checkpoint VAE compatible.
 
-Les scripts `scripts/inferences/infer_vae_conv_generate.lua` et `scripts/inferences/generate_edit_vae_conv.lua` partagent le chargement de `scripts/modules/vae_conv_inference.lua`. Ils lisent la configuration et les couches sérialisées d’un checkpoint `raw_folder` ou d’un SafeTensors natif contenant `model/architecture_json`, puis font construire le graphe par les classes C++ du registre. Ils ne définissent pas une architecture en Lua.
+Les scripts `scripts/lua/inferences/infer_vae_conv_generate.lua` et `scripts/lua/inferences/generate_edit_vae_conv.lua` partagent le chargement de `scripts/lua/modules/vae_conv_inference.lua`. Ils lisent la configuration et les couches sérialisées d’un checkpoint `raw_folder` ou d’un SafeTensors natif contenant `model/architecture_json`, puis font construire le graphe par les classes C++ du registre. Ils ne définissent pas une architecture en Lua.
 
 Le graphe sauvegardé détermine les dimensions, les convolutions `2d`/`3d`/`4d`, l’upsampling, les normalisations et les branches de contexte ou de détails latents. Les nouvelles valeurs par défaut ne doivent pas ajouter de couches à un ancien checkpoint. Les anciens graphes Conv2d restent en `2d`. `--conv-mode` vérifie la compatibilité avec ce graphe ; il ne convertit pas les poids. Une option incompatible ou un poids requis absent ou de taille incorrecte provoque une erreur avant le forward. Cette vérification couvre aussi le chargement du sous-graphe décodeur.
 
 Pour un ancien export SafeTensors sans architecture intégrée, fournir la configuration exacte du checkpoint avec `--config chemin/config_du_checkpoint.json`. `--format raw_folder|safetensors` permet de préciser le format ; sinon l’extension `.safetensors` le sélectionne automatiquement. Les deux scripts acceptent aussi `--dtype` pour choisir le type de calcul.
 
 ```bash
-./run_mimir.sh --lua scripts/inferences/infer_vae_conv_generate.lua -- \
+./run_mimir.sh --lua scripts/lua/inferences/infer_vae_conv_generate.lua -- \
   --encode --checkpoint checkpoint/vae_conv_3d_demo \
   --input image.ppm --output outputs/image.raw --conv-mode 3d
 
-./run_mimir.sh --lua scripts/inferences/infer_vae_conv_generate.lua -- \
+./run_mimir.sh --lua scripts/lua/inferences/infer_vae_conv_generate.lua -- \
   --decode --checkpoint checkpoint/vae_conv_3d_demo \
   --input outputs/image.raw --output outputs/reconstruction.ppm
 ```
@@ -358,7 +358,7 @@ Exemple CPU volontairement réduit :
 
 ```bash
 OMP_NUM_THREADS=8 ./bin/mimir \
-  --lua scripts/training/train_vae_conv.lua -- \
+  --lua scripts/lua/training/train_vae_conv.lua -- \
   --dataset-root /chemin/vers/images \
   --out-dir checkpoint/vae_conv_demo \
   --image-w 64 --image-h 64 \
@@ -383,7 +383,7 @@ Les options de reprise `--out-dir` et d’inférence `--checkpoint` acceptent la
 Exemple de nouveau run avec convolutions 3D sur des images 2D :
 
 ```bash
-./run_mimir.sh --lua scripts/training/train_vae_conv.lua -- \
+./run_mimir.sh --lua scripts/lua/training/train_vae_conv.lua -- \
   --dataset-root /chemin/vers/images \
   --out-dir checkpoint/vae_conv_3d_demo --resume false \
   --image-w 32 --image-h 32 \
@@ -398,7 +398,7 @@ Utiliser `--conv-mode 4d` dans un autre dossier pour construire le graphe 4D.
 Pour reprendre un checkpoint, conserve la même topologie :
 
 ```bash
-./bin/mimir --lua scripts/training/train_vae_conv.lua -- \
+./bin/mimir --lua scripts/lua/training/train_vae_conv.lua -- \
   --dataset-root /chemin/vers/images \
   --out-dir checkpoint/vae_conv_demo \
   --resume true
@@ -411,7 +411,7 @@ Ne change pas entre deux reprises les options qui ajoutent ou retirent des couch
 Le script accepte l’index natif produit par Annotator, directement ou via son dossier :
 
 ```bash
-OMP_NUM_THREADS=10 ./run_mimir.sh --lua scripts/training/train_vae_conv.lua -- \
+OMP_NUM_THREADS=10 ./run_mimir.sh --lua scripts/lua/training/train_vae_conv.lua -- \
   --dataset-index /chemin/mon-dataset/dataset.index.json \
   --dataset-profile annotations
 ```
@@ -422,7 +422,7 @@ Seul `train` est chargé pour l’entraînement ; `--dataset-split train` est ac
 
 Dans la configuration JSON, les sélections correspondantes sont `dataset.index`, `dataset.profile` et `dataset.split`. Les options CLI les surchargent. `--dataset-index` nécessite un chemin ; un flag sans valeur produit une erreur explicite.
 
-Test CPU via le lanceur réel, avec un petit modèle et des données temporaires : `python3 scripts/tests/test_vae_conv_dataset_index.py`.
+Test CPU via le lanceur réel, avec un petit modèle et des données temporaires : `python3 scripts/python/tests/test_vae_conv_dataset_index.py`.
 
 ## 9. Vérifications après modification
 

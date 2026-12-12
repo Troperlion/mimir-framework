@@ -18,7 +18,7 @@ Ces branches sont des transformations apprises, pas une preuve de compréhension
 
 Le modèle possède la préparation du corpus et du tokenizer, l'échantillonnage,
 la loss et sa boucle native d'entraînement. Le script
-`scripts/training/train_causal_lm.lua` configure le modèle, la reprise,
+`scripts/lua/training/train_causal_lm.lua` configure le modèle, la reprise,
 l'optimiseur, AMP/DDP, le monitoring et les sauvegardes. Il ne définit pas
 l'architecture dans Lua.
 
@@ -78,7 +78,7 @@ checkpoint, puis appelle ces méthodes. Exemple à exécuter après avoir produi
 un checkpoint causal dans le dossier indiqué :
 
 ```bash
-./run_mimir.sh --lua scripts/inferences/causal_lm_generate.lua -- \
+./run_mimir.sh --lua scripts/lua/inferences/causal_lm_generate.lua -- \
   --checkpoint checkpoints/causal_lm \
   --prompt "Explique la différence entre une hypothèse et une preuve." \
   --max-new-tokens 128 --temperature 0.8 --top-k 40 --top-p 0.95
@@ -111,10 +111,10 @@ le cadre de la relecture documentaire.
 - `src/Models/NLP/CausalLMModel.hpp` et `.cpp` : graphe, corpus, validation,
   sampling et mémoire.
 - `src/scriptings/Lua/luaScripting/LuaScriptingModelAndRegistry.cpp` : bindings.
-- `scripts/training/train_causal_lm.lua` et
-  `scripts/inferences/causal_lm_generate.lua` : entrées CLI.
-- `scripts/tests/test_causal_lm_smoke.lua` et
-  `scripts/tests/test_causal_lm_tokenizer_bootstrap.lua` : contrôles ciblés.
+- `scripts/lua/training/train_causal_lm.lua` et
+  `scripts/lua/inferences/causal_lm_generate.lua` : entrées CLI.
+- `scripts/lua/tests/test_causal_lm_smoke.lua` et
+  `scripts/lua/tests/test_causal_lm_tokenizer_bootstrap.lua` : contrôles ciblés.
 
 ```bash
 ctest --test-dir build --output-on-failure -R 'LuaTest\.CausalLM'

@@ -131,7 +131,7 @@ conservent la validation sur les items annotés. Voir le
 
 Les tests [annotations natives](../../Tests/test_dataset_annotations.cpp),
 [supervision Lumen](../../Tests/test_lumen_annotations.cpp) et
-[sélection de descriptions](../../scripts/tests/test_lumen_description_selection.py)
+[sélection de descriptions](../../scripts/python/tests/test_lumen_description_selection.py)
 utilisent des fixtures synthétiques pour vérifier ces contrats.
 
 ```lua
@@ -200,7 +200,7 @@ Le mode `all` de l'entraînement VAEText utilise le composant natif
 `TextTokenCache`. Ce cache de tokens est distinct du cache d'indexation de
 `Dataset.load(..., use_cache=true)` et de la file de préchargement ci-dessous.
 Il n'ajoute pas de fonction `Mimir.Dataset` à appeler depuis Lua : le script
-[`train_vae_texte.lua`](../../scripts/training/train_vae_texte.lua) le configure
+[`train_vae_texte.lua`](../../scripts/lua/training/train_vae_texte.lua) le configure
 par les champs `text_window_mode`, `text_tokenization`, `text_token_cache_dir` et
 `text_token_cache_block_bytes` du modèle.
 
@@ -366,4 +366,4 @@ audio/vidéo en lisant ces métadonnées. Cette supervision ne remplace pas un
 entraînement effectif ni ne garantit à elle seule une pose ou un texte OCR exact.
 
 Vérifications : `FrameworkTest.LumenAnnotations` et
-`python3 scripts/tests/test_lumen_annotator.py`.
+`python3 scripts/python/tests/test_lumen_annotator.py`.

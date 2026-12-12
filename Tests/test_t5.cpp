@@ -6,10 +6,14 @@
 #include <cmath>
 #include <chrono>
 
-int main()
-{
+int main() {
     auto cfg = ModelArchitectures::defaultConfig("t5");
-    cfg.update({{"vocab_size", 16}, {"seq_len", 4}, {"d_model", 8}, {"num_layers", 1}, {"num_heads", 2}, {"mlp_hidden", 16}});
+    cfg.update({{"vocab_size", 16},
+                {"seq_len", 4},
+                {"d_model", 8},
+                {"num_layers", 1},
+                {"num_heads", 2},
+                {"mlp_hidden", 16}});
     auto model = ModelArchitectures::create("t5", cfg);
     model->allocateParams();
     model->initializeWeights("xavier", 42);
@@ -25,14 +29,14 @@ int main()
     auto *bias = model->getLayerByName("t5/relative_bias");
     float norm = 0;
     size_t index = 0;
-    for (size_t i = 0; i < bias->grad_weights.size(); ++i)
-    {
+    for (size_t i = 0; i < bias->grad_weights.size(); ++i) {
         norm += std::abs(bias->grad_weights[i]);
         if (std::abs(bias->grad_weights[i]) > std::abs(bias->grad_weights[index]))
             index = i;
     }
     TASSERT_TRUE(norm > 1e-8f);
-    const float analytic = bias->grad_weights[index], initial = bias->getWeights()[index], eps = 1e-3f;
+    const float analytic = bias->grad_weights[index], initial = bias->getWeights()[index],
+                eps = 1e-3f;
     bias->getWeights()[index] = initial + eps;
     float plus = model->forwardPassNamedView({}, input, false)[18];
     bias->getWeights()[index] = initial - eps;
@@ -47,8 +51,9 @@ int main()
             TASSERT_NEAR(original[t * 16 + v], shifted[(t + 1) * 16 + v], 1e-5f);
     auto permuted = model->forwardPassNamedView({}, {{"text_ids", {4, 3, 2, 0}}}, false);
     TASSERT_TRUE(std::abs(original[18] - permuted[18]) > 1e-8f);
-    const auto root = std::filesystem::temp_directory_path() /
-                      ("mimir-t5-" + std::to_string(std::chrono::steady_clock::now().time_since_epoch().count()));
+    const auto root =
+        std::filesystem::temp_directory_path() /
+        ("mimir-t5-" + std::to_string(std::chrono::steady_clock::now().time_since_epoch().count()));
     Mimir::Serialization::SaveOptions save;
     save.format = Mimir::Serialization::CheckpointFormat::RawFolder;
     save.save_optimizer = false;
@@ -57,7 +62,20 @@ int main()
     std::string error;
     TASSERT_TRUE(Mimir::Serialization::save_checkpoint(*model, root.string(), save, &error));
     auto lc = ModelArchitectures::defaultConfig("lumen_diffusion");
-    lc.update({{"image_w", 8}, {"image_h", 8}, {"latent_w", 4}, {"latent_h", 4}, {"latent_c", 4}, {"patch_size", 2}, {"hidden_size", 8}, {"depth", 1}, {"mlp_ratio", 2.0}, {"num_heads", 2}, {"vocab_size", 16}, {"text_seq_len", 4}, {"text_vae_checkpoint", ""}, {"text_t5_checkpoint", root.string()}});
+    lc.update({{"image_w", 8},
+               {"image_h", 8},
+               {"latent_w", 4},
+               {"latent_h", 4},
+               {"latent_c", 4},
+               {"patch_size", 2},
+               {"hidden_size", 8},
+               {"depth", 1},
+               {"mlp_ratio", 2.0},
+               {"num_heads", 2},
+               {"vocab_size", 16},
+               {"text_seq_len", 4},
+               {"text_vae_checkpoint", ""},
+               {"text_t5_checkpoint", root.string()}});
     auto lumen = ModelArchitectures::create("lumen_diffusion", lc);
     lumen->allocateParams();
     lumen->initializeWeights("xavier", 42);
@@ -68,9 +86,9 @@ int main()
         TASSERT_NEAR(imported->getWeights()[i], source->getWeights()[i], 0);
     TASSERT_TRUE(!lumen->modelConfig.at("dynamic_text_seq_len").get<bool>());
     lumen->zeroGradients();
-    auto result = lumen->forwardPassNamedView({{"__input__", std::vector<float>(64, 0.1f)},
-                                               {"timestep", std::vector<float>(8, 0.2f)}},
-                                              {{"text_ids", {2, 3, 4, 0}}}, true);
+    auto result = lumen->forwardPassNamedView(
+        {{"__input__", std::vector<float>(64, 0.1f)}, {"timestep", std::vector<float>(8, 0.2f)}},
+        {{"text_ids", {2, 3, 4, 0}}}, true);
     TASSERT_TRUE(!result.empty());
     for (float v : result)
         TASSERT_TRUE(std::isfinite(v));

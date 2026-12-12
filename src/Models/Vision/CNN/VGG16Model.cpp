@@ -7,36 +7,39 @@ bool VGG16Model::InitVizTips() {
     clearVizTaps();
 
     // Points clés visibles dans le panneau Blocks/Layers du visualiseur.
-    registerVizTip("vgg16/raw_in",         "Dataset/raw");
-    registerVizTip("vgg16/b1/down/conv",   "Block1/down");
-    registerVizTip("vgg16/b1/down/relu",   "Block1/out");
-    registerVizTip("vgg16/b2/down/conv",   "Block2/down");
-    registerVizTip("vgg16/b2/down/relu",   "Block2/out");
-    registerVizTip("vgg16/b3/down/conv",   "Block3/down");
-    registerVizTip("vgg16/b3/down/relu",   "Block3/out");
-    registerVizTip("vgg16/b4/down/conv",   "Block4/down");
-    registerVizTip("vgg16/b4/down/relu",   "Block4/out");
-    registerVizTip("vgg16/b5/down/conv",   "Block5/down");
-    registerVizTip("vgg16/b5/down/relu",   "Block5/out");
-    registerVizTip("vgg16/gap",            "Head/gap");
-    registerVizTip("vgg16/fc1_act",        "Head/fc1");
-    registerVizTip("vgg16/fc2_act",        "Head/fc2");
-    registerVizTip("vgg16/head",           "Output/logits");
+    registerVizTip("vgg16/raw_in", "Dataset/raw");
+    registerVizTip("vgg16/b1/down/conv", "Block1/down");
+    registerVizTip("vgg16/b1/down/relu", "Block1/out");
+    registerVizTip("vgg16/b2/down/conv", "Block2/down");
+    registerVizTip("vgg16/b2/down/relu", "Block2/out");
+    registerVizTip("vgg16/b3/down/conv", "Block3/down");
+    registerVizTip("vgg16/b3/down/relu", "Block3/out");
+    registerVizTip("vgg16/b4/down/conv", "Block4/down");
+    registerVizTip("vgg16/b4/down/relu", "Block4/out");
+    registerVizTip("vgg16/b5/down/conv", "Block5/down");
+    registerVizTip("vgg16/b5/down/relu", "Block5/out");
+    registerVizTip("vgg16/gap", "Head/gap");
+    registerVizTip("vgg16/fc1_act", "Head/fc1");
+    registerVizTip("vgg16/fc2_act", "Head/fc2");
+    registerVizTip("vgg16/head", "Output/logits");
 
     return true;
 }
 
-bool VGG16Model::UpdateVizTips(const Layer& layer, VizFrame& frame) {
-    if (Model::UpdateVizTips(layer, frame)) return true;
-    if (layer.name.empty()) return false;
+bool VGG16Model::UpdateVizTips(const Layer &layer, VizFrame &frame) {
+    if (Model::UpdateVizTips(layer, frame))
+        return true;
+    if (layer.name.empty())
+        return false;
 
-    auto attach_tip = [&](const std::string& tip) -> bool {
-        if (tip.empty()) return false;
+    auto attach_tip = [&](const std::string &tip) -> bool {
+        if (tip.empty())
+            return false;
         frame.label = tip + "|" + frame.label;
         return true;
     };
 
-    const std::string& n = layer.name;
+    const std::string &n = layer.name;
 
     // Blocs convolutifs 1–5
     for (int b = 1; b <= 5; ++b) {
@@ -44,22 +47,32 @@ bool VGG16Model::UpdateVizTips(const Layer& layer, VizFrame& frame) {
         if (n.find(bn) != std::string::npos) {
             const std::string block = "Block" + std::to_string(b);
             if (n.find("/down") != std::string::npos) {
-                if (n.find("/relu") != std::string::npos) return attach_tip(block + "/down/act");
-                if (n.find("/ln")   != std::string::npos) return attach_tip(block + "/down/norm");
+                if (n.find("/relu") != std::string::npos)
+                    return attach_tip(block + "/down/act");
+                if (n.find("/ln") != std::string::npos)
+                    return attach_tip(block + "/down/norm");
                 return attach_tip(block + "/down");
             }
-            if (n.find("/pool") != std::string::npos) return attach_tip(block + "/pool");
-            if (n.find("/relu") != std::string::npos) return attach_tip(block + "/act");
-            if (n.find("/ln")   != std::string::npos) return attach_tip(block + "/norm");
+            if (n.find("/pool") != std::string::npos)
+                return attach_tip(block + "/pool");
+            if (n.find("/relu") != std::string::npos)
+                return attach_tip(block + "/act");
+            if (n.find("/ln") != std::string::npos)
+                return attach_tip(block + "/norm");
             return attach_tip(block + "/conv");
         }
     }
 
-    if (n.find("/gap")  != std::string::npos) return attach_tip("Head/gap");
-    if (n.find("/drop") != std::string::npos) return attach_tip("Head/dropout");
-    if (n.find("/fc2")  != std::string::npos) return attach_tip("Head/fc2");
-    if (n.find("/fc1")  != std::string::npos) return attach_tip("Head/fc1");
-    if (n.find("/head") != std::string::npos) return attach_tip("Output/logits");
+    if (n.find("/gap") != std::string::npos)
+        return attach_tip("Head/gap");
+    if (n.find("/drop") != std::string::npos)
+        return attach_tip("Head/dropout");
+    if (n.find("/fc2") != std::string::npos)
+        return attach_tip("Head/fc2");
+    if (n.find("/fc1") != std::string::npos)
+        return attach_tip("Head/fc1");
+    if (n.find("/head") != std::string::npos)
+        return attach_tip("Output/logits");
 
     return false;
 }
@@ -69,16 +82,14 @@ VGG16Model::VGG16Model() {
     setHasEncoder(false);
 }
 
-void VGG16Model::buildFromConfig(const Config& cfg) {
+void VGG16Model::buildFromConfig(const Config &cfg) {
     cfg_ = cfg;
     buildInto(*this, cfg_);
 }
 
-static inline int conv_out(int in, int k, int s, int p) {
-    return (in + 2 * p - k) / s + 1;
-}
+static inline int conv_out(int in, int k, int s, int p) { return (in + 2 * p - k) / s + 1; }
 
-void VGG16Model::buildInto(Model& model, const Config& cfg) {
+void VGG16Model::buildInto(Model &model, const Config &cfg) {
     model.getMutableLayers().clear();
     model.setModelName("VGG16Model");
     model.modelConfig["type"] = "vgg16";
@@ -103,25 +114,18 @@ void VGG16Model::buildInto(Model& model, const Config& cfg) {
     model.modelConfig["dropout"] = dropout;
 
     model.push("vgg16/raw_in", "Identity", 0);
-    if (auto* L = model.getLayerByName("vgg16/raw_in")) {
+    if (auto *L = model.getLayerByName("vgg16/raw_in")) {
         L->inputs = {"__input__"};
         L->output = "vgg16/in";
     }
 
-    auto add_conv_ln_act = [&](const std::string& name,
-                               const std::string& in,
-                               const std::string& out,
-                               int in_c,
-                               int out_c,
-                               int in_h,
-                               int in_w,
-                               int k,
-                               int s,
-                               int p,
-                               int out_h,
-                               int out_w) {
-        model.push(name, "Conv2d", static_cast<size_t>(out_c) * static_cast<size_t>(in_c) * static_cast<size_t>(k) * static_cast<size_t>(k));
-        if (auto* L = model.getLayerByName(name)) {
+    auto add_conv_ln_act = [&](const std::string &name, const std::string &in,
+                               const std::string &out, int in_c, int out_c, int in_h, int in_w,
+                               int k, int s, int p, int out_h, int out_w) {
+        model.push(name, "Conv2d",
+                   static_cast<size_t>(out_c) * static_cast<size_t>(in_c) * static_cast<size_t>(k) *
+                       static_cast<size_t>(k));
+        if (auto *L = model.getLayerByName(name)) {
             L->inputs = {in};
             L->output = out;
             L->in_channels = in_c;
@@ -138,7 +142,7 @@ void VGG16Model::buildInto(Model& model, const Config& cfg) {
         // → LayerNorm retenu (cf. commentaires VGG16FeatModel).
         const std::string ln = name + "/ln";
         model.push(ln, "LayerNorm", 0);
-        if (auto* N = model.getLayerByName(ln)) {
+        if (auto *N = model.getLayerByName(ln)) {
             N->inputs = {out};
             N->output = out + "_ln";
             N->in_channels = out_c;
@@ -149,7 +153,7 @@ void VGG16Model::buildInto(Model& model, const Config& cfg) {
             N->use_bias = false;
         }
         model.push(name + "/relu", "ReLU", 0);
-        if (auto* R = model.getLayerByName(name + "/relu")) {
+        if (auto *R = model.getLayerByName(name + "/relu")) {
             R->inputs = {out + "_ln"};
             R->output = out + "_act";
         }
@@ -166,14 +170,16 @@ void VGG16Model::buildInto(Model& model, const Config& cfg) {
         const std::string p = "vgg16/b" + std::to_string(bi);
         for (int i = 0; i < convs; ++i) {
             // conv 3×3, stride=1, pad=1 → dimensions spatiales inchangées
-            x = add_conv_ln_act(p + "/c" + std::to_string(i + 1), x, p + "/y" + std::to_string(i + 1),
-                                cur_c, out_c, cur_h, cur_w, 3, 1, 1, cur_h, cur_w);
+            x = add_conv_ln_act(p + "/c" + std::to_string(i + 1), x,
+                                p + "/y" + std::to_string(i + 1), cur_c, out_c, cur_h, cur_w, 3, 1,
+                                1, cur_h, cur_w);
             cur_c = out_c;
         }
         // Downsample via conv stride-2 (seul downsampling au backward correct)
         const int dh = conv_out(cur_h, 3, 2, 1);
         const int dw = conv_out(cur_w, 3, 2, 1);
-        x = add_conv_ln_act(p + "/down", x, p + "/down_y", cur_c, cur_c, cur_h, cur_w, 3, 2, 1, dh, dw);
+        x = add_conv_ln_act(p + "/down", x, p + "/down_y", cur_c, cur_c, cur_h, cur_w, 3, 2, 1, dh,
+                            dw);
         cur_h = dh;
         cur_w = dw;
     };
@@ -185,7 +191,7 @@ void VGG16Model::buildInto(Model& model, const Config& cfg) {
     block(5, 3, base * 8);
 
     model.push("vgg16/gap", "GlobalAvgPool2d", 0);
-    if (auto* L = model.getLayerByName("vgg16/gap")) {
+    if (auto *L = model.getLayerByName("vgg16/gap")) {
         L->inputs = {x};
         L->output = "vgg16/gap_y";
         L->in_channels = cur_c;
@@ -198,15 +204,17 @@ void VGG16Model::buildInto(Model& model, const Config& cfg) {
     // Dropout + FC1 + GELU
     if (dropout > 0.0f) {
         model.push("vgg16/drop1", "Dropout", 0);
-        if (auto* L = model.getLayerByName("vgg16/drop1")) {
+        if (auto *L = model.getLayerByName("vgg16/drop1")) {
             L->inputs = {cur};
             L->output = "vgg16/drop1_y";
             L->dropout_p = dropout;
         }
         cur = "vgg16/drop1_y";
     }
-    model.push("vgg16/fc1", "Linear", static_cast<size_t>(cur_c) * static_cast<size_t>(fc_hidden) + static_cast<size_t>(fc_hidden));
-    if (auto* L = model.getLayerByName("vgg16/fc1")) {
+    model.push("vgg16/fc1", "Linear",
+               static_cast<size_t>(cur_c) * static_cast<size_t>(fc_hidden) +
+                   static_cast<size_t>(fc_hidden));
+    if (auto *L = model.getLayerByName("vgg16/fc1")) {
         L->inputs = {cur};
         L->output = "vgg16/fc1_y";
         L->in_features = cur_c;
@@ -214,7 +222,7 @@ void VGG16Model::buildInto(Model& model, const Config& cfg) {
         L->use_bias = true;
     }
     model.push("vgg16/fc1_act", "GELU", 0);
-    if (auto* L = model.getLayerByName("vgg16/fc1_act")) {
+    if (auto *L = model.getLayerByName("vgg16/fc1_act")) {
         L->inputs = {"vgg16/fc1_y"};
         L->output = "vgg16/fc1_h";
     }
@@ -223,15 +231,17 @@ void VGG16Model::buildInto(Model& model, const Config& cfg) {
     // Dropout + FC2 + GELU
     if (dropout > 0.0f) {
         model.push("vgg16/drop2", "Dropout", 0);
-        if (auto* L = model.getLayerByName("vgg16/drop2")) {
+        if (auto *L = model.getLayerByName("vgg16/drop2")) {
             L->inputs = {cur};
             L->output = "vgg16/drop2_y";
             L->dropout_p = dropout;
         }
         cur = "vgg16/drop2_y";
     }
-    model.push("vgg16/fc2", "Linear", static_cast<size_t>(fc_hidden) * static_cast<size_t>(fc_hidden) + static_cast<size_t>(fc_hidden));
-    if (auto* L = model.getLayerByName("vgg16/fc2")) {
+    model.push("vgg16/fc2", "Linear",
+               static_cast<size_t>(fc_hidden) * static_cast<size_t>(fc_hidden) +
+                   static_cast<size_t>(fc_hidden));
+    if (auto *L = model.getLayerByName("vgg16/fc2")) {
         L->inputs = {cur};
         L->output = "vgg16/fc2_y";
         L->in_features = fc_hidden;
@@ -239,14 +249,16 @@ void VGG16Model::buildInto(Model& model, const Config& cfg) {
         L->use_bias = true;
     }
     model.push("vgg16/fc2_act", "GELU", 0);
-    if (auto* L = model.getLayerByName("vgg16/fc2_act")) {
+    if (auto *L = model.getLayerByName("vgg16/fc2_act")) {
         L->inputs = {"vgg16/fc2_y"};
         L->output = "vgg16/fc2_h";
     }
 
     // Tête de classification
-    model.push("vgg16/head", "Linear", static_cast<size_t>(fc_hidden) * static_cast<size_t>(num_classes) + static_cast<size_t>(num_classes));
-    if (auto* L = model.getLayerByName("vgg16/head")) {
+    model.push("vgg16/head", "Linear",
+               static_cast<size_t>(fc_hidden) * static_cast<size_t>(num_classes) +
+                   static_cast<size_t>(num_classes));
+    if (auto *L = model.getLayerByName("vgg16/head")) {
         L->inputs = {"vgg16/fc2_h"};
         L->output = "x";
         L->in_features = fc_hidden;

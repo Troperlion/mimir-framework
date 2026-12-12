@@ -144,7 +144,7 @@ Alias de tables : `model`, `architectures`, `tokenizer`, `dataset`, `Memory`,
 `Mimir.Model`.
 
 Il n'existe pas de global `Mimir.Args` : utilisez
-`dofile(ROOTWORK.."/scripts/modules/args.lua")` puis `Args.parse(arg)`.
+`dofile(ROOTWORK.."/scripts/lua/modules/args.lua")` puis `Args.parse(arg)`.
 
 ## Étapes suivantes
 

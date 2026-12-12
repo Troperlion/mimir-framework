@@ -110,7 +110,7 @@ Mimir.Serialization.load(path)                -- Charger (auto-détection)
 
 Le framework fournit un serveur HTTP minimal côté scripts pour piloter Mímir via JSON.
 
-- Script: `scripts/modules/api_ws_server.lua`
+- Script: `scripts/lua/modules/api_ws_server.lua`
 - HTTP: routes JSON (`/health`, `/model/create`, `/model/build`, ...)
 - WebSocket: `/ws` (messages JSON `{method, path, body}`)
 
@@ -124,7 +124,7 @@ Le serveur supporte:
 **Exemple (auth token, pas de TLS):**
 
 ```bash
-./bin/mimir --lua scripts/modules/api_ws_server.lua -- \
+./bin/mimir --lua scripts/lua/modules/api_ws_server.lua -- \
   --host 127.0.0.1 --port 8088 \
   --auth token --auth-token-file secrets/api_token.txt
 ```
@@ -132,7 +132,7 @@ Le serveur supporte:
 **Exemple (TLS + API key):**
 
 ```bash
-./bin/mimir --lua scripts/modules/api_ws_server.lua -- \
+./bin/mimir --lua scripts/lua/modules/api_ws_server.lua -- \
   --host 0.0.0.0 --port 8443 \
   --auth api_key --api-key-file secrets/api_key.txt \
   --tls --tls-cert certs/server.crt --tls-key certs/server.key

@@ -5,7 +5,7 @@
 #include <string>
 
 int main() {
-    FILE* capture = std::tmpfile();
+    FILE *capture = std::tmpfile();
     TASSERT_TRUE(capture != nullptr);
 #ifdef _WIN32
     const int fd = _fileno(capture);
@@ -24,7 +24,7 @@ int main() {
     std::fclose(capture);
     TASSERT_TRUE(rendered.find("Mímir Framework") != std::string::npos);
     TASSERT_TRUE(rendered.find("EPOCH") != std::string::npos);
-    for (const auto& row : Mimir::Viz::mimirTerminalIconRows())
+    for (const auto &row : Mimir::Viz::mimirTerminalIconRows())
         TASSERT_TRUE(rendered.find(row) != std::string::npos);
     std::cout << "HTOP_BRAND_OK same SVG icon rendered with training metrics\n";
 }

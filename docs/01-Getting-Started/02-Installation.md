@@ -45,7 +45,7 @@ cmake -S . -B build -DCMAKE_BUILD_TYPE=Release \
   -DMIMIR_ENABLE_TESTS=ON
 cmake --build build --parallel 2
 ./run_mimir.sh --help
-./run_mimir.sh --lua scripts/tests/test_serialization_smoke.lua
+./run_mimir.sh --lua scripts/lua/tests/test_serialization_smoke.lua
 ```
 
 Ce smoke test vérifie la création et la sérialisation d'un petit modèle. Il
@@ -102,7 +102,7 @@ texte numéroté. `--print-targets` affiche les choix sans lancer la configurati
 
 BIOS/UEFI concernent ici le PC x86_64. Les profils ARM et RISC-V utilisent un
 format de démarrage propre à leur carte. Les
-[formats de firmware et la matrice de validation](https://github.com/brit45/mimir-framework/blob/develop/firmware/README.md)
+[formats de firmware et la matrice de validation](../../firmware/README.md)
 détaillent les sorties et les limites : Pi 5 compilé seulement, anciens Pi
 32 bits/Pico non portés, et téléphone nécessitant une référence précise.
 
@@ -155,11 +155,9 @@ cmake --build build-native-aarch64 --parallel 2
 ```
 
 Les détails des SDK et du cache de sources Lua/SQLite sont dans le
-[guide de compilation des cibles](https://github.com/brit45/mimir-framework/blob/develop/firmware/README.md).
+[guide de compilation des cibles](../../firmware/README.md).
 
 ### Profil matériel bare metal et déploiement
-
-> **Extensions locales non publiées :** les nouvelles options et interfaces de cette section nécessitent le checkout qui contient leur implémentation. Elles ne sont pas encore distribuées par le code de `develop` dans cette publication documentaire.
 
 En cible bare metal, le questionnaire demande les programmes, la RAM, le SIMD,
 les interfaces, le stockage, les entrées, les archives GPU/réseau du développeur
@@ -292,7 +290,7 @@ La dernière ligne `Building CXX object` peut concerner un autre fichier encore
 en compilation. Pour un test autonome utilisant `RuntimeAllocator`, les
 implémentations CPU de détection et de dispatch SIMD doivent aussi être liées ;
 le test `RuntimeTest.ReusableScratch` déclare ces dépendances dans
-[Tests/CMakeLists.txt](https://github.com/brit45/mimir-framework/blob/develop/Tests/CMakeLists.txt).
+[Tests/CMakeLists.txt](../../Tests/CMakeLists.txt).
 
 Si Ninja 1.13.2 affiche `premature end of file; recovering` puis recompile tout
 à chaque appel, son journal de dépendances peut rester corrompu : le

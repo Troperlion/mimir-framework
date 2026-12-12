@@ -16,8 +16,6 @@
 Version engine : **3.7.0**
 Révision documentation : **2026-12-12**
 
-> **Publication documentaire :** le guide décrit les extensions bare metal du checkout local. Leurs sources ne sont pas incluses dans cette publication sur `develop`.
-
 Le [guide bare metal](docs/01-Getting-Started/08-Baremetal.md) décrit le
 questionnaire de la machine cible, les consoles TUI/Lua et framebuffer, les
 pilotes GPU/réseau statiques fournis par le développeur et l'écriture externe
@@ -158,10 +156,10 @@ cmake --build build --parallel 2
 ./bin/mimir --help
 
 # 4) Smoke test
-./bin/mimir --lua scripts/tests/test_serialization_smoke.lua
+./bin/mimir --lua scripts/lua/tests/test_serialization_smoke.lua
 
 # 5) Premier modèle
-./run_mimir.sh --lua scripts/examples/inspect_vae_conv.lua
+./run_mimir.sh --lua scripts/lua/examples/inspect_vae_conv.lua
 ```
 
 #### Variante Docker Compose (Alpine)
@@ -173,7 +171,7 @@ puis lance un script depuis le dépôt monté :
 docker compose build
 MIMIR_UID="$(id -u)" MIMIR_GID="$(id -g)" \
   docker compose run --rm mimir \
-  --lua scripts/templates/template_new_model.lua
+  --lua scripts/lua/templates/template_new_model.lua
 ```
 
 Autre possibilité, sélectionner le script avec `SCRIPT` et passer ses options
@@ -181,7 +179,7 @@ Lua après `--` :
 
 ```bash
 MIMIR_UID="$(id -u)" MIMIR_GID="$(id -g)" \
-SCRIPT=scripts/benchmarks/benchmark_nms.lua \
+SCRIPT=scripts/lua/benchmarks/benchmark_nms.lua \
   docker compose run --rm mimir -- --quick
 ```
 
@@ -200,7 +198,7 @@ Notes rapides sur `config.sh`:
 
 Notes scripts Lua (cross-plateforme):
 
-- Les scripts doivent utiliser `scripts/modules/fs.lua` pour les opérations fichiers/répertoires (`mkdir_p`, `join`, `dirname`, `list_dir`, `file_exists`).
+- Les scripts doivent utiliser `scripts/lua/modules/fs.lua` pour les opérations fichiers/répertoires (`mkdir_p`, `join`, `dirname`, `list_dir`, `file_exists`).
 - Éviter `os.execute("mkdir ...")`, `io.popen("ls ...")`, `test -d`, etc. dans les scripts métier.
 - Les appels shell restent réservés aux besoins process externes (ex: ouvrir navigateur, lancer un outil), pas au filesystem applicatif.
 
@@ -231,12 +229,12 @@ L’exemple complet nécessite Node.js et un binaire compilé avec
 `ENABLE_SCRIPTING_JS=ON` sur une plateforme POSIX :
 
 ```bash
-./run_mimir.sh --js scripts/examples/js_architecture.js -- /tmp/prototype.mpk
+./run_mimir.sh --js scripts/js/examples/js_architecture.js -- /tmp/prototype.mpk
 ```
 
 #### Modules Lua réutilisables
 
-Les fichiers de `scripts/modules/` sont chargés avec `dofile`; ils ne sont pas
+Les fichiers de `scripts/lua/modules/` sont chargés avec `dofile`; ils ne sont pas
 injectés dans `Mimir` et ne sont pas des bindings C++. Le stub
 [`ide/lua/mimir-api.lua`](./ide/lua/mimir-api.lua) décrit à la fois l'API native et les contrats
 publics de ces helpers afin que LuaLS/EmmyLua puisse les compléter.
@@ -256,8 +254,8 @@ publics de ces helpers afin que LuaLS/EmmyLua puisse les compléter.
 Exemple minimal, lancé depuis la racine du dépôt :
 
 ```lua
-local Args = dofile(ROOTWORK.."/scripts/modules/args.lua")
-local FS = dofile(ROOTWORK.."/scripts/modules/fs.lua")
+local Args = dofile(ROOTWORK.."/scripts/lua/modules/args.lua")
+local FS = dofile(ROOTWORK.."/scripts/lua/modules/fs.lua")
 
 local opts = Args.parse(arg)
 local out_dir = Args.get_str(opts, "out-dir", "checkpoint/demo")
@@ -290,14 +288,14 @@ docker compose run --rm mimir --version
 
 # Passer le script et ses options directement sur la ligne de commande.
 docker compose run --rm mimir \
-  --lua scripts/templates/template_new_model.lua
+  --lua scripts/lua/templates/template_new_model.lua
 
 # Ou sélectionner le script avec SCRIPT.
-SCRIPT=scripts/templates/template_new_model.lua \
+SCRIPT=scripts/lua/templates/template_new_model.lua \
   docker compose run --rm mimir
 
 # Les arguments Lua sont transmis après le séparateur --.
-SCRIPT=scripts/benchmarks/benchmark_nms.lua \
+SCRIPT=scripts/lua/benchmarks/benchmark_nms.lua \
   docker compose run --rm mimir -- --quick
 ```
 
@@ -314,11 +312,13 @@ un accès explicite au matériel; ce Dockerfile ne revendique pas ce support.
 
 ### Modes d'utilisation
 
-Mímir expose trois modes principaux:
+Mímir propose plusieurs points d'entrée vers le même moteur natif :
 
 1. **C++** : définition d'architectures, noyau runtime et couches bas niveau.
-2. **Lua** : pilotage des runs (train/inference/tools).
+2. **Scripts Lua, JavaScript, Rust et C#** : entraînement, inférence et outils
+   depuis les branches correspondantes de `scripts/`.
 3. **JSON (`--conf`)** : exécution reproductible et scénarios paramétrés.
+4. **REST** : découverte et appels de l'API depuis un service local authentifié.
 
 La [matrice de maturité](./docs/00-PROJECT-STATUS.md) indique pour chaque
 sous-système s'il est actif, partiel, expérimental, placeholder ou en
@@ -375,18 +375,18 @@ Si la tâche est introuvable, mimir liste les tâches disponibles avec leur desc
 ```json
 {
   "lua": {
-    "scripts": ["scripts/training/train_vae_conv.lua"]
+    "scripts": ["scripts/lua/training/train_vae_conv.lua"]
   },
   "tasks": {
     "train": {
       "description": "Entraînement complet",
-      "lua": { "scripts": ["scripts/training/train_vae_conv.lua"] }
+      "lua": { "scripts": ["scripts/lua/training/train_vae_conv.lua"] }
     },
     "infer": {
       "description": "Génération d'images",
       "lua": {
         "scripts": [{
-          "script": "scripts/inferences/infer_vae_conv_generate.lua",
+          "script": "scripts/lua/inferences/infer_vae_conv_generate.lua",
           "args": ["--num-samples", "16"]
         }]
       }
@@ -585,6 +585,29 @@ Interop:
 
 ### Outils et tests
 
+Les scripts sont organisés par langage, puis par usage :
+`scripts/<langage>/<catégorie>/<nom>`. Lua contient les workflows de modèles ;
+les exemples JavaScript, Rust et C# utilisent les bridges natifs. Python et
+Bash regroupent les outils de développement et les contrôles ; les sources des
+benchmarks C++ sont séparées dans `scripts/cpp/benchmarks/`.
+
+| Besoin | Répertoire |
+| --- | --- |
+| Entraînement, inférence et modules Lua | `scripts/lua/training/`, `scripts/lua/inferences/`, `scripts/lua/modules/` |
+| Exemples des bridges | `scripts/js/examples/`, `scripts/rust/examples/`, `scripts/csharp/examples/` |
+| Helpers IDE, documentation et audits | `scripts/python/tools/`, `scripts/python/docs/`, `scripts/python/dev/` |
+| Lanceurs et sélection de compilation | `scripts/bash/training/`, `scripts/bash/tools/` |
+| Mesures Lua, pilotes Python et benchmarks natifs | `scripts/lua/benchmarks/`, `scripts/python/benchmarks/`, `scripts/cpp/benchmarks/` |
+
+Le [guide des scripts](scripts/README.md) décrit les commandes de chaque
+langage. Les points d'entrée Lumen et les outils courants utilisent ces chemins :
+
+```bash
+./run_mimir.sh --lua scripts/lua/training/train_lumen_diffusion.lua -- --help
+python3 scripts/python/tools/generate_ide_helpers.py --binary ./bin/mimir --check
+bash scripts/bash/tools/verify_api_sync.sh
+```
+
 Outillage intégré:
 
 - benchmarks,
@@ -655,9 +678,13 @@ l'installation et un programme consommateur natif.
 ### Structure du dépôt
 
 - `src/` : coeur C++ (runtime, layers, registry, mémoire)
-- `scripts/` : templates Lua, workflows, benchmarks, tests
+- `scripts/` : workflows et outils classés par langage (`lua`, `js`, `python`,
+  `bash`, `cpp`, `csharp`, `rust`), puis par catégorie ; voir
+  [l'arborescence détaillée](scripts/README.md#arborescence).
 - `configs/` : exemples de config JSON pour mode `--conf`
 - `docs/` : documentation technique
+- `ide/` : SDK, déclarations et configurations pour les éditeurs
+- `examples/` : applications et démonstrations autonomes
 - `bin/mimir` : exécutable CLI
 
 ---
@@ -669,7 +696,7 @@ Mímir is organized as a layered execution stack:
 1. C++ model architecture definitions
 2. Architecture registry
 3. Graph runtime + planner
-4. Lua/JSON orchestration layer
+4. Lua, JavaScript, Rust, C#, JSON and local REST orchestration
 
 Recommended v3.0+ model lifecycle:
 
@@ -715,7 +742,8 @@ conservent leurs licences et attributions, dont les
 [licence de la police Arcade](examples/arcade/baremetal/graphics/font/LICENSE.txt)
 et celle des [poids YuNet](examples/faceswap/models/LICENSE.yunet).
 
-Les helpers Lua, JavaScript et Rust sont centralisés dans [`ide/`](./ide/README.md).
+Les aides IDE Lua, JavaScript, Rust, C# et REST sont centralisées dans
+[`ide/`](./ide/README.md).
 Les bridges [JavaScript](./docs/03-API-Reference/21-JavaScript-API.md),
 [Rust](./docs/03-API-Reference/23-Rust-API.md) et
 [C#](./docs/03-API-Reference/24-CSharp-API.md) utilisent les callbacks natifs

@@ -11,7 +11,7 @@
     "src/runtimes/RuntimeRouter.cpp": "775bb17950a5265dd8c3c2fed955a287fe6e1b52363db073a0ad9a7c21119f28",
     "src/runtimes/cpu/FiniteCheckDispatch.cpp": "0424325d67bf7453128fea8376a95887681eaad35a00a0e981247aeb9181fd8b",
     "src/runtimes/cpu/FiniteCheckDispatch.hpp": "12d1261d7249c06cb0382b641e1cc4298b6720e50f4edbdc569d54a7d21b2aa6",
-    "scripts/benchmarks/benchmark_whole_model.cpp": "5fc80c7ced2d6f41dd4a6a75ee4029f9690ec6a0f8d13d1d6bac59270fad0f2d",
+    "scripts/cpp/benchmarks/benchmark_whole_model.cpp": "5fc80c7ced2d6f41dd4a6a75ee4029f9690ec6a0f8d13d1d6bac59270fad0f2d",
     "Tests/test_attention_calibration.cpp": "774eeaa5d22e4043a8f00e8c3490565ea8db3f509f41b793807cd5397e73fad6",
     "Tests/test_runtime_finite_dispatch.cpp": "e63794ffdd9ff76e29b5acc558293a13f6fd81058035e9630238164090279581",
     "CMakeLists.txt": "eb63130b0091fa73020f0c4997a9fa266f9f2ed2e1fd86c33a2ed289a7e0c774",

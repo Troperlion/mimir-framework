@@ -7,16 +7,14 @@ ResNetModel::ResNetModel() {
     setHasEncoder(false);
 }
 
-void ResNetModel::buildFromConfig(const Config& cfg) {
+void ResNetModel::buildFromConfig(const Config &cfg) {
     cfg_ = cfg;
     buildInto(*this, cfg_);
 }
 
-static inline int conv_out(int in, int k, int s, int p) {
-    return (in + 2 * p - k) / s + 1;
-}
+static inline int conv_out(int in, int k, int s, int p) { return (in + 2 * p - k) / s + 1; }
 
-void ResNetModel::buildInto(Model& model, const Config& cfg) {
+void ResNetModel::buildInto(Model &model, const Config &cfg) {
     model.getMutableLayers().clear();
     model.setModelName("ResNetModel");
     model.modelConfig["type"] = "resnet";
@@ -38,23 +36,17 @@ void ResNetModel::buildInto(Model& model, const Config& cfg) {
     model.modelConfig["output_dim"] = num_classes;
 
     model.push("resnet/raw_in", "Identity", 0);
-    if (auto* L = model.getLayerByName("resnet/raw_in")) {
+    if (auto *L = model.getLayerByName("resnet/raw_in")) {
         L->inputs = {"__input__"};
         L->output = "resnet/in";
     }
 
-    auto add_conv = [&](const std::string& name,
-                        const std::string& in,
-                        const std::string& out,
-                        int in_c,
-                        int out_c,
-                        int in_h,
-                        int in_w,
-                        int k,
-                        int s,
-                        int p) {
-        model.push(name, "Conv2d", static_cast<size_t>(out_c) * static_cast<size_t>(in_c) * static_cast<size_t>(k) * static_cast<size_t>(k));
-        if (auto* L = model.getLayerByName(name)) {
+    auto add_conv = [&](const std::string &name, const std::string &in, const std::string &out,
+                        int in_c, int out_c, int in_h, int in_w, int k, int s, int p) {
+        model.push(name, "Conv2d",
+                   static_cast<size_t>(out_c) * static_cast<size_t>(in_c) * static_cast<size_t>(k) *
+                       static_cast<size_t>(k));
+        if (auto *L = model.getLayerByName(name)) {
             L->inputs = {in};
             L->output = out;
             L->in_channels = in_c;
@@ -68,21 +60,16 @@ void ResNetModel::buildInto(Model& model, const Config& cfg) {
         }
     };
 
-    auto add_relu = [&](const std::string& name, const std::string& in, const std::string& out) {
+    auto add_relu = [&](const std::string &name, const std::string &in, const std::string &out) {
         model.push(name, "ReLU", 0);
-        if (auto* L = model.getLayerByName(name)) {
+        if (auto *L = model.getLayerByName(name)) {
             L->inputs = {in};
             L->output = out;
         }
     };
 
-    auto add_resblock = [&](const std::string& prefix,
-                            const std::string& in,
-                            int in_c,
-                            int out_c,
-                            int& cur_h,
-                            int& cur_w,
-                            int stride) -> std::string {
+    auto add_resblock = [&](const std::string &prefix, const std::string &in, int in_c, int out_c,
+                            int &cur_h, int &cur_w, int stride) -> std::string {
         const int k = 3;
         const int p = 1;
         const int s1 = stride;
@@ -92,16 +79,18 @@ void ResNetModel::buildInto(Model& model, const Config& cfg) {
         add_conv(prefix + "/conv1", in, prefix + "/c1", in_c, out_c, cur_h, cur_w, k, s1, p);
         add_relu(prefix + "/relu1", prefix + "/c1", prefix + "/c1_act");
 
-        add_conv(prefix + "/conv2", prefix + "/c1_act", prefix + "/c2", out_c, out_c, h1, w1, k, 1, p);
+        add_conv(prefix + "/conv2", prefix + "/c1_act", prefix + "/c2", out_c, out_c, h1, w1, k, 1,
+                 p);
 
         std::string skip = in;
         if (stride != 1 || in_c != out_c) {
-            add_conv(prefix + "/skip", in, prefix + "/skip_y", in_c, out_c, cur_h, cur_w, 1, stride, 0);
+            add_conv(prefix + "/skip", in, prefix + "/skip_y", in_c, out_c, cur_h, cur_w, 1, stride,
+                     0);
             skip = prefix + "/skip_y";
         }
 
         model.push(prefix + "/add", "Add", 0);
-        if (auto* A = model.getLayerByName(prefix + "/add")) {
+        if (auto *A = model.getLayerByName(prefix + "/add")) {
             A->inputs = {prefix + "/c2", skip};
             A->output = prefix + "/sum";
         }
@@ -134,7 +123,8 @@ void ResNetModel::buildInto(Model& model, const Config& cfg) {
     auto stage = [&](int si, int blocks, int out_c, int first_stride) {
         for (int bi = 0; bi < blocks; ++bi) {
             const int s = (bi == 0) ? first_stride : 1;
-            x = add_resblock("resnet/s" + std::to_string(si) + "/b" + std::to_string(bi + 1), x, cur_c, out_c, cur_h, cur_w, s);
+            x = add_resblock("resnet/s" + std::to_string(si) + "/b" + std::to_string(bi + 1), x,
+                             cur_c, out_c, cur_h, cur_w, s);
             cur_c = out_c;
         }
     };
@@ -146,7 +136,7 @@ void ResNetModel::buildInto(Model& model, const Config& cfg) {
 
     // Global average pool -> [cur_c]
     model.push("resnet/gap", "GlobalAvgPool2d", 0);
-    if (auto* L = model.getLayerByName("resnet/gap")) {
+    if (auto *L = model.getLayerByName("resnet/gap")) {
         L->inputs = {x};
         L->output = "resnet/gap_y";
         L->in_channels = cur_c;
@@ -154,8 +144,10 @@ void ResNetModel::buildInto(Model& model, const Config& cfg) {
         L->input_width = cur_w;
     }
 
-    model.push("resnet/head", "Linear", static_cast<size_t>(cur_c) * static_cast<size_t>(num_classes) + static_cast<size_t>(num_classes));
-    if (auto* L = model.getLayerByName("resnet/head")) {
+    model.push("resnet/head", "Linear",
+               static_cast<size_t>(cur_c) * static_cast<size_t>(num_classes) +
+                   static_cast<size_t>(num_classes));
+    if (auto *L = model.getLayerByName("resnet/head")) {
         L->inputs = {"resnet/gap_y"};
         L->output = "x";
         L->in_features = cur_c;

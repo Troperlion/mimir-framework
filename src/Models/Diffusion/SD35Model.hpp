@@ -14,7 +14,7 @@
 // - modulation AdaLN / gating, etc.
 
 class SD35Model : public Model {
-public:
+  public:
     struct Config {
         // Squelette léger mais exécutable (pas un vrai SD3.5 complet).
         // false = construire un petit backbone attention+mlp.
@@ -35,11 +35,11 @@ public:
 
     SD35Model();
 
-    void buildFromConfig(const Config& cfg);
-    const Config& getConfig() const { return cfg_; }
+    void buildFromConfig(const Config &cfg);
+    const Config &getConfig() const { return cfg_; }
 
-    static void buildInto(Model& model, const Config& cfg);
+    static void buildInto(Model &model, const Config &cfg);
 
-private:
+  private:
     Config cfg_;
 };

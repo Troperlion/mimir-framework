@@ -36,6 +36,7 @@ jobs:
         run: |
           python3 - <<'PYEOF'
           import os, re, shutil, subprocess, sys, pathlib
+          from urllib.parse import quote, unquote, urlsplit
 
           REPO         = os.environ["REPO"]
           GITHUB_TOKEN = os.environ["GITHUB_TOKEN"]
@@ -122,99 +123,45 @@ jobs:
               shutil.copy2(src, dst)
 
           def fix_links(content: str, rel_doc_path: pathlib.PurePosixPath) -> str:
-              """
-              Rewrite markdown links so they point to wiki page names.
-                - Relative .md links → wiki page name (no extension)
-                - src/ links         → absolute GitHub source URL
-                - External / anchor  → untouched
-              """
-              base_dir = rel_doc_path.parent
+              """Resolve docs pages and repository files before flattening the wiki."""
+              docs_root = DOCS_ROOT.resolve()
+              repo_root = docs_root.parent
 
               def replace(m):
-                  bang = m.group(1) or ""
-                  text = m.group(2)
-                  link = m.group(3)
-
-                  # Leave anchors, external URLs, image extensions intact
-                  if (link.startswith("#")
-                          or link.startswith("http://")
-                          or link.startswith("https://")):
+                  bang, text, link = m.group(1) or "", m.group(2), m.group(3)
+                  parsed = urlsplit(link)
+                  if (not parsed.path or parsed.scheme or parsed.netloc
+                          or pathlib.PurePosixPath(parsed.path).is_absolute()):
                       return m.group(0)
 
-                  if bang == "!":
-                      asset_rel = resolve_docs_asset(link, rel_doc_path)
-                      if asset_rel is not None:
-                          copy_asset(asset_rel)
-                          return f"![{text}]({asset_rel.as_posix()})"
-                      return m.group(0)
-
-                  # Separate path from optional #anchor fragment
-                  anchor = ""
-                  if "#" in link:
-                      link, anchor = link.split("#", 1)
-                      anchor = "#" + anchor
-
-                  if not link:          # pure anchor like [text](#section)
-                      return m.group(0)
-
-                  path_obj = pathlib.PurePosixPath(link)
-
-                  # Source-code links (relative paths ending outside docs/)
-                  resolved = (base_dir / path_obj).as_posix()
-                  # Normalise /../ etc.
                   try:
-                      norm = pathlib.PurePosixPath(
-                          pathlib.Path("/dummy/" + resolved).resolve().relative_to("/dummy")
-                      )
+                      candidate = (docs_root / rel_doc_path.parent / unquote(parsed.path)).resolve()
+                      repo_rel = candidate.relative_to(repo_root)
                   except (ValueError, RuntimeError):
-                      # Le chemin remonte au-dessus de docs/ (ex: ../src/ depuis 00-INDEX.md).
-                      # On tente de résoudre depuis la racine du dépôt.
-                      try:
-                          repo_norm = pathlib.PurePosixPath(
-                              pathlib.Path("/repo/docs/" + base_dir.as_posix() + "/" + path_obj.as_posix())
-                              .resolve()
-                              .relative_to("/repo")
-                          )
-                          repo_s = repo_norm.as_posix()
-                          if (repo_s.startswith("src/")
-                                  or repo_s.startswith("scripts/")
-                                  or repo_s.startswith("Tests/")):
-                              gh_url = f"https://github.com/{REPO}/blob/{BRANCH}/{repo_s}"
-                              return f"[{text}]({gh_url}{anchor})"
-                      except (ValueError, RuntimeError):
-                          pass
+                      # Never turn paths above the checkout into repository URLs.
                       return m.group(0)
 
-                  norm_s = norm.as_posix()
+                  suffix = ("?" + parsed.query if parsed.query else "")
+                  suffix += ("#" + parsed.fragment if parsed.fragment else "")
+                  try:
+                      docs_rel = pathlib.PurePosixPath(candidate.relative_to(docs_root).as_posix())
+                  except ValueError:
+                      docs_rel = None
 
-                  # If the resolved path starts with "docs/" → wiki link
-                  if norm_s.startswith("docs/"):
-                      inner = pathlib.PurePosixPath(norm_s[len("docs/"):])
-                      page  = wiki_page_name(inner)
-                      return f"[{text}]({page}{anchor})"
+                  if docs_rel is not None and not bang and candidate.suffix.lower() == ".md":
+                      return f"[{text}]({wiki_page_name(docs_rel)}{suffix})"
+                  if docs_rel is not None and bang:
+                      copy_asset(docs_rel)
+                      return f"![{text}]({quote(docs_rel.as_posix(), safe='/')}{suffix})"
 
-                  # If the link is a plain relative path without docs/ prefix
-                  # but ends in .md, check if it's relative to current section
-                  if path_obj.suffix == ".md":
-                      # Try to resolve relative to this file's dir inside docs
-                      candidate = (DOCS_ROOT / base_dir / path_obj).resolve()
-                      try:
-                          inner = pathlib.PurePosixPath(
-                              candidate.relative_to(DOCS_ROOT.resolve())
-                          )
-                          page = wiki_page_name(inner)
-                          return f"[{text}]({page}{anchor})"
-                      except ValueError:
-                          pass
-
-                  # Source code references (src/, scripts/, etc.) → absolute GitHub URL
-                  if (norm_s.startswith("src/")
-                          or norm_s.startswith("scripts/")
-                          or norm_s.startswith("Tests/")):
-                      gh_url = f"https://github.com/{REPO}/blob/{BRANCH}/{norm_s}"
-                      return f"[{text}]({gh_url}{anchor})"
-
-                  return m.group(0)
+                  repo_path = quote(repo_rel.as_posix(), safe="/")
+                  branch = quote(BRANCH, safe="")
+                  if bang:
+                      target = f"https://raw.githubusercontent.com/{REPO}/{branch}/{repo_path}"
+                  else:
+                      kind = "tree" if candidate.is_dir() else "blob"
+                      target = f"https://github.com/{REPO}/{kind}/{branch}/{repo_path}"
+                  return f"{bang}[{text}]({target}{suffix})"
 
               return re.sub(r"(!?)\[([^\]]+)\]\(([^)]*)\)", replace, content)
 

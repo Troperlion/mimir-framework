@@ -107,7 +107,7 @@ Après recompilation, sur le GPU AMD de cette machine :
 ```sh
 RUSTICL_ENABLE=radeonsi \
 VK_DRIVER_FILES=/usr/share/vulkan/icd.d/radeon_icd.json \
-OMP_NUM_THREADS=10 python3 scripts/tests/test_backend_latency.py \
+OMP_NUM_THREADS=10 python3 scripts/python/tests/test_backend_latency.py \
   --baseline /tmp/mimir-backends-before --repeats 7 \
   --backends CPU OPENCL VULKAN CUDA ROCM --output /tmp/mimir-backends.json
 ./build/Tests/RuntimeBench.GradientCommit

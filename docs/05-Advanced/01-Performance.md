@@ -380,7 +380,7 @@ activée garde ses choix mesurés. Le champ de configuration du modèle
 `vae_cpu_parallel_matmul=false` permet de comparer au chemin de référence.
 Aucun changement de commande d'entraînement n'est nécessaire.
 
-`scripts/tests/test_vae_cpu_parallel.py` exécute les scripts officiels avec
+`scripts/python/tests/test_vae_cpu_parallel.py` exécute les scripts officiels avec
 `OMP_NUM_THREADS=10`, compare exactement les poids et états d'optimiseur, puis
 rapporte les médianes de trois répétitions en alternant l'ordre des variantes.
 `MIMIR_VAE_BENCH_LARGE=1` sélectionne le cas plus large ;

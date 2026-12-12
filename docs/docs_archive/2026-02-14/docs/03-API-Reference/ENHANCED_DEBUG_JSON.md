@@ -348,7 +348,7 @@ bool success = dumper.save_enhanced(
 ## Références
 
 - [SAVE_LOAD.md](SAVE_LOAD.md) : API de sérialisation générale
-- [test_enhanced_minimal.lua](../../scripts/tests/test_enhanced_minimal.lua) : Test complet
+- [test_enhanced_minimal.lua](../../scripts/lua/tests/test_enhanced_minimal.lua) : Test complet
 - [DebugJsonDump.hpp](../../src/Serialization/DebugJsonDump.hpp) : Implémentation C++
 
 ## Changelog

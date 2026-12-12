@@ -122,7 +122,7 @@ RELEASE_NOTES_2.1.0.md       # Notes v2.1.0
 ### Je veux créer mon premier modèle
 1. Lire [README.md](README.md#-quickstart)
 2. Suivre [docs/01-Getting-Started/01-Quick-Start.md](docs/01-Getting-Started/01-Quick-Start.md)
-3. Utiliser le template [scripts/templates/template_new_model.lua](scripts/templates/template_new_model.lua)
+3. Utiliser le template [scripts/lua/templates/template_new_model.lua](scripts/lua/templates/template_new_model.lua)
 
 ### Je veux comprendre l'architecture du framework
 1. Lire [TECHNICAL_STATUS.md](TECHNICAL_STATUS.md)
@@ -161,9 +161,9 @@ make test                           # Build et tests
 make clean                          # Nettoyage
 
 # Vérifications
-./scripts/quick_check.sh            # Vérification rapide
-./scripts/check_ready_for_strict.sh # Vérif pré-migration
-./scripts/generate_op_coverage.sh   # Génération coverage
+./scripts/bash/quick_check.sh            # Vérification rapide
+./scripts/bash/check_ready_for_strict.sh # Vérif pré-migration
+./scripts/bash/generate_op_coverage.sh   # Génération coverage
 
 # Exemples et démos
 ./bin/mimir --demo transformer      # Démo Transformer
@@ -172,7 +172,7 @@ make clean                          # Nettoyage
 
 ### Templates
 ```
-scripts/templates/
+scripts/lua/templates/
 ├── template_new_model.lua          # Template modèle de base
 ├── template_training_loop.lua      # Template boucle entraînement
 └── template_architecture.lua       # Template architecture custom
@@ -212,7 +212,7 @@ Commencez par [README.md](README.md), puis suivez [docs/01-Getting-Started/01-Qu
 Utilisez le nouveau système de sérialisation. Voir [docs/SAVE_LOAD.md](docs/SAVE_LOAD.md).
 
 ### Où sont les exemples ?
-Dans `scripts/examples/` et `scripts/demos/`. Utilisez les templates dans `scripts/templates/`.
+Dans `scripts/lua/examples/`. Utilisez les templates dans `scripts/lua/templates/`.
 
 ### Comment migrer du code legacy ?
 Consultez [LEGACY_CLEANUP_COMPLETE.md](LEGACY_CLEANUP_COMPLETE.md) pour les fonctions obsolètes et leurs remplacements.

@@ -188,7 +188,7 @@ Une fois le CSV `/tmp/mimir_tutoriels/metrics.csv` réellement produit par le ru
 causal du tutoriel 12 auquel ces options ont été ajoutées :
 
 ```bash
-./run_mimir.sh --lua scripts/tools/show-graph.lua \
+./run_mimir.sh --lua scripts/lua/tools/show-graph.lua \
   --csv /tmp/mimir_tutoriels/metrics.csv \
   --checkpoint /tmp/mimir_tutoriels/causal/final --strict-context \
   --out /tmp/mimir_tutoriels/rapport.html \

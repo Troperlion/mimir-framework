@@ -18,13 +18,13 @@ void close(float actual, float expected) {
         throw std::runtime_error("External Mimir model differs from its scalar reference");
 }
 
-void build(Model& model) {
+void build(Model &model) {
     model.setModelName("external-library-consumer");
     model.setHasTokenizer(false);
     model.setHasEncoder(false);
     model.modelConfig = {{"type", "library-test"}, {"input_dim", 2}, {"output_dim", 1}};
     model.push("projection", "Linear", 3);
-    auto& layer = model.getMutableLayers().back();
+    auto &layer = model.getMutableLayers().back();
     layer.inputs = {"__input__"};
     layer.output = "x";
     layer.in_features = 2;
@@ -36,9 +36,10 @@ void build(Model& model) {
 }
 
 struct TemporaryDirectory {
-    std::filesystem::path path = std::filesystem::temp_directory_path() /
-        ("mimir-library-model-" + std::to_string(
-            std::chrono::steady_clock::now().time_since_epoch().count()));
+    std::filesystem::path path =
+        std::filesystem::temp_directory_path() /
+        ("mimir-library-model-" +
+         std::to_string(std::chrono::steady_clock::now().time_since_epoch().count()));
     ~TemporaryDirectory() {
         std::error_code ignored;
         std::filesystem::remove_all(path, ignored);
@@ -73,7 +74,7 @@ int main() {
         close(output[0], 2.5f); // 2*3 - 1*4 + .5
 
         model.backwardPass(std::vector<float>{output[0] - 1.f});
-        const auto& layer = model.getLayers().front();
+        const auto &layer = model.getLayers().front();
         if (layer.grad_weights.size() != 3)
             throw std::runtime_error("Wrong external model gradient shape");
         close(layer.grad_weights[0], 4.5f);
@@ -109,7 +110,7 @@ int main() {
         close(restored.forwardPass(input, false).at(0), trained);
         std::cout << "MIMIR_LIBRARY_CONSUMER_OK forward gradients Adam safetensors logger\n";
         return 0;
-    } catch (const std::exception& error) {
+    } catch (const std::exception &error) {
         std::cerr << error.what() << '\n';
         return 1;
     }

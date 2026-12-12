@@ -9,7 +9,12 @@ int main() {
     // Use a lightweight architecture for unit tests.
     json full = {
         {"architecture", "basic_mlp"},
-        {"basic_mlp", {{"input_dim", 2}, {"hidden_dim", 4}, {"output_dim", 1}, {"hidden_layers", 1}, {"dropout", 0.0}}},
+        {"basic_mlp",
+         {{"input_dim", 2},
+          {"hidden_dim", 4},
+          {"output_dim", 1},
+          {"hidden_layers", 1},
+          {"dropout", 0.0}}},
         {"tokenizer", {{"max_vocab", 128}, {"max_sequence_length", 16}}},
         {"encoder", {{"embedding_dim", 32}, {"use_positional_encoding", true}}},
         {"training", {{"optimizer", "adamw"}, {"learning_rate", 1e-3}}},
@@ -33,8 +38,10 @@ int main() {
     TASSERT_TRUE(m->modelConfig.contains("training") && m->modelConfig["training"].is_object());
 
     // Flattened overrides still present at root (derived from basic_mlp section).
-    TASSERT_TRUE(m->modelConfig.contains("input_dim") && m->modelConfig["input_dim"].get<int>() == 2);
-    TASSERT_TRUE(m->modelConfig.contains("hidden_dim") && m->modelConfig["hidden_dim"].get<int>() == 4);
+    TASSERT_TRUE(m->modelConfig.contains("input_dim") &&
+                 m->modelConfig["input_dim"].get<int>() == 2);
+    TASSERT_TRUE(m->modelConfig.contains("hidden_dim") &&
+                 m->modelConfig["hidden_dim"].get<int>() == 4);
 
     return 0;
 }

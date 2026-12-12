@@ -6,24 +6,23 @@
 #include <unordered_map>
 #include <vector>
 
-static float first_weight_value(const Model& m) {
-    for (const auto& L : m.getLayers()) {
+static float first_weight_value(const Model &m) {
+    for (const auto &L : m.getLayers()) {
         if (L.weight_block && L.weight_block->getSize() > 0) {
-            const float* p = L.weight_block->getData();
-            if (p) return p[0];
+            const float *p = L.weight_block->getData();
+            if (p)
+                return p[0];
         }
     }
     return 0.0f;
 }
 
 int main() {
-    json cfg = {
-        {"input_dim", 4},
-        {"hidden_dim", 8},
-        {"output_dim", 2},
-        {"hidden_layers", 1},
-        {"dropout", 0.0}
-    };
+    json cfg = {{"input_dim", 4},
+                {"hidden_dim", 8},
+                {"output_dim", 2},
+                {"hidden_layers", 1},
+                {"dropout", 0.0}};
 
     auto model = ModelArchitectures::create("basic_mlp", cfg);
     TASSERT_TRUE(model != nullptr);
@@ -59,7 +58,7 @@ int main() {
     bool threw = false;
     try {
         (void)model->trainStep(request);
-    } catch (const std::exception&) {
+    } catch (const std::exception &) {
         threw = true;
     }
     TASSERT_TRUE(threw);

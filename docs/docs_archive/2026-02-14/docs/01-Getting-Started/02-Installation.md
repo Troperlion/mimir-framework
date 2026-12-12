@@ -488,10 +488,10 @@ sudo cp -r docs/* /usr/local/share/doc/mimir/
 
 # Installer scripts exemples
 sudo mkdir -p /usr/local/share/mimir/scripts
-sudo cp scripts/*.lua /usr/local/share/mimir/scripts/
+sudo cp scripts/lua/*.lua /usr/local/share/mimir/scripts/
 
 # Utilisation
-mimir --script /usr/local/share/mimir/scripts/example_encoder.lua
+mimir --script /usr/local/share/mimir/scripts/lua/example_encoder.lua
 ```
 
 ---

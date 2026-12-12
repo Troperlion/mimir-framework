@@ -334,7 +334,7 @@ Exemple rapide:
 ```bash
 export MIMIR_ACCEL_VERBOSE=1
 export MIMIR_RUNTIME_TRACE=1
-./run_mimir.sh --lua scripts/benchmarks/benchmark.lua
+./run_mimir.sh --lua scripts/lua/benchmarks/benchmark.lua
 ```
 
 ## 5) Bridge scripting (injectées par Mímir)
@@ -419,7 +419,7 @@ Ces variables ne pilotent pas le runtime C++ directement; elles servent de param
 - `MIMIR_NMS_CLASS_AGNOSTIC`
 
 Les variables `MIMIR_NMS_*` pilotent
-`scripts/benchmarks/benchmark_nms.lua`. Ce benchmark fabrique ses boîtes en
+`scripts/lua/benchmarks/benchmark_nms.lua`. Ce benchmark fabrique ses boîtes en
 mémoire et ne lit aucun dataset.
 
 ### Variables tokenizer / SafeTensors externe

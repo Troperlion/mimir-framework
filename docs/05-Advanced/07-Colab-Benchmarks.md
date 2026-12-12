@@ -25,7 +25,7 @@ effectivement chargé avant de reprendre une ancienne session.
 `SOURCE_MODE="embedded"` extrait l’instantané dans un dossier dédié. Le mode
 `checkout` est une option explicite ; il peut pointer sur une branche distante
 plus ancienne que les sources embarquées. Le générateur de maintenance est
-`scripts/colab/embed_sources.py`. Il synchronise les archives et le helper du
+`scripts/python/colab/embed_sources.py`. Il synchronise les archives et le helper du
 microbenchmark, sans régénérer les kernels du core.
 
 Pour un benchmark CUDA, le notebook impose `GPU_VULKAN=False`,
@@ -42,7 +42,7 @@ uniquement la cellule de mesure avec cet ancien binaire ne suffit pas.
 Pour actualiser uniquement le benchmark depuis les sources locales :
 
 ```bash
-python3 -c "from scripts.colab.embed_sources import main; main(notebooks=('Colab-bench-multi-framework.ipynb',))"
+python3 -c "from scripts.python.colab.embed_sources import main; main(notebooks=('Colab-bench-multi-framework.ipynb',))"
 ```
 
 Cet appel conserve les sorties des cellules et laisse le notebook de validation
@@ -54,9 +54,9 @@ ne garantit pas que ces dépendances sont embarquées.
 
 Le benchmark réel utilise le même MLP FP32 `784 → 128 → ReLU → 10`, avec
 paramètres persistants, pour Mímir, PyTorch, TensorFlow/Keras et JAX. Le
-[générateur des cellules](../../scripts/colab/add_real_benchmark.py), le
-[runner natif](../../scripts/benchmarks/colab_real_model.cpp) et les
-[adaptateurs concurrents](../../scripts/benchmarks/colab_real_worker.py)
+[générateur des cellules](../../scripts/python/colab/add_real_benchmark.py), le
+[runner natif](../../scripts/cpp/benchmarks/colab_real_model.cpp) et les
+[adaptateurs concurrents](../../scripts/python/benchmarks/colab_real_worker.py)
 partagent le protocole suivant :
 
 | Facteur | Valeurs |
@@ -89,7 +89,7 @@ chemin CE natif appelle la perte/gradient CE, le forward/backward du modèle et
 Ce cas de classification à dix classes ne constitue pas un benchmark de
 VAEText ni une modification du contrat pixel de `Model::trainStep`.
 
-Les [équations communes](../../scripts/benchmarks/colab_real_math.py) suivent
+Les [équations communes](../../scripts/python/benchmarks/colab_real_math.py) suivent
 les variantes des optimiseurs Mímir. En particulier, Adafactor utilise un
 second moment **non factorisé**, le clipping RMS, l'échelle des paramètres et
 le pas relatif configurés ; les réductions Adafactor/LAMB regroupent poids et
@@ -108,7 +108,7 @@ conserver avec ses résultats.
 
 ### Vérification avant mesure et statut de qualité
 
-La [suite](../../scripts/benchmarks/colab_real_suite.py) construit une référence
+La [suite](../../scripts/python/benchmarks/colab_real_suite.py) construit une référence
 NumPy FP64 indépendante du core natif, à partir des entrées prétraitées FP32.
 Elle vérifie prédiction, perte et sondes de paramètres du premier pas, puis
 les pertes et sondes de `REAL_VERIFICATION_STEPS` mises à jour successives sur
@@ -135,14 +135,14 @@ séparent les pertes : un échec sur MAE ne supprime pas une mesure valide sur
 CE. Un classement global exige la couverture complète demandée et au moins
 deux concurrents complets ; un cas incomplet n'est jamais une latence nulle.
 
-Les tests [de matrice](../../scripts/tests/test_colab_loss_matrix.py) vérifient
+Les tests [de matrice](../../scripts/python/tests/test_colab_loss_matrix.py) vérifient
 63/15 paires et la synchronisation des cellules ; les tests
-[mathématiques](../../scripts/tests/test_colab_real_math.py) contrôlent les
+[mathématiques](../../scripts/python/tests/test_colab_real_math.py) contrôlent les
 dérivées par différences finies, CE et les bornes BCE.
-[OptimizerAdapters](../../scripts/tests/test_colab_optimizer_adapters.py)
+[OptimizerAdapters](../../scripts/python/tests/test_colab_optimizer_adapters.py)
 compare huit updates des 63 paires sur chaque framework CPU installé, puis le
 reset des états. Le test
-[natif optionnel](../../scripts/tests/test_colab_native_losses.py) exige
+[natif optionnel](../../scripts/python/tests/test_colab_native_losses.py) exige
 `MIMIR_COLAB_REAL_BINARY` et vérifie séparément ces paires dans le moteur Mímir.
 Une dépendance manquante ou un test ignoré ne prouve pas sa parité. Ces tests
 CPU ne mesurent ni le débit ni la convergence CUDA/TPU ; toute nouvelle
@@ -209,7 +209,7 @@ sur les CPU des VM CUDA. En cas d'échec de l'inventaire, la cellule affiche
 le statut, le code retour, le chemin du journal et sa fin, et conserve ces
 informations dans `hardware/hardware.json`.
 
-Le helper `scripts/benchmarks/colab_hardware.py` prépare aussi des diagnostics
+Le helper `scripts/python/benchmarks/colab_hardware.py` prépare aussi des diagnostics
 Mímir seuls : SHA-256, GEMV/GEMM de précision réduite, poids INT4 explicites et
 mixers hybrides. `RUN_CPU_ACCEL_BENCH` active cette section et
 `CPU_ACCEL_PROFILE='quick'` ou `'standard'` choisit son budget. Ces mesures sont
@@ -303,7 +303,7 @@ La mesure remontée par le worker est aussi conservée pour diagnostic.
 Le benchmark MNIST utilise les API de modèle complètes, des poids persistants,
 une référence indépendante sur plusieurs mises à jour, un jeu de test séparé
 et un seuil de qualité. Ses limites de temps et RSS+swap concernent l’arbre des processus
-et sont contrôlées par `scripts/benchmarks/colab_real_suite.py`. Les métriques,
+et sont contrôlées par `scripts/python/benchmarks/colab_real_suite.py`. Les métriques,
 le score et les profils MNIST restent séparés de ceux des microbenchmarks.
 
 ## Éviter les cellules et sources décalées
@@ -482,7 +482,7 @@ Ces contrôles simulent le routage et ne reproduisent pas le crash sur GPU NVIDI
 Depuis la racine, avec NumPy et pandas dans l’interpréteur choisi :
 
 ```bash
-python3 -m unittest discover -s scripts/tests -p 'test_colab_*.py'
+python3 -m unittest discover -s scripts/python/tests -p 'test_colab_*.py'
 ```
 
 Cette suite a été exécutée localement avec ces dépendances. Sans elles, certains

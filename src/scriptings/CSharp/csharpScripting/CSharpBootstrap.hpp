@@ -1,7 +1,7 @@
 #pragma once
 
 // Synchronous JSON client for the shared native bridge. Uses only .NET SDK APIs.
-inline constexpr const char* kMimirCSharpClient = R"CS(
+inline constexpr const char *kMimirCSharpClient = R"CS(
 public sealed class MimirObject : DynamicObject, IDictionary<string, object> {
     private readonly Dictionary<string, object> values = new Dictionary<string, object>();
     public object this[string key] { get => values[key]; set => values[key] = value; }

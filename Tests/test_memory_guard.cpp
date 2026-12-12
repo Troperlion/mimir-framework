@@ -8,7 +8,7 @@
 #include <vector>
 
 int main() {
-    auto& g = MemoryGuard::instance();
+    auto &g = MemoryGuard::instance();
     g.reset();
     g.setLimit(100);
 
@@ -33,7 +33,7 @@ int main() {
     TASSERT_TRUE(!g.requestAllocation(1, "block"));
     g.blockAllocations(false);
 
-    auto& dataset_memory = DatasetMemoryManager::instance();
+    auto &dataset_memory = DatasetMemoryManager::instance();
     const size_t dataset_baseline = dataset_memory.getCurrentRAM();
     DatasetItem item;
     item.name = "sample";

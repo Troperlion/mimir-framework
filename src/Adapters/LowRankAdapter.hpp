@@ -19,11 +19,11 @@ struct LowRankAdapter {
     std::vector<float> base, a, b, magnitude;
     std::vector<float> grad_a, grad_b, grad_magnitude;
 
-    void compose(float* packed) const;
-    void differentiate(const float* packed_gradient);
+    void compose(float *packed) const;
+    void differentiate(const float *packed_gradient);
 };
 
 // Includes every original parameter, including unadapted layers and biases.
-std::string baseFingerprint(const Model& model);
+std::string baseFingerprint(const Model &model);
 
 } // namespace Mimir::Adapters

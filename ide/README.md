@@ -69,12 +69,12 @@ Aucun plugin ni serveur de langage n’est installé automatiquement.
 Les configurations partagent les mêmes outils, également utilisables en terminal :
 
 ```sh
-python3 scripts/tools/ide_tool.py build
-python3 scripts/tools/ide_tool.py check-api
-python3 scripts/tools/ide_tool.py generate-api
-python3 scripts/tools/ide_tool.py annotor
-python3 scripts/tools/ide_tool.py package-vscode
-python3 scripts/tools/ide_tool.py install-vscode
+python3 scripts/python/tools/ide_tool.py build
+python3 scripts/python/tools/ide_tool.py check-api
+python3 scripts/python/tools/ide_tool.py generate-api
+python3 scripts/python/tools/ide_tool.py annotor
+python3 scripts/python/tools/ide_tool.py package-vscode
+python3 scripts/python/tools/ide_tool.py install-vscode
 ```
 
 La génération/vérification utilise le binaire natif compilé (cache CMake puis
@@ -83,6 +83,49 @@ La génération/vérification utilise le binaire natif compilé (cache CMake pui
 L’empaquetage des extensions MPK et Annotor fonctionne hors ligne. Leur
 installation ne se produit que lorsque `install-vscode` est lancé explicitement.
 Les icônes restent configurables séparément dans `vscode-mimir-icons/`.
+
+## Formater le C/C++ avec Prettier
+
+Le projet utilise **Prettier - Code formatter** (`esbenp.prettier-vscode`) pour
+le C/C++. Comme Prettier ne fournit pas de parseur C/C++ natif,
+[l'adaptateur local](../scripts/js/tools/prettier-plugin-cpp.cjs) délègue ces
+fichiers à `clang-format`. La même configuration est utilisée dans VS Code
+et en ligne de commande.
+
+Depuis la racine du dépôt, installer la version verrouillée de Prettier :
+
+```sh
+npm ci
+./config.sh --ide-only --ide vscode
+npm run format:cpp
+npm run format:cpp:check
+npm run test:format:cpp
+```
+
+Les presets activent Prettier et le formatage à la sauvegarde pour les langages
+`c` et `cpp`. Le générateur conserve les choix personnels déjà définis : si un
+autre formateur est sélectionné localement, choisir **Prettier - Code formatter**
+dans « Format Document With… » pour ces langages. L'extension découvre
+[le plugin déclaré dans la configuration](../.prettierrc.json) et utilise
+`./node_modules/prettier`.
+
+L'adaptateur cherche `clang-format` dans `PATH`, les commandes versionnées de
+14 à 23, puis le binaire fourni par l'extension Microsoft C/C++ installée.
+`CLANG_FORMAT` ou l'option Prettier `clangFormatExecutable` permettent de choisir
+explicitement l'exécutable. Aucun chemin propre à une machine n'est enregistré
+dans les presets. Le résultat dépend de la version de `clang-format` ; le
+formatage initial a été réalisé avec la version 23.1.1.
+
+Le [style C/C++](../.clang-format) impose quatre espaces et une limite de
+100 colonnes. Il conserve l'ordre des inclusions, le contenu des chaînes et les
+commentaires. La commande CLI sélectionne les sources du projet et exclut les
+données, checkpoints, bibliothèques tierces et produits de compilation selon
+[les exclusions Prettier](../.prettierignore). Pour cibler un fichier :
+
+```sh
+npm run format:cpp -- src/Model.cpp
+npm run format:cpp:check -- src/Model.cpp
+```
 
 ## Installer dans un éditeur
 
@@ -145,9 +188,9 @@ dépendance. L'exemple contenant son module local s'exécute aussi directement :
 Depuis la racine, avec un binaire à jour :
 
 ```sh
-python3 scripts/tools/generate_ide_helpers.py
-python3 scripts/tools/generate_ide_helpers.py --check
-bash scripts/tools/verify_api_sync.sh
+python3 scripts/python/tools/generate_ide_helpers.py
+python3 scripts/python/tools/generate_ide_helpers.py --check
+bash scripts/bash/tools/verify_api_sync.sh
 cargo check --offline --all-targets --manifest-path ide/rust/Cargo.toml
 dotnet build ide/csharp/Mimir.csproj --configfile ide/csharp/NuGet.Config
 ```

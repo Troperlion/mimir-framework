@@ -5,10 +5,10 @@
 #include <unordered_map>
 #include <vector>
 
-static void fill_embedding_weights(Layer& layer) {
+static void fill_embedding_weights(Layer &layer) {
     const int vocab = layer.vocab_size;
     const int dim = layer.embed_dim;
-    float* w = layer.getWeights();
+    float *w = layer.getWeights();
     for (int id = 0; id < vocab; ++id) {
         for (int d = 0; d < dim; ++d) {
             w[static_cast<size_t>(id) * static_cast<size_t>(dim) + static_cast<size_t>(d)] =
@@ -25,7 +25,7 @@ int main() {
 
     // One Embedding layer consuming int ids via forwardPassNamed(int_inputs).
     m.push("emb", "Embedding", static_cast<size_t>(vocab * dim));
-    auto& L = m.getMutableLayers().back();
+    auto &L = m.getMutableLayers().back();
     L.vocab_size = vocab;
     L.embed_dim = dim;
     L.padding_idx = 0;

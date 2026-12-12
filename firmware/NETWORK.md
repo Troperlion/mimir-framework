@@ -1,7 +1,5 @@
 # Console réseau native PC
 
-> **Statut :** pilote et client présents dans le checkout local, mais nouvelles sources non incluses dans cette publication documentaire. Les validations ci-dessous concernent cette implémentation locale.
-
 Le pilote `runtime/net.cpp` utilise directement PCI, MMIO et DMA de l'Intel
 82540EM (`8086:100e`, modèle QEMU `e1000`). Il ne charge ni noyau Linux, ni
 bibliothèque réseau de l'hôte. Les contrôleurs d'autres familles et le Wi-Fi

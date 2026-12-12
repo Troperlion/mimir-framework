@@ -37,8 +37,8 @@ Dans la plupart des scripts, on configure d’abord:
 - `Mimir.Allocator.configure({ max_ram_gb=..., enable_compression=true })`
 - `Mimir.Model.set_hardware(true)` (si dispo)
 
-Exemples : `scripts/examples/example_conf_inference.lua` et
-`scripts/inferences/vae_text_logits.lua`.
+Exemples : `scripts/lua/examples/example_conf_inference.lua` et
+`scripts/lua/inferences/vae_text_logits.lua`.
 
 ### Exemple: charger un checkpoint puis faire un forward
 
@@ -128,7 +128,7 @@ Le script fourni reconstruit l'architecture et charge le tokenizer depuis un
 checkpoint RawFolder :
 
 ```bash
-./run_mimir.sh --lua scripts/inferences/vae_text_logits.lua -- \
+./run_mimir.sh --lua scripts/lua/inferences/vae_text_logits.lua -- \
   --checkpoint checkpoint/vae_text_windows/final \
   --prompt "Le chat dort sur le canapé." \
   --top-k 5 --out /tmp/vae_text_top5.json --no-viz
@@ -147,13 +147,13 @@ Pour des Transformers causaux (GPT-style):
 - le framework peut exécuter un forward causal (`causal=true` côté config)
 - une génération “token par token” performante nécessite généralement un **KV-cache** (prefill + decode)
 
-Le chemin natif fourni est `scripts/inferences/causal_lm_generate.lua`. Il
+Le chemin natif fourni est `scripts/lua/inferences/causal_lm_generate.lua`. Il
 reconstruit `causal_lm` depuis les métadonnées de son checkpoint RawFolder ou
 SafeTensors natif, charge le tokenizer associé et appelle les fonctions
 `Mimir.Model.causal_lm_generate` ou `causal_lm_chat`.
 
 ```bash
-./run_mimir.sh --lua scripts/inferences/causal_lm_generate.lua -- \
+./run_mimir.sh --lua scripts/lua/inferences/causal_lm_generate.lua -- \
   --checkpoint checkpoints/causal_demo/final \
   --prompt "Explique la différence entre hypothèse et preuve." \
   --max-new-tokens 64 --temperature 0.8

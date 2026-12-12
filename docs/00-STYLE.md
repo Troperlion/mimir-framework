@@ -91,7 +91,7 @@ Une commande est donnée depuis la racine du dépôt, sauf indication contraire.
 Les arguments destinés au script Lua sont séparés de ceux de Mímir par `--` :
 
 ```bash
-./bin/mimir --lua scripts/tools/inspect_architectures.lua -- \
+./bin/mimir --lua scripts/lua/tools/inspect_architectures.lua -- \
   --list vae_conv --params
 ```
 

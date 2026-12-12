@@ -6,7 +6,7 @@
 // VGG16FeatModel: small VGG-like feature extractor for perceptual loss.
 // Input: HWC float image vector in [-1,1]. Output: concatenated GAP features across blocks.
 class VGG16FeatModel : public Model {
-public:
+  public:
     struct Config {
         int image_w = 64;
         int image_h = 64;
@@ -19,9 +19,9 @@ public:
     };
 
     VGG16FeatModel();
-    void buildFromConfig(const Config& cfg);
-    static void buildInto(Model& model, const Config& cfg);
+    void buildFromConfig(const Config &cfg);
+    static void buildInto(Model &model, const Config &cfg);
 
-private:
+  private:
     Config cfg_{};
 };

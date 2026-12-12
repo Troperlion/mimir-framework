@@ -58,7 +58,7 @@ démarre et connaître les capacités détectées :
 Exécutez le test de sérialisation Lua :
 
 ```bash
-./run_mimir.sh --lua scripts/tests/test_serialization_smoke.lua
+./run_mimir.sh --lua scripts/lua/tests/test_serialization_smoke.lua
 ```
 
 La commande doit se terminer sans erreur. Elle vérifie une chaîne minimale de
@@ -76,7 +76,7 @@ L'exemple VAEConv construit une petite architecture native, alloue ses paramètr
 et inspecte ses couches, sans charger d'image :
 
 ```bash
-./run_mimir.sh --lua scripts/examples/inspect_vae_conv.lua
+./run_mimir.sh --lua scripts/lua/examples/inspect_vae_conv.lua
 ```
 
 Le script illustre le cycle de vie commun aux modèles Mímir :
@@ -92,7 +92,7 @@ synthétiques. Lua pilote le modèle ; sa topologie est définie en C++.
 Pour inspecter une architecture sans écrire de script :
 
 ```bash
-./run_mimir.sh --lua scripts/tools/inspect_architectures.lua -- \
+./run_mimir.sh --lua scripts/lua/tools/inspect_architectures.lua -- \
   --list basic_mlp --params --layers --stats
 ```
 
@@ -104,7 +104,7 @@ avant ce séparateur appartiennent au binaire `mimir`.
 La Pipeline API réunit la création depuis le registre et la sérialisation :
 
 ```bash
-./run_mimir.sh --lua scripts/templates/template_pipeline_args.lua -- \
+./run_mimir.sh --lua scripts/lua/templates/template_pipeline_args.lua -- \
   --from-registry \
   --arch basic_mlp \
   --no-train \
@@ -114,7 +114,7 @@ La Pipeline API réunit la création depuis le registre et la sérialisation :
 Vérifiez ensuite le checkpoint :
 
 ```bash
-./run_mimir.sh --lua scripts/tools/analyze_model.lua -- \
+./run_mimir.sh --lua scripts/lua/tools/analyze_model.lua -- \
   --in /tmp/mimir_basic_mlp.safetensors
 ```
 

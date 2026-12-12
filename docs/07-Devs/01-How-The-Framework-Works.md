@@ -138,7 +138,7 @@ Exemple de configuration du template de démonstration fourni :
 ```json
 {
   "lua": {
-    "scripts": ["scripts/templates/template_conf_load_and_train.lua"]
+    "scripts": ["scripts/lua/templates/template_conf_load_and_train.lua"]
   },
   "model": {
     "architecture": "transformer",
@@ -175,7 +175,7 @@ Ce que le dev doit verifier :
 Avant un changement de modele, lancer une photo de reference :
 
 ```bash
-./bin/mimir --lua scripts/tools/inspect_architectures.lua -- -l vae_conv -p --layers --stats
+./bin/mimir --lua scripts/lua/tools/inspect_architectures.lua -- -l vae_conv -p --layers --stats
 ```
 
 But metier :

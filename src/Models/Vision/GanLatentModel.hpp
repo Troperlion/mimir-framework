@@ -7,7 +7,7 @@
 // Output: float[latent_dim]
 
 class GanLatentModel : public Model {
-public:
+  public:
     struct Config {
         int prompt_dim = 128;
         int noise_dim = 128;
@@ -19,11 +19,11 @@ public:
 
     GanLatentModel();
 
-    void buildFromConfig(const Config& cfg);
-    const Config& getConfig() const { return cfg_; }
+    void buildFromConfig(const Config &cfg);
+    const Config &getConfig() const { return cfg_; }
 
-    static void buildInto(Model& model, const Config& cfg);
+    static void buildInto(Model &model, const Config &cfg);
 
-private:
+  private:
     Config cfg_;
 };

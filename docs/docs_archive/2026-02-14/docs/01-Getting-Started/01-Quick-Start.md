@@ -401,7 +401,7 @@ Vérifiez :
 ## 🎯 Ressources
 
 - **Documentation** : [INDEX](../00-INDEX.md)
-- **Scripts Exemples** : `scripts/example_*.lua`
+- **Scripts Exemples** : `scripts/lua/example_*.lua`
 - **Config Exemples** : `config.json`
 - **Code Exemples** : `examples/*.cpp`
 

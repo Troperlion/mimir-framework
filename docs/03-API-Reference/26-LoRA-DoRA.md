@@ -51,17 +51,17 @@ assert(Mimir.Model.load_adapter("adapters/task.safetensors", {
 }))
 ```
 
-L'[exemple complet](../../scripts/examples/lora_dora.lua) entraîne une petite
+L'[exemple complet](../../scripts/lua/examples/lora_dora.lua) entraîne une petite
 projection, sauvegarde ses facteurs et les recharge. Il fonctionne sans dataset :
 
 ```sh
-./bin/mimir --lua scripts/examples/lora_dora.lua lora adapter-lora.safetensors
-./bin/mimir --lua scripts/examples/lora_dora.lua dora adapter-dora.safetensors
+./bin/mimir --lua scripts/lua/examples/lora_dora.lua lora adapter-lora.safetensors
+./bin/mimir --lua scripts/lua/examples/lora_dora.lua dora adapter-dora.safetensors
 ```
 
 ## Outil de création, inspection et fusion
 
-L'[outil `model_adapter.lua`](../../scripts/tools/model_adapter.lua) accepte un
+L'[outil `model_adapter.lua`](../../scripts/lua/tools/model_adapter.lua) accepte un
 checkpoint de base SafeTensors ou RawFolder. `create` enregistre un adaptateur
 initial sans effet sur la prédiction : **cette commande ne l'entraîne pas**.
 Utiliser ensuite la boucle Lua décrite ci-dessus pour apprendre ses facteurs.
@@ -69,14 +69,14 @@ Utiliser ensuite la boucle Lua décrite ci-dessus pour apprendre ses facteurs.
 `merge` écrit une copie du modèle avec les poids effectifs, sans état optimiseur.
 
 ```sh
-./bin/mimir --lua scripts/tools/model_adapter.lua -- --action create \
+./bin/mimir --lua scripts/lua/tools/model_adapter.lua -- --action create \
   --base base.safetensors --adapter task.safetensors \
   --type dora --rank 8 --alpha 16 --target-modules q_proj,v_proj
 
-./bin/mimir --lua scripts/tools/model_adapter.lua -- --action info \
+./bin/mimir --lua scripts/lua/tools/model_adapter.lua -- --action info \
   --base base.safetensors --adapter task.safetensors
 
-./bin/mimir --lua scripts/tools/model_adapter.lua -- --action merge \
+./bin/mimir --lua scripts/lua/tools/model_adapter.lua -- --action merge \
   --base base.safetensors --adapter task.safetensors --out merged.safetensors
 ```
 
@@ -188,7 +188,7 @@ base adaptée sont conservés. Un petit rang réduit le nombre de paramètres
 optimisés et la taille du fichier d'adaptateur ; cette version ne garantit pas une réduction de
 la mémoire de travail ni du coût de calcul du backward.
 
-Le [test Lua de bout en bout](../../scripts/tests/test_lora_dora.lua) vérifie
+Le [test Lua de bout en bout](../../scripts/lua/tests/test_lora_dora.lua) vérifie
 les deux méthodes : initialisation sans effet, apprentissage, sauvegarde,
 retrait, rechargement, reprise exacte de l'étape suivante et fusion.
 

@@ -21,29 +21,31 @@ struct DeviceStorageHandle {
 };
 
 class RuntimeTensorHandle {
-public:
+  public:
     RuntimeTensorHandle() = default;
     RuntimeTensorHandle(std::vector<int> shape, DType dtype)
         : shape_(std::move(shape)), dtype_(dtype) {
         size_t elements = 1;
-        if (shape_.empty() || dtype_size_bytes(dtype_) == 0) return;
+        if (shape_.empty() || dtype_size_bytes(dtype_) == 0)
+            return;
         for (const int dimension : shape_) {
-            if (dimension <= 0) throw std::invalid_argument("RuntimeTensorHandle: invalid shape");
+            if (dimension <= 0)
+                throw std::invalid_argument("RuntimeTensorHandle: invalid shape");
             elements *= static_cast<size_t>(dimension);
         }
         bytes_ = elements * dtype_size_bytes(dtype_);
     }
 
-    const std::vector<int>& shape() const { return shape_; }
+    const std::vector<int> &shape() const { return shape_; }
     DType dtype() const { return dtype_; }
     size_t bytes() const { return bytes_; }
     RuntimeKind location() const { return location_; }
     bool hostValid() const { return host_valid_; }
     bool deviceValid() const { return device_valid_; }
-    const std::vector<uint8_t>& hostStorage() const { return host_storage_; }
-    const DeviceStorageHandle& deviceStorage() const { return device_storage_; }
+    const std::vector<uint8_t> &hostStorage() const { return host_storage_; }
+    const DeviceStorageHandle &deviceStorage() const { return device_storage_; }
 
-    std::vector<uint8_t>& prepareHostWrite() {
+    std::vector<uint8_t> &prepareHostWrite() {
         host_storage_.resize(bytes_);
         host_valid_ = true;
         device_valid_ = false;
@@ -51,7 +53,7 @@ public:
         return host_storage_;
     }
 
-    void markDeviceWritten(const DeviceStorageHandle& storage) {
+    void markDeviceWritten(const DeviceStorageHandle &storage) {
         if (storage.runtime == RuntimeKind::CPU || storage.runtime == RuntimeKind::Unknown ||
             storage.bytes < bytes_ || storage.opaque_handle == 0) {
             throw std::invalid_argument("RuntimeTensorHandle: invalid device storage");
@@ -71,7 +73,7 @@ public:
         // Device remains valid: synchronization made both representations current.
     }
 
-private:
+  private:
     std::vector<int> shape_;
     DType dtype_ = DType::UNKNOWN;
     size_t bytes_ = 0;

@@ -41,7 +41,7 @@ set_tests_properties(ModelTest.LowRankAdapters ModelTest.AdapterTargets PROPERTI
     WORKING_DIRECTORY "${CMAKE_SOURCE_DIR}"
     ENVIRONMENT "OMP_NUM_THREADS=1;MIMIR_RUNTIME_AUTOTUNE=0;MIMIR_DISABLE_VULKAN=1;MIMIR_DISABLE_OPENCL=1;MIMIR_DISABLE_CUDA=1;MIMIR_DISABLE_ROCM=1")
 add_test(NAME LuaTest.LowRankAdapters
-    COMMAND $<TARGET_FILE:mimir> --lua scripts/tests/test_lora_dora.lua)
+    COMMAND $<TARGET_FILE:mimir> --lua scripts/lua/tests/test_lora_dora.lua)
 set_tests_properties(LuaTest.LowRankAdapters PROPERTIES TIMEOUT 120
     WORKING_DIRECTORY "${CMAKE_SOURCE_DIR}"
     ENVIRONMENT "OMP_NUM_THREADS=1;MIMIR_RUNTIME_AUTOTUNE=0;MIMIR_DISABLE_VULKAN=1;MIMIR_DISABLE_OPENCL=1;MIMIR_DISABLE_CUDA=1;MIMIR_DISABLE_ROCM=1")
@@ -66,7 +66,7 @@ mimir_add_test(ModelTest.CausalCorpusCoverage test_causal_corpus_coverage.cpp)
 set_tests_properties(ModelTest.CausalCorpusCoverage PROPERTIES TIMEOUT 60
     ENVIRONMENT "OMP_NUM_THREADS=1;MIMIR_RUNTIME_AUTOTUNE=0;MIMIR_DISABLE_VULKAN=1;MIMIR_DISABLE_OPENCL=1;MIMIR_DISABLE_CUDA=1;MIMIR_DISABLE_ROCM=1")
 add_test(NAME LuaTest.CausalDatasetConfig
-    COMMAND $<TARGET_FILE:mimir> --lua scripts/tests/test_causal_dataset_config.lua)
+    COMMAND $<TARGET_FILE:mimir> --lua scripts/lua/tests/test_causal_dataset_config.lua)
 set_tests_properties(LuaTest.CausalDatasetConfig PROPERTIES
     TIMEOUT 15 WORKING_DIRECTORY "${CMAKE_SOURCE_DIR}")
 
@@ -89,20 +89,20 @@ mimir_add_test(LuaTest.ModelDType                 test_lua_dtype_api.cpp)
 mimir_add_test(LuaTest.CreateFromConfigErrors     test_lua_create_from_config_errors.cpp)
 add_test(
     NAME LuaTest.CausalLMTokenizer
-    COMMAND $<TARGET_FILE:mimir> --lua scripts/tests/test_causal_lm_tokenizer_bootstrap.lua
+    COMMAND $<TARGET_FILE:mimir> --lua scripts/lua/tests/test_causal_lm_tokenizer_bootstrap.lua
 )
 set_tests_properties(LuaTest.CausalLMTokenizer PROPERTIES
     TIMEOUT 15
     WORKING_DIRECTORY "${CMAKE_SOURCE_DIR}"
 )
 add_test(NAME LuaTest.ConvND
-    COMMAND $<TARGET_FILE:mimir> --lua scripts/tests/test_conv_nd.lua)
+    COMMAND $<TARGET_FILE:mimir> --lua scripts/lua/tests/test_conv_nd.lua)
 set_tests_properties(LuaTest.ConvND PROPERTIES
     TIMEOUT 15 WORKING_DIRECTORY "${CMAKE_SOURCE_DIR}"
     ENVIRONMENT "MIMIR_DISABLE_VULKAN=1;MIMIR_DISABLE_OPENCL=1;MIMIR_DISABLE_ROCM=1")
 add_test(
     NAME LuaTest.CausalLMTrainingSmoke
-    COMMAND $<TARGET_FILE:mimir> --lua scripts/tests/test_causal_lm_smoke.lua
+    COMMAND $<TARGET_FILE:mimir> --lua scripts/lua/tests/test_causal_lm_smoke.lua
 )
 set_tests_properties(LuaTest.CausalLMTrainingSmoke PROPERTIES
     TIMEOUT 15
@@ -125,7 +125,7 @@ if(ENABLE_SCRIPTING_CSHARP)
         add_test(NAME BridgeTest.CSharpConf
             COMMAND ${CMAKE_COMMAND} -DMIMIR_BIN=$<TARGET_FILE:mimir>
                 -P ${CMAKE_CURRENT_SOURCE_DIR}/test_csharp_conf.cmake)
-        add_test(NAME BridgeTest.CSharpSmoke COMMAND $<TARGET_FILE:mimir> --csharp scripts/examples/bridge_smoke.csx)
+        add_test(NAME BridgeTest.CSharpSmoke COMMAND $<TARGET_FILE:mimir> --csharp scripts/csharp/examples/bridge_smoke.csx)
         set_tests_properties(BridgeTest.CSharpConf BridgeTest.CSharpSmoke PROPERTIES
             TIMEOUT 120 WORKING_DIRECTORY "${CMAKE_SOURCE_DIR}")
     endif()
@@ -137,7 +137,7 @@ if(ENABLE_SCRIPTING_RUST)
             COMMAND ${CMAKE_COMMAND} -DMIMIR_BIN=$<TARGET_FILE:mimir>
                 -P ${CMAKE_CURRENT_SOURCE_DIR}/test_rust_conf.cmake)
         add_test(NAME BridgeTest.RustSmoke
-            COMMAND $<TARGET_FILE:mimir> --rust scripts/examples/bridge_smoke.rs)
+            COMMAND $<TARGET_FILE:mimir> --rust scripts/rust/examples/bridge_smoke.rs)
         set_tests_properties(BridgeTest.RustConf BridgeTest.RustSmoke PROPERTIES
             TIMEOUT 120 WORKING_DIRECTORY "${CMAKE_SOURCE_DIR}")
     endif()
@@ -148,12 +148,12 @@ find_package(Python3 COMPONENTS Interpreter QUIET)
 if(Python3_Interpreter_FOUND)
     if(UNIX)
         add_test(NAME LuaTest.TokenizerPreparationResume COMMAND ${Python3_EXECUTABLE}
-            ${CMAKE_SOURCE_DIR}/scripts/tests/test_tokenizer_preparation_resume.py --binary $<TARGET_FILE:mimir>)
+            ${CMAKE_SOURCE_DIR}/scripts/python/tests/test_tokenizer_preparation_resume.py --binary $<TARGET_FILE:mimir>)
         set_tests_properties(LuaTest.TokenizerPreparationResume PROPERTIES
             TIMEOUT 180 WORKING_DIRECTORY "${CMAKE_SOURCE_DIR}")
     endif()
     add_test(NAME LuaTest.ExternalLlamaConversion COMMAND ${Python3_EXECUTABLE}
-        ${CMAKE_SOURCE_DIR}/scripts/tests/test_external_llama_conversion.py --binary $<TARGET_FILE:mimir>)
+        ${CMAKE_SOURCE_DIR}/scripts/python/tests/test_external_llama_conversion.py --binary $<TARGET_FILE:mimir>)
     set_tests_properties(LuaTest.ExternalLlamaConversion PROPERTIES
         TIMEOUT 180 WORKING_DIRECTORY "${CMAKE_SOURCE_DIR}"
         ENVIRONMENT "OMP_NUM_THREADS=2;OPENBLAS_NUM_THREADS=1;MIMIR_DISABLE_VULKAN=1;MIMIR_DISABLE_OPENCL=1;MIMIR_DISABLE_ROCM=1")
@@ -165,13 +165,13 @@ if(Python3_Interpreter_FOUND AND UNIX)
 endif()
 if(Python3_Interpreter_FOUND)
     add_test(NAME BridgeTest.IDEHelpers
-        COMMAND ${Python3_EXECUTABLE} ${CMAKE_SOURCE_DIR}/scripts/tools/generate_ide_helpers.py
+        COMMAND ${Python3_EXECUTABLE} ${CMAKE_SOURCE_DIR}/scripts/python/tools/generate_ide_helpers.py
             --binary $<TARGET_FILE:mimir> --check)
     set_tests_properties(BridgeTest.IDEHelpers PROPERTIES TIMEOUT 30 WORKING_DIRECTORY "${CMAKE_SOURCE_DIR}")
 endif()
 mimir_add_test(BridgeTest.API test_bridge_api.cpp)
 set_tests_properties(BridgeTest.API PROPERTIES TIMEOUT 120)
-add_test(NAME BridgeTest.LuaJsonValues COMMAND $<TARGET_FILE:mimir> --lua scripts/tests/test_bridge_json_values.lua)
+add_test(NAME BridgeTest.LuaJsonValues COMMAND $<TARGET_FILE:mimir> --lua scripts/lua/tests/test_bridge_json_values.lua)
 set_tests_properties(BridgeTest.LuaJsonValues PROPERTIES TIMEOUT 30 WORKING_DIRECTORY "${CMAKE_SOURCE_DIR}"
     ENVIRONMENT "OMP_NUM_THREADS=1;MIMIR_RUNTIME_AUTOTUNE=0;MIMIR_DISABLE_VULKAN=1;MIMIR_DISABLE_OPENCL=1")
 if(ENABLE_SCRIPTING_JS OR ENABLE_SCRIPTING_RUST OR ENABLE_SCRIPTING_CSHARP OR ENABLE_SCRIPTING_REST)
@@ -181,17 +181,17 @@ if(ENABLE_SCRIPTING_JS OR ENABLE_SCRIPTING_RUST OR ENABLE_SCRIPTING_CSHARP OR EN
 endif()
 if(Python3_Interpreter_FOUND)
     if(ENABLE_SCRIPTING_JS)
-        add_test(NAME BridgeTest.JSTransport COMMAND ${Python3_EXECUTABLE} ${CMAKE_SOURCE_DIR}/scripts/tests/test_js_bridge_transport.py)
-        add_test(NAME BridgeTest.JSLuaParity COMMAND $<TARGET_FILE:mimir> --js scripts/tests/test_js_bridge_parity.mjs)
+        add_test(NAME BridgeTest.JSTransport COMMAND ${Python3_EXECUTABLE} ${CMAKE_SOURCE_DIR}/scripts/python/tests/test_js_bridge_transport.py)
+        add_test(NAME BridgeTest.JSLuaParity COMMAND $<TARGET_FILE:mimir> --js scripts/js/tests/test_js_bridge_parity.mjs)
         set_tests_properties(BridgeTest.JSTransport BridgeTest.JSLuaParity PROPERTIES TIMEOUT 120 WORKING_DIRECTORY "${CMAKE_SOURCE_DIR}"
             ENVIRONMENT "OMP_NUM_THREADS=1;MIMIR_RUNTIME_AUTOTUNE=0;MIMIR_DISABLE_VULKAN=1;MIMIR_DISABLE_OPENCL=1;MIMIR_DISABLE_CUDA=1;MIMIR_DISABLE_ROCM=1")
     endif()
     if(ENABLE_SCRIPTING_CSHARP)
-        add_test(NAME BridgeTest.CSharpTransport COMMAND ${Python3_EXECUTABLE} ${CMAKE_SOURCE_DIR}/scripts/tests/test_csharp_client.py)
+        add_test(NAME BridgeTest.CSharpTransport COMMAND ${Python3_EXECUTABLE} ${CMAKE_SOURCE_DIR}/scripts/python/tests/test_csharp_client.py)
         set_tests_properties(BridgeTest.CSharpTransport PROPERTIES TIMEOUT 120 SKIP_RETURN_CODE 77 WORKING_DIRECTORY "${CMAKE_SOURCE_DIR}")
     endif()
     if(ENABLE_SCRIPTING_REST)
-        add_test(NAME BridgeTest.RESTParity COMMAND ${Python3_EXECUTABLE} ${CMAKE_SOURCE_DIR}/scripts/tests/test_rest_bridge.py --binary $<TARGET_FILE:mimir>)
+        add_test(NAME BridgeTest.RESTParity COMMAND ${Python3_EXECUTABLE} ${CMAKE_SOURCE_DIR}/scripts/python/tests/test_rest_bridge.py --binary $<TARGET_FILE:mimir>)
         set_tests_properties(BridgeTest.RESTParity PROPERTIES TIMEOUT 120 WORKING_DIRECTORY "${CMAKE_SOURCE_DIR}")
     endif()
 endif()
@@ -202,9 +202,9 @@ if(ENABLE_SCRIPTING_JS)
             COMMAND ${CMAKE_COMMAND} -DMIMIR_BIN=$<TARGET_FILE:mimir>
                 -P ${CMAKE_CURRENT_SOURCE_DIR}/test_js_conf.cmake)
         add_test(NAME BridgeTest.JSSmoke
-            COMMAND $<TARGET_FILE:mimir> --js scripts/examples/bridge_smoke.js)
+            COMMAND $<TARGET_FILE:mimir> --js scripts/js/examples/bridge_smoke.js)
         add_test(NAME BridgeTest.JSArchitecture
-            COMMAND $<TARGET_FILE:mimir> --js scripts/tests/test_js_architecture.js)
+            COMMAND $<TARGET_FILE:mimir> --js scripts/js/tests/test_js_architecture.js)
         set_tests_properties(BridgeTest.JSArchitecture PROPERTIES TIMEOUT 60
             WORKING_DIRECTORY "${CMAKE_SOURCE_DIR}" PASS_REGULAR_EXPRESSION "JS_ARCHITECTURE_OK"
             ENVIRONMENT "OMP_NUM_THREADS=1;MIMIR_RUNTIME_AUTOTUNE=0")
@@ -326,7 +326,7 @@ mimir_add_test(RuntimeTest.LumenVulkanParity test_lumen_backend_parity.cpp)
 set_tests_properties(RuntimeTest.LumenVulkanParity PROPERTIES SKIP_RETURN_CODE 77
     TIMEOUT 120 ENVIRONMENT "OMP_NUM_THREADS=1;MIMIR_RUNTIME_AUTOTUNE=0;MIMIR_DISABLE_CUDA=1;MIMIR_DISABLE_ROCM=1;MIMIR_DISABLE_OPENCL=1")
 add_test(NAME LuaTest.LumenLearningRate
-    COMMAND $<TARGET_FILE:mimir> --lua scripts/tests/test_lumen_learning_rate.lua)
+    COMMAND $<TARGET_FILE:mimir> --lua scripts/lua/tests/test_lumen_learning_rate.lua)
 set_tests_properties(LuaTest.LumenLearningRate PROPERTIES
     WORKING_DIRECTORY "${CMAKE_SOURCE_DIR}" TIMEOUT 120
     ENVIRONMENT "OMP_NUM_THREADS=1;MIMIR_RUNTIME_AUTOTUNE=0;MIMIR_DISABLE_VULKAN=1;MIMIR_DISABLE_OPENCL=1;MIMIR_DISABLE_CUDA=1;MIMIR_DISABLE_ROCM=1")
@@ -351,7 +351,7 @@ mimir_add_test(MetricsTest.AsyncHistory test_async_monitor_history.cpp)
 mimir_add_test(LuaTest.VAETextVizBridge test_lua_vae_text_viz.cpp)
 mimir_add_test(LuaTest.LumenVizBridge test_lua_lumen_viz.cpp)
 add_test(NAME LuaTest.LumenAnnotationPolicy
-    COMMAND $<TARGET_FILE:mimir> --lua scripts/tests/test_lumen_annotation_policy.lua)
+    COMMAND $<TARGET_FILE:mimir> --lua scripts/lua/tests/test_lumen_annotation_policy.lua)
 set_tests_properties(LuaTest.LumenAnnotationPolicy PROPERTIES TIMEOUT 15
     WORKING_DIRECTORY "${CMAKE_SOURCE_DIR}"
     ENVIRONMENT "OMP_NUM_THREADS=1;MIMIR_RUNTIME_AUTOTUNE=0;MIMIR_DISABLE_VULKAN=1;MIMIR_DISABLE_OPENCL=1;MIMIR_DISABLE_CUDA=1;MIMIR_DISABLE_ROCM=1")
@@ -400,7 +400,7 @@ add_test(NAME VizTest.AnnotationConventions COMMAND VizTest.AnnotationConvention
 set_tests_properties(VizTest.AnnotationConventions PROPERTIES TIMEOUT 15)
 
 add_test(NAME LuaTest.AnnotorConventions
-    COMMAND $<TARGET_FILE:mimir> --lua scripts/tests/test_annotor_conventions.lua)
+    COMMAND $<TARGET_FILE:mimir> --lua scripts/lua/tests/test_annotor_conventions.lua)
 set_tests_properties(LuaTest.AnnotorConventions PROPERTIES
     TIMEOUT 120 WORKING_DIRECTORY "${CMAKE_SOURCE_DIR}"
     ENVIRONMENT "OMP_NUM_THREADS=1;MIMIR_RUNTIME=cpu;MIMIR_RUNTIME_AUTOTUNE=0;MIMIR_DISABLE_VULKAN=1;MIMIR_DISABLE_OPENCL=1;MIMIR_DISABLE_CUDA=1;MIMIR_DISABLE_ROCM=1")
@@ -460,12 +460,12 @@ mimir_add_test(AutogradTest.Convolution test_conv_autograd.cpp)
 mimir_add_test(FrameworkTest.DatasetRGB test_dataset_rgb.cpp)
 mimir_add_test(FrameworkTest.DatasetPrefetch test_dataset_prefetch.cpp)
 set_tests_properties(FrameworkTest.DatasetPrefetch PROPERTIES TIMEOUT 30)
-add_test(NAME LuaTest.DatasetPrefetch COMMAND $<TARGET_FILE:mimir> --lua scripts/tests/test_dataset_prefetch.lua)
+add_test(NAME LuaTest.DatasetPrefetch COMMAND $<TARGET_FILE:mimir> --lua scripts/lua/tests/test_dataset_prefetch.lua)
 set_tests_properties(LuaTest.DatasetPrefetch PROPERTIES TIMEOUT 30 WORKING_DIRECTORY "${CMAKE_SOURCE_DIR}"
     ENVIRONMENT "MIMIR_DATASET_PREFETCH=3;MIMIR_DISABLE_ROCM=1;MIMIR_DISABLE_CUDA=1;MIMIR_DISABLE_OPENCL=1;MIMIR_DISABLE_VULKAN=1")
 if(Python3_Interpreter_FOUND)
     add_test(NAME LuaTest.DatasetTrainingPrefetch COMMAND ${Python3_EXECUTABLE}
-        ${CMAKE_SOURCE_DIR}/scripts/tests/test_dataset_training_prefetch.py --binary $<TARGET_FILE:mimir>)
+        ${CMAKE_SOURCE_DIR}/scripts/python/tests/test_dataset_training_prefetch.py --binary $<TARGET_FILE:mimir>)
     set_tests_properties(LuaTest.DatasetTrainingPrefetch PROPERTIES TIMEOUT 180 WORKING_DIRECTORY "${CMAKE_SOURCE_DIR}")
 endif()
 mimir_add_test(FrameworkTest.DatasetSymlinks test_dataset_symlinks.cpp)
@@ -478,18 +478,18 @@ mimir_add_test(SerializationTest.ActiveState test_checkpoint_active_state.cpp)
 set_tests_properties(SerializationTest.ActiveState PROPERTIES TIMEOUT 60 ENVIRONMENT "OMP_NUM_THREADS=1")
 if(Python3_Interpreter_FOUND)
     add_test(NAME IntegrationTest.CheckpointScriptIntegrity
-        COMMAND ${Python3_EXECUTABLE} ${CMAKE_SOURCE_DIR}/scripts/tests/test_checkpoint_script_integrity.py)
+        COMMAND ${Python3_EXECUTABLE} ${CMAKE_SOURCE_DIR}/scripts/python/tests/test_checkpoint_script_integrity.py)
     set_tests_properties(IntegrationTest.CheckpointScriptIntegrity PROPERTIES
         TIMEOUT 180 WORKING_DIRECTORY "${CMAKE_SOURCE_DIR}"
         ENVIRONMENT "MIMIR_TEST_BINARY=$<TARGET_FILE:mimir>")
     add_test(NAME IntegrationTest.VAECheckpointStop
-        COMMAND ${Python3_EXECUTABLE} ${CMAKE_SOURCE_DIR}/scripts/tests/test_vae_checkpoint_stop.py)
+        COMMAND ${Python3_EXECUTABLE} ${CMAKE_SOURCE_DIR}/scripts/python/tests/test_vae_checkpoint_stop.py)
     set_tests_properties(IntegrationTest.VAECheckpointStop PROPERTIES
         TIMEOUT 180 SKIP_RETURN_CODE 77 WORKING_DIRECTORY "${CMAKE_SOURCE_DIR}"
         ENVIRONMENT "MIMIR_TEST_BIN=$<TARGET_FILE:mimir>")
 endif()
 add_test(NAME LuaTest.VAEValidationResumeIntegrity
-    COMMAND $<TARGET_FILE:mimir> --lua scripts/tests/test_vae_validation_resume_integrity.lua)
+    COMMAND $<TARGET_FILE:mimir> --lua scripts/lua/tests/test_vae_validation_resume_integrity.lua)
 set_tests_properties(LuaTest.VAEValidationResumeIntegrity PROPERTIES
     TIMEOUT 120 WORKING_DIRECTORY "${CMAKE_SOURCE_DIR}"
     ENVIRONMENT "OMP_NUM_THREADS=1;MIMIR_RUNTIME=cpu;MIMIR_RUNTIME_AUTOTUNE=0;MIMIR_DISABLE_VULKAN=1;MIMIR_DISABLE_OPENCL=1;MIMIR_DISABLE_CUDA=1;MIMIR_DISABLE_ROCM=1")
@@ -633,9 +633,9 @@ set_tests_properties(ModelTest.GanStyle PROPERTIES TIMEOUT 60 ENVIRONMENT "OMP_N
 find_package(Python3 QUIET COMPONENTS Interpreter)
 if(Python3_Interpreter_FOUND)
     add_test(NAME RuntimeTest.VendorFormulaReference
-        COMMAND ${Python3_EXECUTABLE} ${CMAKE_SOURCE_DIR}/scripts/tests/test_vendor_formula_audit.py)
+        COMMAND ${Python3_EXECUTABLE} ${CMAKE_SOURCE_DIR}/scripts/python/tests/test_vendor_formula_audit.py)
     add_test(NAME RuntimeTest.GpuSequenceFormulaReference
-        COMMAND ${Python3_EXECUTABLE} ${CMAKE_SOURCE_DIR}/scripts/tests/test_gpu_sequence_formulas.py)
+        COMMAND ${Python3_EXECUTABLE} ${CMAKE_SOURCE_DIR}/scripts/python/tests/test_gpu_sequence_formulas.py)
     set_tests_properties(RuntimeTest.VendorFormulaReference RuntimeTest.GpuSequenceFormulaReference PROPERTIES
         TIMEOUT 120 LABELS "REFERENCE")
 endif()
@@ -647,14 +647,14 @@ if(Python3_Interpreter_FOUND AND CMAKE_SYSTEM_NAME STREQUAL "Linux")
             set(fpga_test_args --${mode})
         endif()
         add_test(NAME RuntimeTest.FpgaIo.${mode}
-            COMMAND ${Python3_EXECUTABLE} ${CMAKE_SOURCE_DIR}/scripts/tests/test_fpga_io.py ${fpga_test_args})
+            COMMAND ${Python3_EXECUTABLE} ${CMAKE_SOURCE_DIR}/scripts/python/tests/test_fpga_io.py ${fpga_test_args})
         set_tests_properties(RuntimeTest.FpgaIo.${mode} PROPERTIES TIMEOUT 45)
     endforeach()
     find_program(MIMIR_IVERILOG iverilog)
     find_program(MIMIR_VVP vvp)
     if(MIMIR_IVERILOG AND MIMIR_VVP)
         add_test(NAME RuntimeTest.FpgaIo.RTL
-            COMMAND ${Python3_EXECUTABLE} ${CMAKE_SOURCE_DIR}/scripts/tests/test_fpga_io_rtl.py)
+            COMMAND ${Python3_EXECUTABLE} ${CMAKE_SOURCE_DIR}/scripts/python/tests/test_fpga_io_rtl.py)
         set_tests_properties(RuntimeTest.FpgaIo.RTL PROPERTIES TIMEOUT 45)
     endif()
 endif()
@@ -714,19 +714,19 @@ mimir_add_test(RuntimeTest.OptimizerSelection test_optimizer_selection.cpp)
 
 # Opt-in latency benchmark: includes the complete public training/inference path.
 add_executable(mimir_bench_whole_model EXCLUDE_FROM_ALL
-    ../scripts/benchmarks/benchmark_whole_model.cpp test_log_stub.cpp)
+    ../scripts/cpp/benchmarks/benchmark_whole_model.cpp test_log_stub.cpp)
 target_compile_features(mimir_bench_whole_model PRIVATE cxx_std_17)
 target_link_libraries(mimir_bench_whole_model PRIVATE mimir_core)
 add_executable(mimir_bench_dataset_prefetch EXCLUDE_FROM_ALL
-    ../scripts/benchmarks/benchmark_dataset_prefetch.cpp test_log_stub.cpp)
+    ../scripts/cpp/benchmarks/benchmark_dataset_prefetch.cpp test_log_stub.cpp)
 target_compile_features(mimir_bench_dataset_prefetch PRIVATE cxx_std_17)
 target_link_libraries(mimir_bench_dataset_prefetch PRIVATE mimir_core)
 add_executable(mimir_bench_layer_dimensions EXCLUDE_FROM_ALL
-    ../scripts/benchmarks/benchmark_layer_dimensions.cpp test_log_stub.cpp)
+    ../scripts/cpp/benchmarks/benchmark_layer_dimensions.cpp test_log_stub.cpp)
 target_compile_features(mimir_bench_layer_dimensions PRIVATE cxx_std_17)
 target_link_libraries(mimir_bench_layer_dimensions PRIVATE mimir_core)
 add_executable(mimir_bench_vgg16_whole_model EXCLUDE_FROM_ALL
-    ../scripts/benchmarks/benchmark_vgg16_whole_model.cpp test_log_stub.cpp)
+    ../scripts/cpp/benchmarks/benchmark_vgg16_whole_model.cpp test_log_stub.cpp)
 target_link_libraries(mimir_bench_vgg16_whole_model PRIVATE mimir_core)
 
 mimir_add_test(RuntimeTest.OptimizerCompact test_optimizer_compact.cpp)
@@ -759,14 +759,14 @@ add_test(NAME RuntimeTest.SoftwareFP16 COMMAND RuntimeTest.SoftwareFP16)
 set_tests_properties(RuntimeTest.SoftwareFP16 PROPERTIES TIMEOUT 15 ENVIRONMENT "MIMIR_CPU_ISA=scalar")
 
 add_test(NAME LuaTest.CheckpointResumeResolver
-    COMMAND $<TARGET_FILE:mimir> --lua scripts/tests/test_checkpoint_resume.lua)
+    COMMAND $<TARGET_FILE:mimir> --lua scripts/lua/tests/test_checkpoint_resume.lua)
 add_test(NAME LuaTest.TrainingResume
-    COMMAND $<TARGET_FILE:mimir> --lua scripts/tests/test_training_resume.lua)
+    COMMAND $<TARGET_FILE:mimir> --lua scripts/lua/tests/test_training_resume.lua)
 set_tests_properties(LuaTest.CheckpointResumeResolver LuaTest.TrainingResume PROPERTIES
     WORKING_DIRECTORY "${CMAKE_SOURCE_DIR}" TIMEOUT 120 ENVIRONMENT "OMP_NUM_THREADS=1")
 
 add_test(NAME LuaTest.VAEConvInferenceCompat
-    COMMAND $<TARGET_FILE:mimir> --lua scripts/tests/test_vae_conv_inference_compat.lua)
+    COMMAND $<TARGET_FILE:mimir> --lua scripts/lua/tests/test_vae_conv_inference_compat.lua)
 set_tests_properties(LuaTest.VAEConvInferenceCompat PROPERTIES
     WORKING_DIRECTORY "${CMAKE_SOURCE_DIR}" TIMEOUT 180 ENVIRONMENT
     "OMP_NUM_THREADS=1;MIMIR_DISABLE_CUDA=1;MIMIR_DISABLE_ROCM=1;MIMIR_DISABLE_VULKAN=1;MIMIR_DISABLE_OPENCL=1;MIMIR_RUNTIME_AUTOTUNE=0;MIMIR_VAE_INFERENCE_TEST_BIN=$<TARGET_FILE:mimir>")
@@ -800,21 +800,21 @@ add_test(NAME RuntimeTest.GpuFusionPacking COMMAND RuntimeTest.GpuPointwiseFusio
 set_tests_properties(RuntimeTest.GpuFusionPacking PROPERTIES TIMEOUT 15)
 
 add_test(NAME LuaTest.VizStartFailure
-    COMMAND $<TARGET_FILE:mimir> --lua scripts/tests/test_viz_start_failure.lua)
+    COMMAND $<TARGET_FILE:mimir> --lua scripts/lua/tests/test_viz_start_failure.lua)
 set_tests_properties(LuaTest.VizStartFailure PROPERTIES
     WORKING_DIRECTORY "${CMAKE_SOURCE_DIR}" TIMEOUT 20
     ENVIRONMENT "DISPLAY=;WAYLAND_DISPLAY=;OMP_NUM_THREADS=1")
 
 add_test(NAME LuaTest.LumenInferenceUI
-    COMMAND $<TARGET_FILE:mimir> --lua scripts/tests/test_lumen_inference_ui.lua)
+    COMMAND $<TARGET_FILE:mimir> --lua scripts/lua/tests/test_lumen_inference_ui.lua)
 add_test(NAME LuaTest.LumenInferenceScript
-    COMMAND $<TARGET_FILE:mimir> --lua scripts/tests/test_lumen_inference_script.lua)
+    COMMAND $<TARGET_FILE:mimir> --lua scripts/lua/tests/test_lumen_inference_script.lua)
 set_tests_properties(LuaTest.LumenInferenceUI LuaTest.LumenInferenceScript PROPERTIES
     WORKING_DIRECTORY "${CMAKE_SOURCE_DIR}" TIMEOUT 30)
 
 mimir_add_test(ModelTest.T5 test_t5.cpp)
 set_tests_properties(ModelTest.T5 PROPERTIES TIMEOUT 60)
-add_test(NAME LuaTest.T5 COMMAND $<TARGET_FILE:mimir> --lua scripts/tests/test_t5.lua)
+add_test(NAME LuaTest.T5 COMMAND $<TARGET_FILE:mimir> --lua scripts/lua/tests/test_t5.lua)
 set_tests_properties(LuaTest.T5 PROPERTIES WORKING_DIRECTORY "${CMAKE_SOURCE_DIR}" TIMEOUT 30)
 
 mimir_add_test(RuntimeTest.LayerBoundary test_runtime_layer_boundary.cpp)
@@ -868,7 +868,7 @@ find_program(MIMIR_RUNTIME_AUDIT_PYTHON NAMES python3)
 if(MIMIR_RUNTIME_AUDIT_PYTHON)
     add_test(NAME RuntimeTest.DispatchBoundary
         COMMAND ${MIMIR_RUNTIME_AUDIT_PYTHON}
-            ${CMAKE_SOURCE_DIR}/scripts/dev/audit_runtime_dispatch.py
+            ${CMAKE_SOURCE_DIR}/scripts/python/dev/audit_runtime_dispatch.py
             --output ${CMAKE_BINARY_DIR}/runtime_dispatch_audit.json)
     set_tests_properties(RuntimeTest.DispatchBoundary PROPERTIES TIMEOUT 15)
 endif()
@@ -905,37 +905,37 @@ endif()
 find_package(Python3 COMPONENTS Interpreter QUIET)
 if(Python3_Interpreter_FOUND)
     add_test(NAME IntegrationTest.CausalEpochsReport
-        COMMAND ${Python3_EXECUTABLE} ${CMAKE_SOURCE_DIR}/scripts/tests/test_causal_epochs_report.py)
+        COMMAND ${Python3_EXECUTABLE} ${CMAKE_SOURCE_DIR}/scripts/python/tests/test_causal_epochs_report.py)
     set_tests_properties(IntegrationTest.CausalEpochsReport PROPERTIES WORKING_DIRECTORY "${CMAKE_SOURCE_DIR}" TIMEOUT 180)
     add_test(NAME IntegrationTest.CausalCorpusCoverage
-        COMMAND ${Python3_EXECUTABLE} ${CMAKE_SOURCE_DIR}/scripts/tests/test_causal_corpus_coverage.py)
+        COMMAND ${Python3_EXECUTABLE} ${CMAKE_SOURCE_DIR}/scripts/python/tests/test_causal_corpus_coverage.py)
     set_tests_properties(IntegrationTest.CausalCorpusCoverage PROPERTIES WORKING_DIRECTORY "${CMAKE_SOURCE_DIR}" TIMEOUT 120)
     add_test(NAME IntegrationTest.CausalReinforcement
-        COMMAND ${Python3_EXECUTABLE} ${CMAKE_SOURCE_DIR}/scripts/tests/test_causal_reinforcement.py)
+        COMMAND ${Python3_EXECUTABLE} ${CMAKE_SOURCE_DIR}/scripts/python/tests/test_causal_reinforcement.py)
     set_tests_properties(IntegrationTest.CausalReinforcement PROPERTIES WORKING_DIRECTORY "${CMAKE_SOURCE_DIR}" TIMEOUT 180)
     add_test(NAME IntegrationTest.VAEConvFrozenStartup
-        COMMAND ${Python3_EXECUTABLE} ${CMAKE_SOURCE_DIR}/scripts/tests/test_vae_conv_frozen_startup.py)
+        COMMAND ${Python3_EXECUTABLE} ${CMAKE_SOURCE_DIR}/scripts/python/tests/test_vae_conv_frozen_startup.py)
     set_tests_properties(IntegrationTest.VAEConvFrozenStartup PROPERTIES WORKING_DIRECTORY "${CMAKE_SOURCE_DIR}" TIMEOUT 180)
     add_test(NAME IntegrationTest.VAETextLazyValidation
-        COMMAND ${Python3_EXECUTABLE} ${CMAKE_SOURCE_DIR}/scripts/tests/test_vae_text_lazy_validation.py)
+        COMMAND ${Python3_EXECUTABLE} ${CMAKE_SOURCE_DIR}/scripts/python/tests/test_vae_text_lazy_validation.py)
     set_tests_properties(IntegrationTest.VAETextLazyValidation PROPERTIES WORKING_DIRECTORY "${CMAKE_SOURCE_DIR}" TIMEOUT 180)
     add_test(NAME IntegrationTest.VAETextInferenceExport
-        COMMAND ${Python3_EXECUTABLE} ${CMAKE_SOURCE_DIR}/scripts/tests/test_vae_text_inference_export.py)
+        COMMAND ${Python3_EXECUTABLE} ${CMAKE_SOURCE_DIR}/scripts/python/tests/test_vae_text_inference_export.py)
     set_tests_properties(IntegrationTest.VAETextInferenceExport PROPERTIES WORKING_DIRECTORY "${CMAKE_SOURCE_DIR}" TIMEOUT 180)
     add_test(NAME IntegrationTest.VAETextWindows
-        COMMAND ${Python3_EXECUTABLE} ${CMAKE_SOURCE_DIR}/scripts/tests/test_vae_text_windows.py)
+        COMMAND ${Python3_EXECUTABLE} ${CMAKE_SOURCE_DIR}/scripts/python/tests/test_vae_text_windows.py)
     set_tests_properties(IntegrationTest.VAETextWindows PROPERTIES WORKING_DIRECTORY "${CMAKE_SOURCE_DIR}" TIMEOUT 180)
     add_test(NAME IntegrationTest.VAETextBPE
-        COMMAND ${Python3_EXECUTABLE} ${CMAKE_SOURCE_DIR}/scripts/tests/test_vae_text_bpe.py)
+        COMMAND ${Python3_EXECUTABLE} ${CMAKE_SOURCE_DIR}/scripts/python/tests/test_vae_text_bpe.py)
     set_tests_properties(IntegrationTest.VAETextBPE PROPERTIES WORKING_DIRECTORY "${CMAKE_SOURCE_DIR}" TIMEOUT 180)
     add_test(NAME IntegrationTest.VAETextReconLoss
-        COMMAND ${Python3_EXECUTABLE} ${CMAKE_SOURCE_DIR}/scripts/tests/test_vae_text_recon_loss.py)
+        COMMAND ${Python3_EXECUTABLE} ${CMAKE_SOURCE_DIR}/scripts/python/tests/test_vae_text_recon_loss.py)
     set_tests_properties(IntegrationTest.VAETextReconLoss PROPERTIES WORKING_DIRECTORY "${CMAKE_SOURCE_DIR}" TIMEOUT 180)
     add_test(NAME IntegrationTest.VAETextValidation
-        COMMAND ${Python3_EXECUTABLE} ${CMAKE_SOURCE_DIR}/scripts/tests/test_vae_text_validation.py)
+        COMMAND ${Python3_EXECUTABLE} ${CMAKE_SOURCE_DIR}/scripts/python/tests/test_vae_text_validation.py)
     set_tests_properties(IntegrationTest.VAETextValidation PROPERTIES WORKING_DIRECTORY "${CMAKE_SOURCE_DIR}" TIMEOUT 180)
     add_test(NAME IntegrationTest.VAETextValidationWindows
-        COMMAND ${Python3_EXECUTABLE} ${CMAKE_SOURCE_DIR}/scripts/tests/test_vae_text_validation_windows.py)
+        COMMAND ${Python3_EXECUTABLE} ${CMAKE_SOURCE_DIR}/scripts/python/tests/test_vae_text_validation_windows.py)
     set_tests_properties(IntegrationTest.VAETextValidationWindows PROPERTIES WORKING_DIRECTORY "${CMAKE_SOURCE_DIR}" TIMEOUT 180)
 endif()
 mimir_add_test(ModelTest.CausalSequenceLayers test_model_causal_sequence.cpp)
@@ -959,7 +959,7 @@ set_tests_properties(RuntimeTest.VulkanPrimerOps PROPERTIES TIMEOUT 180 SKIP_RET
     LABELS "GPU;VULKAN" ENVIRONMENT "OMP_NUM_THREADS=1;MIMIR_RUNTIME_AUTOTUNE=0")
 set_tests_properties(ModelTest.PrimerOps PROPERTIES TIMEOUT 60
     ENVIRONMENT "OMP_NUM_THREADS=1;MIMIR_DISABLE_VULKAN=1;MIMIR_DISABLE_OPENCL=1;MIMIR_DISABLE_CUDA=1;MIMIR_DISABLE_ROCM=1;MIMIR_RUNTIME_AUTOTUNE=0")
-add_test(NAME LuaTest.PrimerOps COMMAND $<TARGET_FILE:mimir> --lua scripts/tests/test_primer_ops.lua)
+add_test(NAME LuaTest.PrimerOps COMMAND $<TARGET_FILE:mimir> --lua scripts/lua/tests/test_primer_ops.lua)
 set_tests_properties(LuaTest.PrimerOps PROPERTIES TIMEOUT 45 WORKING_DIRECTORY "${CMAKE_SOURCE_DIR}"
     ENVIRONMENT "OMP_NUM_THREADS=1;MIMIR_DISABLE_VULKAN=1;MIMIR_DISABLE_OPENCL=1;MIMIR_DISABLE_CUDA=1;MIMIR_DISABLE_ROCM=1;MIMIR_RUNTIME_AUTOTUNE=0")
 
@@ -1133,16 +1133,16 @@ mimir_add_test(RuntimeTest.HybridCpuAcceleration test_hybrid_cpu_acceleration.cp
 set_tests_properties(RuntimeTest.CpuTopology RuntimeTest.CpuIsaScope RuntimeTest.CpuIsaFixed RuntimeTest.CpuIsaCalibration RuntimeTest.Sha256Acceleration RuntimeTest.CpuMemoryAcceleration RuntimeTest.CpuLowPrecision RuntimeTest.CpuInt4 RuntimeTest.HybridCpuAcceleration PROPERTIES TIMEOUT 120)
 find_package(Python3 COMPONENTS Interpreter QUIET)
 if(Python3_Interpreter_FOUND)
-    add_test(NAME ScriptTest.CpuTopologyLauncher COMMAND ${Python3_EXECUTABLE} ${CMAKE_SOURCE_DIR}/scripts/tests/test_cpu_topology_launcher.py)
+    add_test(NAME ScriptTest.CpuTopologyLauncher COMMAND ${Python3_EXECUTABLE} ${CMAKE_SOURCE_DIR}/scripts/python/tests/test_cpu_topology_launcher.py)
 endif()
-add_executable(mimir_bench_sha256 EXCLUDE_FROM_ALL ../scripts/benchmarks/benchmark_sha256.cpp)
+add_executable(mimir_bench_sha256 EXCLUDE_FROM_ALL ../scripts/cpp/benchmarks/benchmark_sha256.cpp)
 target_link_libraries(mimir_bench_sha256 PRIVATE mimir_core)
-add_executable(mimir_bench_cpu_low_precision EXCLUDE_FROM_ALL ../scripts/benchmarks/benchmark_cpu_low_precision.cpp test_log_stub.cpp)
+add_executable(mimir_bench_cpu_low_precision EXCLUDE_FROM_ALL ../scripts/cpp/benchmarks/benchmark_cpu_low_precision.cpp test_log_stub.cpp)
 target_link_libraries(mimir_bench_cpu_low_precision PRIVATE mimir_core)
-add_executable(mimir_bench_cpu_int4 EXCLUDE_FROM_ALL ../scripts/benchmarks/benchmark_cpu_int4.cpp test_log_stub.cpp)
+add_executable(mimir_bench_cpu_int4 EXCLUDE_FROM_ALL ../scripts/cpp/benchmarks/benchmark_cpu_int4.cpp test_log_stub.cpp)
 target_link_libraries(mimir_bench_cpu_int4 PRIVATE mimir_core)
 set_tests_properties(RuntimeTest.HybridCpuAcceleration PROPERTIES ENVIRONMENT "OMP_NUM_THREADS=6;MIMIR_RUNTIME_AUTOTUNE=0;MIMIR_DISABLE_VULKAN=1;MIMIR_DISABLE_OPENCL=1;MIMIR_DISABLE_CUDA=1;MIMIR_DISABLE_ROCM=1")
-add_executable(mimir_bench_hybrid_cpu EXCLUDE_FROM_ALL ../scripts/benchmarks/benchmark_hybrid_cpu.cpp test_log_stub.cpp)
+add_executable(mimir_bench_hybrid_cpu EXCLUDE_FROM_ALL ../scripts/cpp/benchmarks/benchmark_hybrid_cpu.cpp test_log_stub.cpp)
 target_link_libraries(mimir_bench_hybrid_cpu PRIVATE mimir_core)
 mimir_add_test(RuntimeTest.CpuLowPrecisionRuntime test_cpu_low_precision_runtime.cpp)
 set_tests_properties(RuntimeTest.CpuLowPrecisionRuntime PROPERTIES TIMEOUT 60 ENVIRONMENT "OMP_NUM_THREADS=3;MIMIR_CPU_LOW_PRECISION=auto;MIMIR_CPU_ISA=auto")
@@ -1212,7 +1212,7 @@ endforeach()
 
 mimir_add_test(DiffusionTest.Sampling test_diffusion_sampling.cpp)
 set_tests_properties(DiffusionTest.Sampling PROPERTIES TIMEOUT 60)
-add_test(NAME LuaTest.DiffusionCatalog COMMAND $<TARGET_FILE:mimir> --lua scripts/tests/test_diffusion_catalog.lua)
+add_test(NAME LuaTest.DiffusionCatalog COMMAND $<TARGET_FILE:mimir> --lua scripts/lua/tests/test_diffusion_catalog.lua)
 set_tests_properties(LuaTest.DiffusionCatalog PROPERTIES TIMEOUT 60 WORKING_DIRECTORY "${CMAKE_SOURCE_DIR}"
     ENVIRONMENT "OMP_NUM_THREADS=1;MIMIR_RUNTIME_AUTOTUNE=0;MIMIR_DISABLE_VULKAN=1;MIMIR_DISABLE_OPENCL=1")
 

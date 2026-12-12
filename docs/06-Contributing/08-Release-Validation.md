@@ -67,7 +67,7 @@ Pour exécuter le même binaire qu'un build séparé, fixer son chemin :
 
 ```bash
 MIMIR_EXECUTABLE="$PWD/build_ci_linux/bin/mimir" \
-  ./run_mimir.sh --lua scripts/examples/inspect_vae_conv.lua
+  ./run_mimir.sh --lua scripts/lua/examples/inspect_vae_conv.lua
 ```
 
 Si le cache active JavaScript/Rust mais que la CLI annonce les bridges absents,
@@ -117,10 +117,10 @@ croisée, pas leur exécution sur un Windows réel.
 ## Documentation et notebooks
 
 ```bash
-python3 scripts/tools/verify_docs.py
-./scripts/tools/verify_api_sync.sh
-python3 -m unittest discover -s scripts/tests -p 'test_colab*.py'
-python3 scripts/tests/test_config_cli.py
+python3 scripts/python/tools/verify_docs.py
+./scripts/bash/tools/verify_api_sync.sh
+python3 -m unittest discover -s scripts/python/tests -p 'test_colab*.py'
+python3 scripts/python/tests/test_config_cli.py
 ```
 
 Les tests Colab distinguent les vérifications statiques de notebook et les tests
@@ -284,7 +284,7 @@ elle ne dépend plus de la granularité de `sleep_for` sous Windows.
 ### Téléchargement Lua pour la compilation croisée
 
 Le job MinGW prépare un overlay du port Lua via
-`scripts/ci/prepare_vcpkg_lua_mirror.py`. L'archive est cherchée d'abord sur le
+`scripts/python/ci/prepare_vcpkg_lua_mirror.py`. L'archive est cherchée d'abord sur le
 [miroir officiel PUC-Rio](https://www.lua.org/mirrors.html), puis sur lua.org.
 Le SHA-512, la version, les patches et les fichiers CMake du port vcpkg restent
 identiques. Le helper refuse une déclaration de téléchargement inattendue ou

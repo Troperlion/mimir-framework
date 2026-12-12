@@ -79,7 +79,7 @@ Bon pattern :
 
 - garder un dossier fixe `out_dir`
 - écrire dans des sous-dossiers `_interrupt_*` en cas de Ctrl+C
-- reprendre via `scripts/modules/checkpoint_resume.lua`
+- reprendre via `scripts/lua/modules/checkpoint_resume.lua`
 
 `checkpoint_resume.lua` sélectionne un candidat RawFolder. Il prend d'abord
 le sous-dossier `epoch_*` au numéro le plus élevé, puis le compare aux dossiers
@@ -124,7 +124,7 @@ compris sans bbox et avec une pondération bbox nulle.
 
 ## Reprise VAEText au milieu d'un shard
 
-Le script `scripts/training/train_vae_texte.lua` sauvegarde le parcours `all`
+Le script `scripts/lua/training/train_vae_texte.lua` sauvegarde le parcours `all`
 dans `model_config.training_state.text_windows` : passe du corpus, position du
 fichier, offset du prochain token et nombre de fenêtres déjà traitées dans
 l'époque. Le checkpoint conserve aussi les poids, les moments, le scheduler
@@ -132,7 +132,7 @@ et le compteur d'optimiseur. L'ordre des fichiers dépend de la seed et de la
 passe ; le masquage et le tirage latent dépendent de la seed et du pas.
 
 ```bash
-./run_mimir.sh --lua scripts/training/train_vae_texte.lua -- \
+./run_mimir.sh --lua scripts/lua/training/train_vae_texte.lua -- \
   --out-dir checkpoint/vae_text_windows \
   --base-tokenizer checkpoint/base_tokenizer/tokenizer.json \
   --resume true --epochs 1

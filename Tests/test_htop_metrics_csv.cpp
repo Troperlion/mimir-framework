@@ -17,9 +17,7 @@ int main() {
     display.addValidationRecord(0.125f, 0.25f, 12);
 
     std::ifstream input(csv_path);
-    const std::string csv{
-        std::istreambuf_iterator<char>(input),
-        std::istreambuf_iterator<char>()};
+    const std::string csv{std::istreambuf_iterator<char>(input), std::istreambuf_iterator<char>()};
     input.close();
     std::filesystem::remove(csv_path);
 

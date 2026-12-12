@@ -5,15 +5,16 @@
 
 int main() {
     LuaScripting lua;
-    auto& context = LuaContext::getInstance();
+    auto &context = LuaContext::getInstance();
     context.resetRuntimeState();
-    TASSERT_TRUE(lua.executeScript("local g,err=Mimir.Model.get_gradients(); assert(g==nil and type(err)=='string')"));
+    TASSERT_TRUE(lua.executeScript(
+        "local g,err=Mimir.Model.get_gradients(); assert(g==nil and type(err)=='string')"));
 
     auto model = std::make_shared<Model>();
     model->push("first", "Linear", 0);
     model->push("empty", "Identity", 0);
     model->push("last", "Linear", 0);
-    auto& layers = model->getMutableLayers();
+    auto &layers = model->getMutableLayers();
     layers[0].grad_weights = {1.f, -2.f, 3.f};
     layers[0].grad_bias = {4.f, -5.f};
     layers[2].grad_weights = {6.f, 7.f};
@@ -28,14 +29,18 @@ int main() {
         assert(Mimir.Model.get_gradients()[1] == 1)
     )"));
     const auto indexed = model->getGradients();
-    const std::vector<float> expected = {1,-2,3,4,-5,6,7,-8};
-    for (size_t i=0; i<expected.size(); ++i) TASSERT_TRUE(indexed.get(i) == expected[i]);
+    const std::vector<float> expected = {1, -2, 3, 4, -5, 6, 7, -8};
+    for (size_t i = 0; i < expected.size(); ++i)
+        TASSERT_TRUE(indexed.get(i) == expected[i]);
 
     // Stress the array part, including its non-power-of-two tail.
-    for (auto& layer : layers) { layer.grad_weights.clear(); layer.grad_bias.clear(); }
+    for (auto &layer : layers) {
+        layer.grad_weights.clear();
+        layer.grad_bias.clear();
+    }
     layers[2].grad_weights.resize(131075);
-    for (size_t i=0; i<layers[2].grad_weights.size(); ++i)
-        layers[2].grad_weights[i] = float(int(i%101)-50)*.125f;
+    for (size_t i = 0; i < layers[2].grad_weights.size(); ++i)
+        layers[2].grad_weights[i] = float(int(i % 101) - 50) * .125f;
     TASSERT_TRUE(lua.executeScript(R"(
         local g=assert(Mimir.Model.get_gradients())
         assert(#g==131075)
@@ -44,7 +49,7 @@ int main() {
     layers[2].grad_weights.clear();
     TASSERT_TRUE(lua.executeScript("assert(#Mimir.Model.get_gradients()==0)"));
     TASSERT_TRUE(lua.executeScript(R"(
-        local B=dofile('scripts/benchmarks/common.lua')
+        local B=dofile('scripts/lua/benchmarks/common.lua')
         local values={0,-1,1,1e300}
         assert(B.vector(values,4)==values)
         for _,bad in ipairs({math.huge,-math.huge,0/0,false,'1',{}}) do

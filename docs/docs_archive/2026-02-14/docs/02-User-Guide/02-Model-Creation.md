@@ -307,7 +307,7 @@ Mimir.Model.init_weights("xavier", 42)
 ### Exemple 1: Transformer (texte)
 
 > Note v2.3 : les types `encoder`/`decoder` ne font pas partie des architectures built-in du registre.
-> Utilisez `transformer` (avec une config adaptée) et référez-vous aux scripts `scripts/examples/` pour des pipelines complets.
+> Utilisez `transformer` (avec une config adaptée) et référez-vous aux scripts `scripts/lua/examples/` pour des pipelines complets.
 
 ```lua
 -- 1. Partir de la config par défaut
@@ -480,7 +480,7 @@ local config = {
 
 ## Ressources
 
-- **Scripts exemples:** `scripts/example_simple.lua`, `scripts/example_gpt.lua`
+- **Scripts exemples:** `scripts/lua/example_simple.lua`, `scripts/lua/example_gpt.lua`
 - **API complète:** [API Reference](../03-API-Reference/00-API-Complete.md)
 - **Architectures:** [Model Architectures](../05-Advanced/05-Model-Architectures.md)
 - **Pipeline API:** [Pipeline API](../05-Advanced/01-Pipeline-API.md)
@@ -513,4 +513,4 @@ Utiliser à la place:
 ---
 
 **Guide créé le 22 décembre 2025**  
-**Validé contre:** `src/LuaScripting.cpp`, `scripts/examples/example_simple.lua`, `scripts/examples/example_gpt.lua`
+**Validé contre:** `src/LuaScripting.cpp`, `scripts/lua/examples/example_simple.lua`, `scripts/lua/examples/example_gpt.lua`

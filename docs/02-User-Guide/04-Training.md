@@ -25,7 +25,7 @@ Lancer un entraînement fiable avec checkpoints et mémoire maîtrisée.
 
 Ce guide couvre le workflow complet pour entraîner un modèle Mímir : de la configuration mémoire jusqu'au checkpoint final. Il présente les deux styles disponibles — **haut-niveau** (recommandé pour la plupart des cas) et **boucle manuelle** (pour les entraînements personnalisés).
 
-> **Conseil :** si vous démarrez un nouvel entraînement, commencez par copier le script le plus proche de votre cas dans `scripts/training/` et adaptez les paramètres. C'est la façon la plus fiable de ne pas manquer une étape subtile.
+> **Conseil :** si vous démarrez un nouvel entraînement, commencez par copier le script le plus proche de votre cas dans `scripts/lua/training/` et adaptez les paramètres. C'est la façon la plus fiable de ne pas manquer une étape subtile.
 
 ---
 
@@ -108,7 +108,7 @@ Pour un entraînement sérieux, chargez le tokenizer de base préentraîné :
 
 ```lua
 -- Recommandé pour les modèles texte
-local tok = dofile(ROOTWORK .. "/scripts/modules/base_tokenizer.lua")
+local tok = dofile(ROOTWORK .. "/scripts/lua/modules/base_tokenizer.lua")
 assert(tok.load_base({path = "checkpoint/base_tokenizer/tokenizer.json", require = true}))
 ```
 
@@ -202,14 +202,14 @@ assert(ok, err)
 
 ## VAEText : fenêtres, cache et budget de pas
 
-Le script `scripts/training/train_vae_texte.lua` active `--text-window-mode all`
+Le script `scripts/lua/training/train_vae_texte.lua` active `--text-window-mode all`
 pour les nouveaux runs. Il entraîne toutes les fenêtres successives de chaque
 fichier, avec padding à la dernière fenêtre. Il ne mélange ni les fichiers ni
 les splits. Le nombre de fichiers ne représente donc plus le nombre de mises
 à jour d'une époque.
 
 ```bash
-./run_mimir.sh --lua scripts/training/train_vae_texte.lua -- \
+./run_mimir.sh --lua scripts/lua/training/train_vae_texte.lua -- \
   --dataset-index /chemin/dataset.index.json --dataset-profile pretraining \
   --base-tokenizer checkpoint/base_tokenizer/tokenizer.json \
   --out-dir checkpoint/vae_text_windows --text-window-mode all \
@@ -334,7 +334,7 @@ local cfg = {
 - API complète : [docs/03-API-Reference/10-Model.md](../03-API-Reference/10-Model.md)
 - Format des datasets : [docs/02-User-Guide/03-Data.md](03-Data.md)
 - Checkpoints : [docs/02-User-Guide/08-Checkpoints.md](08-Checkpoints.md)
-- Scripts d'exemple : `scripts/training/`, `scripts/examples/`
+- Scripts d'exemple : `scripts/lua/training/`, `scripts/lua/examples/`
 - VAEText, fenêtres et cache de tokens : [guide VAEText](11-VAEText.md)
 - VAEConv, latent et prior appris : [docs/02-User-Guide/14-VAEConv.md](14-VAEConv.md)
 
@@ -346,10 +346,10 @@ local cfg = {
 
 ## Sélection commune des datasets
 
-Tous les scripts de `scripts/training/` acceptent un index natif et un profil :
+Tous les scripts de `scripts/lua/training/` acceptent un index natif et un profil :
 
 ```bash
-OMP_NUM_THREADS=10 ./run_mimir.sh --lua scripts/training/train_vae_conv.lua -- \
+OMP_NUM_THREADS=10 ./run_mimir.sh --lua scripts/lua/training/train_vae_conv.lua -- \
   --dataset-index /chemin/dataset/dataset.index.json \
   --dataset-profile annotations
 ```
@@ -618,23 +618,23 @@ la calibration et la sauvegarde/relecture du mode sample sont vérifiés dans
 pas la qualité de génération sur un dataset réel.
 
 Le test autonome
-[`test_lumen_description_selection.py`](../../scripts/tests/test_lumen_description_selection.py)
+[`test_lumen_description_selection.py`](../../scripts/python/tests/test_lumen_description_selection.py)
 génère ses images, annotations, mini-VAE, CausalLM et tokenizers sous `/tmp`,
 avec les backends GPU désactivés. Il vérifie les descriptions primaires et
 alternatives, les exclusions, la validation externe, le holdout, la priorité
 CLI/configuration, la reprise et l'absence de fuite des splits réservés dans
 le vocabulaire Transformer. Les tests
-[Annotator](../../scripts/tests/test_lumen_annotator.py),
-[fine-tuning causal](../../scripts/tests/test_lumen_causal_training.py) et
-[reprise Lumen](../../scripts/tests/test_lumen_checkpoint_resume.py)
+[Annotator](../../scripts/python/tests/test_lumen_annotator.py),
+[fine-tuning causal](../../scripts/python/tests/test_lumen_causal_training.py) et
+[reprise Lumen](../../scripts/python/tests/test_lumen_checkpoint_resume.py)
 complètent ces vérifications sur des fixtures synthétiques.
 
-Validation : `python3 scripts/tests/test_training_dataset_selection.py` couvre chaque point d’entrée, les anciens dossiers, les domaines GAN, le lanceur shell et des entraînements natifs miniatures. Les tests de reprise VAEText/causal/GAN et T5→Lumen complètent cette couverture.
+Validation : `python3 scripts/python/tests/test_training_dataset_selection.py` couvre chaque point d’entrée, les anciens dossiers, les domaines GAN, le lanceur shell et des entraînements natifs miniatures. Les tests de reprise VAEText/causal/GAN et T5→Lumen complètent cette couverture.
 
 ### Inférence Lumen et checkpoints déplacés
 
 ```bash
-./run_mimir.sh --lua scripts/inferences/lumen_text2img_generate.lua -- \
+./run_mimir.sh --lua scripts/lua/inferences/lumen_text2img_generate.lua -- \
   --checkpoint checkpoint/lumen-causal/final --prompt "une forêt au bord d'une rivière" \
   --sampler dpmpp_2m_sde --scheduler karras --steps 30 --guidance 5 \
   --seed 1337 --out lumen-output.ppm --headless

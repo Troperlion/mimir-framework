@@ -6,7 +6,11 @@ if [[ "${1:-}" == "--firmware" || "${1:-}" == "--baremetal" ]]; then
   shift
   if [[ $# -lt 1 ]]; then echo "Usage: ./config.sh --firmware x86_64|aarch64|riscv64 [options]" >&2; exit 1; fi
   firmware_arch="$1"; shift
-  exec python3 "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/firmware/build.py" --arch "$firmware_arch" "$@"
+  firmware_menu=()
+  if [[ -t 0 && -t 1 && " $* " != *" --non-interactive "* && " $* " != *" --hardware-profile "* && " $* " != *" --help "* && " $* " != *" --list-devices "* ]]; then
+    firmware_menu+=(--configure-hardware)
+  fi
+  exec python3 "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/firmware/build.py" --arch "$firmware_arch" "${firmware_menu[@]}" "$@"
 fi
 
 CONFIG_SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -21,9 +25,12 @@ TARGET_EXPLICIT=0
 TARGET_TOOLCHAIN_ROOT=""
 TARGET_SOURCES_DIR=""
 TARGET_FETCH_DEPS=0
-source "$CONFIG_SCRIPT_DIR/scripts/tools/configure_build_target.sh"
+TARGET_HARDWARE_PROFILE=""
+TARGET_WRITE_DEVICE=""
+source "$CONFIG_SCRIPT_DIR/scripts/bash/tools/configure_build_target.sh"
 BUILD_TYPE="Release"
 VIZ_BACKEND="${MIMIR_VIZ_BACKEND:-}"
+VIZ_BACKEND_EXPLICIT=0
 SKIP_SYSTEM_DEPS="${SKIP_SYSTEM_DEPS:-0}"
 CMAKE_GENERATOR=""
 IDE_TARGETS="${MIMIR_IDE:-all}"
@@ -104,6 +111,8 @@ Usage: ./config.sh [options]
   --print-targets         Afficher le tableau des cibles sans rien modifier
   --toolchain-root DIR    SDK croisé extrait pour le firmware ou Linux natif croisé
   --sources-dir DIR       Cache des sources Lua/SQLite pour les builds croisés
+  --hardware-profile FILE Profil matériel bare metal JSON (remplace le questionnaire)
+  --write-device PATH     Préparer une écriture externe optionnelle après le build ; confirmation requise
   --fetch-deps            Télécharger les sources croisées versionnées si absentes
   --gui BACKEND           SFML, QT (Qt 6), GTK (GTK 3), WEB ou NONE
   --viz-backend BACKEND   Alias de --gui
@@ -135,7 +144,7 @@ HELP
 while [[ $# -gt 0 ]]; do
   case "$1" in
     --print-targets) build_target_table; exit 0 ;;
-    --target|--arch|--board|--toolchain-root|--sources-dir)
+    --target|--arch|--board|--toolchain-root|--sources-dir|--hardware-profile|--write-device)
       if [[ $# -lt 2 || -z "$2" || "$2" == --* ]]; then echo "[error] Valeur manquante pour $1" >&2; exit 1; fi
       case "$1" in
         --target) BUILD_TARGET="$2"; TARGET_EXPLICIT=1 ;;
@@ -143,6 +152,8 @@ while [[ $# -gt 0 ]]; do
         --board) TARGET_BOARD="$2"; TARGET_EXPLICIT=1 ;;
         --toolchain-root) TARGET_TOOLCHAIN_ROOT="$2" ;;
         --sources-dir) TARGET_SOURCES_DIR="$2" ;;
+        --hardware-profile) TARGET_HARDWARE_PROFILE="$2" ;;
+        --write-device) TARGET_WRITE_DEVICE="$2" ;;
       esac
       shift 2 ;;
     --fetch-deps) TARGET_FETCH_DEPS=1; shift ;;
@@ -150,7 +161,7 @@ while [[ $# -gt 0 ]]; do
       if [[ $# -lt 2 || -z "$2" || "$2" == --* ]]; then
         echo "[error] Valeur manquante pour $1" >&2; exit 1
       fi
-      if [[ "$1" == "--build-dir" ]]; then BUILD_DIR="$2"; BUILD_DIR_EXPLICIT=1; else VIZ_BACKEND="$2"; fi
+      if [[ "$1" == "--build-dir" ]]; then BUILD_DIR="$2"; BUILD_DIR_EXPLICIT=1; else VIZ_BACKEND="$2"; VIZ_BACKEND_EXPLICIT=1; fi
       shift 2 ;;
     --ddp|--enable-ddp) set_feature_override ENABLE_MPI 1; shift ;;
     --no-ddp|--disable-ddp) set_feature_override ENABLE_MPI 0; shift ;;
@@ -198,13 +209,13 @@ prepare_ide() {
     if [[ -z "$IDE_PYTHON" ]]; then
       echo "[error] Python 3.9+ requis pour les IDE ; utiliser --ide none pour désactiver." >&2; exit 1
     fi
-    IDE_TARGETS="$("$IDE_PYTHON" "$WORKROOT/scripts/tools/configure_ide_workspace.py" --editors "$IDE_TARGETS" --print-editors)"
+    IDE_TARGETS="$("$IDE_PYTHON" "$WORKROOT/scripts/python/tools/configure_ide_workspace.py" --editors "$IDE_TARGETS" --print-editors)"
   fi
 }
 prepare_ide
 configure_ide() {
   if [[ "$IDE_TARGETS" != none ]]; then
-    "$IDE_PYTHON" "$WORKROOT/scripts/tools/configure_ide_workspace.py" --root "$WORKROOT" --build-dir "$BUILD_DIR" --editors "$IDE_TARGETS"
+    "$IDE_PYTHON" "$WORKROOT/scripts/python/tools/configure_ide_workspace.py" --root "$WORKROOT" --build-dir "$BUILD_DIR" --editors "$IDE_TARGETS"
   fi
 }
 if [[ "$IDE_ONLY" == 1 ]]; then

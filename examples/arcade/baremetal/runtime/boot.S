@@ -8,7 +8,14 @@ mb2_header:
 /* Framebuffer request is optional: serial headless boot also works. */
 .short 5, 1
 .long 20
-.long 1024, 768, 32
+.long 0, 0, 32
+.balign 8
+/* Keep UEFI controller drivers alive for USB HID and laptop pointers. */
+.short 7, 1
+.long 8
+.short 9, 1
+.long 12
+.long bm_start_efi64
 .balign 8
 .short 0, 0
 .long 8
@@ -74,9 +81,10 @@ _start:
     or $0x80000001, %eax
     mov %eax, %cr0
     lgdt gdt_ptr
-    ljmp $8, $long_start
+    ljmp $8, $bm_long_start
 .code64
-long_start:
+.global bm_long_start
+bm_long_start:
     fninit
     ldmxcsr initial_mxcsr(%rip)
     mov $0x10, %ax
@@ -158,15 +166,18 @@ gdt_ptr:
 
 .section .bss
 .balign 4096
+.global pml4, pdpt, page_dirs
 pml4: .skip 4096
 pdpt: .skip 4096
 page_dirs: .skip 16384
 .balign 16
 boot_stack: .skip 131072
+.global boot_stack_top
 boot_stack_top:
 syscall_stack: .skip 131072
 syscall_stack_top:
 bm_user_rsp: .quad 0
+.global boot_magic, boot_info
 boot_magic: .long 0
 boot_info: .long 0
 .section .note.GNU-stack,"",@progbits

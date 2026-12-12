@@ -71,7 +71,7 @@ int main() {
     vision_request.optimizer = &optimizer;
     vision_request.mode = Model::TrainStepMode::Accumulate;
 
-    Model& generic_vision_model = vision_model;
+    Model &generic_vision_model = vision_model;
     vision_request.loss_weights = nullptr;
     const auto unmasked_vision_step = generic_vision_model.trainStep(vision_request);
     TASSERT_TRUE(unmasked_vision_step.has_value());
@@ -88,7 +88,7 @@ int main() {
     bool invalid_mask_rejected = false;
     try {
         (void)generic_vision_model.trainStep(vision_request);
-    } catch (const std::invalid_argument&) {
+    } catch (const std::invalid_argument &) {
         invalid_mask_rejected = true;
     }
     TASSERT_TRUE(invalid_mask_rejected);

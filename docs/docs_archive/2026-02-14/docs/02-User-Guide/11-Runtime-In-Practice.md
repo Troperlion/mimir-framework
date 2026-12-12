@@ -32,7 +32,7 @@ Ensuite, le script est exécuté via l’API Lua.
 Commande standard :
 
 ```bash
-./bin/mimir --lua scripts/mon_script.lua
+./bin/mimir --lua scripts/lua/mon_script.lua
 ```
 
 ### Passer des arguments au script
@@ -46,7 +46,7 @@ Tout ce qui suit le chemin du script est injecté dans :
 Exemple :
 
 ```bash
-./bin/mimir --lua scripts/train.lua -- --epochs 10 --lr 3e-4
+./bin/mimir --lua scripts/lua/train.lua -- --epochs 10 --lr 3e-4
 ```
 
 Le séparateur `--` est conseillé pour éviter qu’un futur parseur CLI ne consomme des flags destinés au script.

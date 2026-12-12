@@ -8,21 +8,30 @@
 #include <vector>
 
 class PlanRuntime final : public AbstractRuntime {
-public:
-    explicit PlanRuntime(const char* name) : name_(name) {}
-    const char* name() const override { return name_; }
-    bool initialize(const RuntimeConfig& cfg) override { config_ = cfg; return true; }
+  public:
+    explicit PlanRuntime(const char *name) : name_(name) {}
+    const char *name() const override { return name_; }
+    bool initialize(const RuntimeConfig &cfg) override {
+        config_ = cfg;
+        return true;
+    }
     void shutdown() override {}
     bool isInitialized() const override { return true; }
-    bool linearForward(const float*, const float*, const float*, float*, int, int, int) override { return false; }
-    bool forwardLayer(const std::vector<const std::vector<float>*>&,
-                      std::vector<std::vector<float>>&, const Layer&, bool) override { return false; }
+    bool linearForward(const float *, const float *, const float *, float *, int, int,
+                       int) override {
+        return false;
+    }
+    bool forwardLayer(const std::vector<const std::vector<float> *> &,
+                      std::vector<std::vector<float>> &, const Layer &, bool) override {
+        return false;
+    }
     bool supportsForwardLayerType(LayerType) const override { return true; }
     RuntimeCapabilityLevel queryForwardCapability(LayerType) const override {
         return RuntimeCapabilityLevel::Native;
     }
-private:
-    const char* name_;
+
+  private:
+    const char *name_;
 };
 
 int main() {
@@ -75,17 +84,25 @@ int main() {
     const auto no_fusion_plan = Mimir::Planning::build_execution_plan_global(
         layers, false, Mimir::Planning::PlannerMode::Static, false, false);
     TASSERT_TRUE(std::none_of(no_fusion_plan.skip_layer.begin(), no_fusion_plan.skip_layer.end(),
-                             [](uint8_t value) { return value != 0; }));
+                              [](uint8_t value) { return value != 0; }));
 
     // Inference may reuse non-overlapping, compatible host tensors.
     Layer c0 = first;
-    c0.name = "c0"; c0.inputs = {"x"}; c0.output = "t0";
+    c0.name = "c0";
+    c0.inputs = {"x"};
+    c0.output = "t0";
     Layer c1 = first;
-    c1.name = "c1"; c1.inputs = {"t0"}; c1.output = "t1";
+    c1.name = "c1";
+    c1.inputs = {"t0"};
+    c1.output = "t1";
     Layer c2 = first;
-    c2.name = "c2"; c2.inputs = {"t1"}; c2.output = "t2";
+    c2.name = "c2";
+    c2.inputs = {"t1"};
+    c2.output = "t2";
     Layer c3 = first;
-    c3.name = "c3"; c3.inputs = {"t2"}; c3.output = "y";
+    c3.name = "c3";
+    c3.inputs = {"t2"};
+    c3.output = "y";
     auto reuse_plan = Mimir::Planning::build_execution_plan_global({c0, c1, c2, c3}, false);
     Mimir::Planning::plan_host_buffer_reuse(reuse_plan, true);
     const auto t0_slot = reuse_plan.tensors.at(reuse_plan.layers[0].output).physical_buffer_id;
@@ -100,22 +117,34 @@ int main() {
                  training_plan.tensors.at(training_plan.layers[2].output).physical_buffer_id);
 
     // A branch producer stays alive until both consumers have executed.
-    Layer b0 = first; b0.name = "branch_source"; b0.inputs = {"x"}; b0.output = "shared";
-    Layer b1 = first; b1.name = "left"; b1.inputs = {"shared"}; b1.output = "left_out";
-    Layer b2 = first; b2.name = "right"; b2.inputs = {"shared"}; b2.output = "right_out";
-    Layer b3 = branch; b3.name = "merge"; b3.inputs = {"left_out", "right_out"}; b3.output = "y";
+    Layer b0 = first;
+    b0.name = "branch_source";
+    b0.inputs = {"x"};
+    b0.output = "shared";
+    Layer b1 = first;
+    b1.name = "left";
+    b1.inputs = {"shared"};
+    b1.output = "left_out";
+    Layer b2 = first;
+    b2.name = "right";
+    b2.inputs = {"shared"};
+    b2.output = "right_out";
+    Layer b3 = branch;
+    b3.name = "merge";
+    b3.inputs = {"left_out", "right_out"};
+    b3.output = "y";
     auto branch_plan = Mimir::Planning::build_execution_plan_global({b0, b1, b2, b3}, false);
     Mimir::Planning::plan_host_buffer_reuse(branch_plan, true);
-    const auto& shared = branch_plan.tensors.at(branch_plan.layers[0].output);
-    const auto& left = branch_plan.tensors.at(branch_plan.layers[1].output);
+    const auto &shared = branch_plan.tensors.at(branch_plan.layers[0].output);
+    const auto &left = branch_plan.tensors.at(branch_plan.layers[1].output);
     TASSERT_TRUE(shared.last_use == 2);
     TASSERT_TRUE(shared.physical_buffer_id != left.physical_buffer_id);
     TASSERT_TRUE(branch_plan.skip_layer[1] == 0 && branch_plan.skip_layer[2] == 0);
 
     PlanRuntime vulkan("VULKAN");
     PlanRuntime cpu("CPU");
-    auto placed = Mimir::Planning::build_execution_plan_global({c0, c1, c2}, false,
-                                                                Mimir::Planning::PlannerMode::Static);
+    auto placed = Mimir::Planning::build_execution_plan_global(
+        {c0, c1, c2}, false, Mimir::Planning::PlannerMode::Static);
     Mimir::Planning::apply_runtime_placement(placed, {&vulkan, &vulkan, &cpu});
     TASSERT_TRUE(placed.regions.size() == 2);
     TASSERT_TRUE(placed.regions[0].runtime == RuntimeKind::Vulkan);
@@ -123,10 +152,9 @@ int main() {
     TASSERT_TRUE(placed.tensors.at(placed.layers[0].output).preferred_location ==
                  Mimir::Planning::MemoryLocation::Vulkan);
     bool found_download = false;
-    for (const auto& transfer : placed.transfers) {
+    for (const auto &transfer : placed.transfers) {
         if (transfer.from == Mimir::Planning::MemoryLocation::Vulkan &&
-            transfer.to == Mimir::Planning::MemoryLocation::Host &&
-            transfer.bytes == 24) {
+            transfer.to == Mimir::Planning::MemoryLocation::Host && transfer.bytes == 24) {
             found_download = true;
         }
     }
@@ -138,15 +166,18 @@ int main() {
     TASSERT_TRUE(cost_placed.layers[0].runtime == RuntimeKind::CPU);
     TASSERT_TRUE(cost_placed.layers[0].estimated_compute_cost > 0.0);
 
-    cost_placed.layers[0].measured_costs={{&vulkan, Mimir::Planning::Calibration::configuration(vulkan),1e-7},{&cpu,Mimir::Planning::Calibration::configuration(cpu),1e-3}};
-    Mimir::Planning::apply_runtime_placement(cost_placed,{&vulkan,&cpu});
-    TASSERT_TRUE(cost_placed.layers[0].runtime==RuntimeKind::Vulkan);
+    cost_placed.layers[0].measured_costs = {
+        {&vulkan, Mimir::Planning::Calibration::configuration(vulkan), 1e-7},
+        {&cpu, Mimir::Planning::Calibration::configuration(cpu), 1e-3}};
+    Mimir::Planning::apply_runtime_placement(cost_placed, {&vulkan, &cpu});
+    TASSERT_TRUE(cost_placed.layers[0].runtime == RuntimeKind::Vulkan);
     TASSERT_TRUE(cost_placed.layers[0].measured_host_roundtrip);
-    TASSERT_TRUE(cost_placed.tensors.at(cost_placed.layers[0].output).preferred_location==Mimir::Planning::MemoryLocation::Host);
-    TASSERT_TRUE(cost_placed.transfers.size()==2); // real host upload AND download
-    cost_placed.layers[0].measured_costs[0].seconds=.01;
-    Mimir::Planning::apply_runtime_placement(cost_placed,{&vulkan,&cpu});
-    TASSERT_TRUE(cost_placed.layers[0].runtime==RuntimeKind::CPU);
+    TASSERT_TRUE(cost_placed.tensors.at(cost_placed.layers[0].output).preferred_location ==
+                 Mimir::Planning::MemoryLocation::Host);
+    TASSERT_TRUE(cost_placed.transfers.size() == 2); // real host upload AND download
+    cost_placed.layers[0].measured_costs[0].seconds = .01;
+    Mimir::Planning::apply_runtime_placement(cost_placed, {&vulkan, &cpu});
+    TASSERT_TRUE(cost_placed.layers[0].runtime == RuntimeKind::CPU);
 
     Mimir::RuntimeTensorHandle resident({2, 3}, Mimir::DType::F32);
     TASSERT_TRUE(resident.bytes() == 24);
@@ -179,11 +210,9 @@ int main() {
     vulkan_record.observed_seconds = 0.002;
     benchmark_cache.record(cpu_record);
     benchmark_cache.record(vulkan_record);
-    TASSERT_TRUE(Mimir::Planning::select_runtime_by_benchmark(
-        c0,
-        placed.tensors.at(placed.layers[0].output),
-        {&vulkan, &cpu},
-        benchmark_cache) == &cpu);
+    TASSERT_TRUE(
+        Mimir::Planning::select_runtime_by_benchmark(c0, placed.tensors.at(placed.layers[0].output),
+                                                     {&vulkan, &cpu}, benchmark_cache) == &cpu);
 
     auto scratch_plan = Mimir::Planning::build_execution_plan_global({c0}, false);
     Layer conv;

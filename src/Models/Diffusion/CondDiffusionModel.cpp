@@ -8,16 +8,17 @@ CondDiffusionModel::CondDiffusionModel() {
     setHasEncoder(true);
 }
 
-void CondDiffusionModel::buildFromConfig(const Config& cfg) {
+void CondDiffusionModel::buildFromConfig(const Config &cfg) {
     cfg_ = cfg;
     buildInto(*this, cfg_);
 }
 
-void CondDiffusionModel::buildInto(Model& model, const Config& cfg) {
-    const auto selected_sampling=Mimir::Sampling::Registry::resolve({{"sampler",cfg.sampler},{"scheduler",cfg.scheduler}});
+void CondDiffusionModel::buildInto(Model &model, const Config &cfg) {
+    const auto selected_sampling = Mimir::Sampling::Registry::resolve(
+        {{"sampler", cfg.sampler}, {"scheduler", cfg.scheduler}});
     model.getMutableLayers().clear();
-    model.modelConfig["sampler"]=Mimir::Sampling::name(selected_sampling.sampler);
-    model.modelConfig["scheduler"]=Mimir::Sampling::name(selected_sampling.scheduler);
+    model.modelConfig["sampler"] = Mimir::Sampling::name(selected_sampling.sampler);
+    model.modelConfig["scheduler"] = Mimir::Sampling::name(selected_sampling.scheduler);
     model.setModelName("CondDiffusionModel");
     model.modelConfig["type"] = "cond_diffusion";
 
@@ -45,13 +46,15 @@ void CondDiffusionModel::buildInto(Model& model, const Config& cfg) {
     model.modelConfig["output_dim"] = latent_dim;
 
     model.push("cdiff/raw_in", "Identity", 0);
-    if (auto* L = model.getLayerByName("cdiff/raw_in")) {
+    if (auto *L = model.getLayerByName("cdiff/raw_in")) {
         L->inputs = {"__input__"};
         L->output = "cdiff/in";
     }
 
-    model.push("cdiff/fc1", "Linear", static_cast<size_t>(in_dim) * static_cast<size_t>(hidden) + static_cast<size_t>(hidden));
-    if (auto* L = model.getLayerByName("cdiff/fc1")) {
+    model.push("cdiff/fc1", "Linear",
+               static_cast<size_t>(in_dim) * static_cast<size_t>(hidden) +
+                   static_cast<size_t>(hidden));
+    if (auto *L = model.getLayerByName("cdiff/fc1")) {
         L->inputs = {"cdiff/in"};
         L->output = "cdiff/h1";
         L->in_features = in_dim;
@@ -60,14 +63,14 @@ void CondDiffusionModel::buildInto(Model& model, const Config& cfg) {
     }
 
     model.push("cdiff/act1", "GELU", 0);
-    if (auto* L = model.getLayerByName("cdiff/act1")) {
+    if (auto *L = model.getLayerByName("cdiff/act1")) {
         L->inputs = {"cdiff/h1"};
         L->output = "cdiff/h1_act";
     }
 
     if (dropout > 0.0f) {
         model.push("cdiff/drop", "Dropout", 0);
-        if (auto* L = model.getLayerByName("cdiff/drop")) {
+        if (auto *L = model.getLayerByName("cdiff/drop")) {
             L->inputs = {"cdiff/h1_act"};
             L->output = "cdiff/h1_drop";
             L->dropout_p = dropout;
@@ -76,8 +79,10 @@ void CondDiffusionModel::buildInto(Model& model, const Config& cfg) {
 
     const std::string mid = (dropout > 0.0f) ? "cdiff/h1_drop" : "cdiff/h1_act";
 
-    model.push("cdiff/out", "Linear", static_cast<size_t>(hidden) * static_cast<size_t>(latent_dim) + static_cast<size_t>(latent_dim));
-    if (auto* L = model.getLayerByName("cdiff/out")) {
+    model.push("cdiff/out", "Linear",
+               static_cast<size_t>(hidden) * static_cast<size_t>(latent_dim) +
+                   static_cast<size_t>(latent_dim));
+    if (auto *L = model.getLayerByName("cdiff/out")) {
         L->inputs = {mid};
         L->output = "x";
         L->in_features = hidden;

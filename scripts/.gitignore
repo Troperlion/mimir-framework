@@ -1,0 +1,8 @@
+# Source tools moved under language directories must remain versionable.
+# The repository-level tools/ rule targets generated/local tool directories.
+!lua/tools/
+!lua/tools/*.lua
+!python/tools/
+!python/tools/*.py
+!bash/tools/
+!bash/tools/*.sh

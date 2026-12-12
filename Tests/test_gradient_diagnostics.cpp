@@ -14,7 +14,8 @@ int main() {
     TASSERT_NEAR(stats.clip_rate, 50, 1e-6f);
     // An old spike and its clipping decision expire together.
     rolling.record(10000, true);
-    for (int i = 1; i <= 256; ++i) rolling.record(i, i % 2 == 0);
+    for (int i = 1; i <= 256; ++i)
+        rolling.record(i, i % 2 == 0);
     stats = rolling.snapshot();
     TASSERT_TRUE(stats.samples == 256);
     TASSERT_NEAR(stats.grad_norm_median, 128.5f, 1e-6f);
@@ -26,14 +27,14 @@ int main() {
     stats = rolling.snapshot();
     TASSERT_TRUE(stats.nonfinite == 2 && std::isfinite(stats.grad_norm_median));
 
-    for (const auto* backend : {"CUDA", "ROCM", "VULKAN", "OPENCL"})
+    for (const auto *backend : {"CUDA", "ROCM", "VULKAN", "OPENCL"})
         setTestEnvironment((std::string("MIMIR_DISABLE_") + backend).c_str(), "1");
     setTestEnvironment("MIMIR_DISABLE_CPU", "0");
     Model model;
     model.push("active", "Linear", 2);
     model.push("frozen", "Linear", 1);
     model.allocateParams();
-    auto& layers = model.getMutableLayers();
+    auto &layers = model.getMutableLayers();
     std::fill(layers[0].getWeights(), layers[0].getWeights() + 2, 0.f);
     layers[0].grad_weights = {3, 4};
     layers[1].grad_weights = {1000};
@@ -61,7 +62,8 @@ int main() {
     model.modelConfig["grad_clip_norm"] = 0.f;
     layers[0].grad_weights = {6, 8};
     model.optimizerStep(opt, .1f);
-    for (int i = 0; i < 10; ++i) monitor.updateMetrics(AsyncMonitor::Metrics{});
+    for (int i = 0; i < 10; ++i)
+        monitor.updateMetrics(AsyncMonitor::Metrics{});
     stats = config->gradient_diagnostics.snapshot();
     TASSERT_TRUE(stats.samples == 2);
     TASSERT_NEAR(stats.clip_rate, 50, 1e-6f);

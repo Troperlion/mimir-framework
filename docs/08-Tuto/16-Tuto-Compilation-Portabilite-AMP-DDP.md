@@ -118,7 +118,7 @@ validation et le temps complet au run FP32 de référence.
 Le script de vérification du setter de dtype peut se lancer sans dataset :
 
 ```bash
-./run_mimir.sh --lua scripts/benchmarks/dtype_api_smoke.lua
+./run_mimir.sh --lua scripts/lua/benchmarks/dtype_api_smoke.lua
 ```
 
 Il vérifie l'API de dtype, pas une preuve d'exécution AMP native.
@@ -145,7 +145,7 @@ dossier de sortie :
 
 ```bash
 MIMIR_EXECUTABLE="$PWD/build-ddp/bin/mimir" \
-./run_mimir.sh --mpi-ranks 2 --lua scripts/training/train_causal_lm.lua -- \
+./run_mimir.sh --mpi-ranks 2 --lua scripts/lua/training/train_causal_lm.lua -- \
   --corpus /tmp/mimir_tutoriels/corpus.txt \
   --tokenizer /tmp/mimir_tutoriels/causal_ddp/tokenizer.json \
   --checkpoint-dir /tmp/mimir_tutoriels/causal_ddp \

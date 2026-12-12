@@ -19,10 +19,10 @@ de sortie Llama indépendantes des embeddings :
 ```bash
 cmake --build build --target mimir -j3
 
-./run_mimir.sh --lua scripts/tools/convert_external_safetensors.lua -- \
+./run_mimir.sh --lua scripts/lua/tools/convert_external_safetensors.lua -- \
   --in /chemin/llama-hf --inspect-only
 
-./run_mimir.sh --lua scripts/tools/convert_external_safetensors.lua -- \
+./run_mimir.sh --lua scripts/lua/tools/convert_external_safetensors.lua -- \
   --in /chemin/llama-hf --out exports/llama --seq-len 128 --compile
 ```
 
@@ -97,7 +97,7 @@ pas le prompt. Pour Llama 2 avec `tokenizer.model`, l'outil suivant crée les ID
 
 ```bash
 .venv/bin/python -m pip install sentencepiece
-./run_mimir.sh --lua scripts/tools/encode_sentencepiece_prompt.lua -- \
+./run_mimir.sh --lua scripts/lua/tools/encode_sentencepiece_prompt.lua -- \
   --tokenizer-model exports/llama/original-tokenizer.model \
   --prompt "Bonjour, présente-toi en quelques phrases." \
   --out exports/llama/prompt_ids.json
@@ -123,7 +123,7 @@ tokenizer d'origine, avec son traitement BOS/EOS approprié. Par exemple,
 dans le vocabulaire du modèle choisi :
 
 ```bash
-./run_mimir.sh --lua scripts/inferences/imported_llama_forward.lua -- \
+./run_mimir.sh --lua scripts/lua/inferences/imported_llama_forward.lua -- \
   --architecture exports/llama/architecture.mpk \
   --weights exports/llama/weights.safetensors \
   --ids-json prompt_ids.json --out logits.json --max-new-tokens 8
@@ -142,7 +142,7 @@ consécutives commençant à zéro ; il ne fournit pas une interface de chat HF.
 ## Vérifier la conversion
 
 ```bash
-python3 scripts/tests/test_external_llama_conversion.py
+python3 scripts/python/tests/test_external_llama_conversion.py
 ```
 
 Python sert uniquement au test : génération de petites fixtures déterministes,

@@ -7,20 +7,22 @@
 #include <stdexcept>
 
 int main() {
-    if (std::system("dotnet --list-sdks >/dev/null 2>&1") != 0) return 77;
+    if (std::system("dotnet --list-sdks >/dev/null 2>&1") != 0)
+        return 77;
     try {
         NativeBridge::TemporaryDirectory temporary;
-        auto& context = CSharpContext::getInstance();
+        auto &context = CSharpContext::getInstance();
         context.resetRuntimeState();
         struct RuntimeCleanup {
-            CSharpContext& context;
+            CSharpContext &context;
             ~RuntimeCleanup() { context.resetRuntimeState(); }
         } cleanup{context};
-        auto& lua = LuaContext::getInstance();
+        auto &lua = LuaContext::getInstance();
         const auto original = lua.currentModel;
         CSharpScripting cs;
         cs.setArgs("test.csx", {"é漢字 | spaces"});
-        cs.setSystemConfig(json{{"marker",42},{"artifacts",temporary.path.string()}}, "/tmp/config.json", "/tmp");
+        cs.setSystemConfig(json{{"marker", 42}, {"artifacts", temporary.path.string()}},
+                           "/tmp/config.json", "/tmp");
         if (!cs.executeScript(R"CS(
 if ((long)CONF.marker != 42 || (string)arg[1] != "é漢字 | spaces" ||
     CONF_PATH != "/tmp/config.json" || CONF_DIR != "/tmp") throw new Exception("configuration/args");
@@ -100,18 +102,33 @@ foreach (string variant in new [] {"lora", "dora"}) {
     Serialization.load(path);
 }
 Console.WriteLine("CSHARP_ONNX_NATIVE_OK");
-)CS")) throw std::runtime_error("C# native parity failed");
-        if (lua.currentModel != original) throw std::runtime_error("C# changed Lua context");
-        {std::ifstream file(temporary.path/"prediction.json");json saved;file>>saved;
-         const auto native=context.currentModel->forwardPass(std::vector<float>{1,2,3,3,2,1},false);
-         if (saved.get<std::vector<float>>() != native) throw std::runtime_error("C# prediction differs from native");}
-        if (!cs.executeScript("if ((long)Model.total_params()!=8) throw new Exception(\"lost context\");"))
+)CS"))
+            throw std::runtime_error("C# native parity failed");
+        if (lua.currentModel != original)
+            throw std::runtime_error("C# changed Lua context");
+        {
+            std::ifstream file(temporary.path / "prediction.json");
+            json saved;
+            file >> saved;
+            const auto native =
+                context.currentModel->forwardPass(std::vector<float>{1, 2, 3, 3, 2, 1}, false);
+            if (saved.get<std::vector<float>>() != native)
+                throw std::runtime_error("C# prediction differs from native");
+        }
+        if (!cs.executeScript(
+                "if ((long)Model.total_params()!=8) throw new Exception(\"lost context\");"))
             throw std::runtime_error("C# context not persistent");
-        if (cs.executeScript("throw new Exception(\"intentional\");")) throw std::runtime_error("runtime failure accepted");
-        if (cs.executeScript("invalid syntax !!!")) throw std::runtime_error("compile failure accepted");
-        if (!cs.executeScript("if ((long)Model.total_params()!=8) throw new Exception(\"lost model\");"))
+        if (cs.executeScript("throw new Exception(\"intentional\");"))
+            throw std::runtime_error("runtime failure accepted");
+        if (cs.executeScript("invalid syntax !!!"))
+            throw std::runtime_error("compile failure accepted");
+        if (!cs.executeScript(
+                "if ((long)Model.total_params()!=8) throw new Exception(\"lost model\");"))
             throw std::runtime_error("C# failed to recover after errors");
         context.resetRuntimeState();
         std::cout << "CSHARP_PARITY_CONTEXT_AND_ERRORS_OK\n";
-    } catch (const std::exception& e) {std::cerr<<e.what()<<'\n';return 1;}
+    } catch (const std::exception &e) {
+        std::cerr << e.what() << '\n';
+        return 1;
+    }
 }

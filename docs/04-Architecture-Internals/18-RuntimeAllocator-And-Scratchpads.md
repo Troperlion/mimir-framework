@@ -184,7 +184,7 @@ Ce mécanisme est utilisé dans le runtime forward/backward pour éviter des cor
 
 ## 7) Audit des allocations du moteur et mesures complètes
 
-Le benchmark `scripts/benchmarks/benchmark_whole_model.cpp` mesure le chemin
+Le benchmark `scripts/cpp/benchmarks/benchmark_whole_model.cpp` mesure le chemin
 public `Model::trainStep` (forward, loss, backward et optimiseur), puis
 l'inférence et les étapes isolées. Il rapporte les allocations C++ du thread
 appelant, leurs octets, les temps bruts, le démarrage à froid et le pic RSS.

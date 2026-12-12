@@ -42,7 +42,7 @@ OMP_NUM_THREADS=10 \
 MIMIR_DISABLE_ROCM=1 MIMIR_DISABLE_CUDA=1 \
 MIMIR_DISABLE_VULKAN=1 MIMIR_DISABLE_OPENCL=1 \
 MIMIR_RUNTIME_AUTOTUNE=1 MIMIR_RUNTIME_AUTOTUNE_PER_PASS=1 \
-./run_mimir.sh --lua scripts/training/train_vae_texte.lua -- \
+./run_mimir.sh --lua scripts/lua/training/train_vae_texte.lua -- \
   --dataset-index "/chemin/dataset.index.json" --dataset-profile discussion \
   --base-tokenizer checkpoint/base_tokenizer/tokenizer.json \
   --out-dir checkpoint/vae_text_v3 --resume false \
@@ -95,7 +95,7 @@ Choisir un dossier de sortie neuf pour un nouveau modèle. Pour reprendre ce
 run, conserver le tokenizer de base et le dossier de sortie :
 
 ```bash
-./run_mimir.sh --lua scripts/training/train_vae_texte.lua -- \
+./run_mimir.sh --lua scripts/lua/training/train_vae_texte.lua -- \
   --out-dir checkpoint/vae_text_v3 --resume true --epochs 2 \
   --base-tokenizer checkpoint/base_tokenizer/tokenizer.json --no-viz --no-htop
 ```
@@ -134,7 +134,7 @@ et `--context-dir` restent disponibles. Un répertoire contenant
 `dataset.index.json` utilise automatiquement cet index.
 
 ```bash
-./run_mimir.sh --lua scripts/training/train_vae_texte.lua -- \
+./run_mimir.sh --lua scripts/lua/training/train_vae_texte.lua -- \
   --dataset-index /chemin/dataset.index.json --dataset-profile pretraining \
   --base-tokenizer /chemin/base_tokenizer.json --out-dir checkpoint/vae_pretraining
 ```
@@ -282,7 +282,7 @@ le curseur poursuit les fenêtres suivantes à l'époque suivante, sans revenir 
 début des shards. Ce budget permet aussi un horizon de scheduler déterminé.
 
 ```bash
-./run_mimir.sh --lua scripts/training/train_vae_texte.lua -- \
+./run_mimir.sh --lua scripts/lua/training/train_vae_texte.lua -- \
   --dataset-index /chemin/dataset.index.json --dataset-profile pretraining \
   --base-tokenizer checkpoint/base_tokenizer/tokenizer.json \
   --out-dir checkpoint/vae_text_windows --text-window-mode all \
@@ -558,7 +558,7 @@ négation, changement de thème). Les exemples fournis sont pédagogiques et ne
 constituent pas un benchmark sémantique.
 
 ```bash
-./run_mimir.sh --lua scripts/training/train_vae_texte.lua -- \
+./run_mimir.sh --lua scripts/lua/training/train_vae_texte.lua -- \
   --corpus /chemin/textes --base-tokenizer /chemin/tokenizer.json \
   --out-dir checkpoint/vae_text_correlations --resume false \
   --correlation-probes configs/vae_text_correlation_probes_fr.json \
@@ -594,7 +594,7 @@ l'ancienne interface à entrées nommées. Les prompts vides ou dépassant `seq_
 sont refusés ; découper les textes longs en fenêtres.
 
 ```bash
-./run_mimir.sh --lua scripts/inferences/vae_text_logits.lua -- \
+./run_mimir.sh --lua scripts/lua/inferences/vae_text_logits.lua -- \
   --checkpoint checkpoint/vae_text_trained \
   --prompt "Le chat dort sur le canapé." --out /tmp/vae_text_logits.json
 ```
@@ -602,7 +602,7 @@ sont refusés ; découper les textes longs en fenêtres.
 Pour exporter seulement les meilleurs tokens par position :
 
 ```bash
-./run_mimir.sh --lua scripts/inferences/vae_text_logits.lua -- \
+./run_mimir.sh --lua scripts/lua/inferences/vae_text_logits.lua -- \
   --checkpoint checkpoint/vae_text_trained --prompt "Le chat dort." \
   --top-k 5 --out /tmp/vae_text_top5.json
 ```
@@ -627,7 +627,7 @@ un modèle de réponse conversationnelle ou de prédiction du prochain token.
 
 ## Décodage et sampling
 
-Le script `scripts/inferences/vae_text_logits.lua` réalise déjà le parcours
+Le script `scripts/lua/inferences/vae_text_logits.lua` réalise déjà le parcours
 prompt → logits et reconstruit le texte par argmax. `--top-k N` réduit l'export
 aux N meilleurs logits bruts par position ; ce réglage ne réalise pas un
 tirage aléatoire et n'applique pas de température.
@@ -638,10 +638,10 @@ appliquer la politique de sélection souhaitée puis décoder les IDs avec le
 tokenizer du checkpoint. Inspecter les deux graphes avant de les composer :
 
 ```bash
-./bin/mimir --lua scripts/tools/inspect_architectures.lua -- \
+./bin/mimir --lua scripts/lua/tools/inspect_architectures.lua -- \
   --list vae_text --params --layers
 
-./bin/mimir --lua scripts/tools/inspect_architectures.lua -- \
+./bin/mimir --lua scripts/lua/tools/inspect_architectures.lua -- \
   --list vae_text_decode --params --layers
 ```
 
@@ -654,13 +654,13 @@ le mode `all` parcourt les fenêtres successives ; le mode historique `sample`
 tire une fenêtre de `seq_len` tokens à chaque visite. Aucun corpus n'est téléchargé automatiquement.
 
 ```bash
-./run_mimir.sh --lua scripts/training/train_vae_texte.lua -- \
+./run_mimir.sh --lua scripts/lua/training/train_vae_texte.lua -- \
   --context-dir /chemin/contextes_naturels \
   --out-dir checkpoint/vae_text_trained \
   --base-tokenizer checkpoint/base_tokenizer/tokenizer.json \
   --seq-len 256 --d-model 256 --latent-tokens 32 --epochs 5
 
-./run_mimir.sh --lua scripts/training/train_lumen_diffusion.lua -- \
+./run_mimir.sh --lua scripts/lua/training/train_lumen_diffusion.lua -- \
   --dataset /chemin/images_et_captions \
   --vae-checkpoint checkpoint/vae_conv_trained \
   --text-vae-checkpoint checkpoint/vae_text_trained \

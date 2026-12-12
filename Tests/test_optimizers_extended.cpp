@@ -11,8 +11,8 @@ namespace {
 
 struct Fixture {
     Model model;
-    Layer* layer = nullptr;
-    float* weights = nullptr;
+    Layer *layer = nullptr;
+    float *weights = nullptr;
 
     Fixture() {
         model.push("parameter", "Constant", 3);
@@ -28,7 +28,7 @@ struct Fixture {
         layer->grad_weights = {0.2f, -0.4f, 0.1f};
     }
 
-    const Optimizer::MomentBlock& moments(const Optimizer& optimizer) const {
+    const Optimizer::MomentBlock &moments(const Optimizer &optimizer) const {
         return optimizer.mv_by_param_ptr.at(reinterpret_cast<std::uintptr_t>(weights));
     }
 };
@@ -44,16 +44,15 @@ Optimizer optimizer(OptimizerType type) {
     return result;
 }
 
-}  // namespace
+} // namespace
 
 int main() {
     constexpr float learning_rate = 0.01f;
 
     // A zero gradient must not clip valid parameters outside [-3, 3].
-    for (const auto type : {OptimizerType::SGD, OptimizerType::ADAM,
-         OptimizerType::ADAMW, OptimizerType::LION, OptimizerType::ADAFACTOR,
-         OptimizerType::RADAM, OptimizerType::NADAM, OptimizerType::RMSPROP,
-         OptimizerType::LAMB}) {
+    for (const auto type : {OptimizerType::SGD, OptimizerType::ADAM, OptimizerType::ADAMW,
+                            OptimizerType::LION, OptimizerType::ADAFACTOR, OptimizerType::RADAM,
+                            OptimizerType::NADAM, OptimizerType::RMSPROP, OptimizerType::LAMB}) {
         Fixture fixture;
         auto opt = optimizer(type);
         fixture.weights[0] = 5.0f;
@@ -64,7 +63,6 @@ int main() {
         TASSERT_NEAR(fixture.weights[1], -6.0f, 0.0f);
         TASSERT_NEAR(fixture.weights[2], 0.5f, 0.0f);
     }
-
 
     {
         Fixture fixture;
@@ -91,16 +89,17 @@ int main() {
         for (int step = 0; step < 8; ++step) {
             const float residual = step < 2 ? 0.5f : (step < 5 ? -0.01f : 0.0f);
             std::vector<float> prediction(fixture.weights, fixture.weights + 3);
-            const std::vector<float> target = {
-                prediction[0] - residual, prediction[1] + residual, prediction[2]};
-            const auto loss = RuntimeLossGrad::pixel_loss_and_grad(
-                prediction, target, "huber", loss_options);
+            const std::vector<float> target = {prediction[0] - residual, prediction[1] + residual,
+                                               prediction[2]};
+            const auto loss =
+                RuntimeLossGrad::pixel_loss_and_grad(prediction, target, "huber", loss_options);
             fixture.layer->grad_weights = loss.grad;
             for (int i = 0; i < 3; ++i) {
                 const double residual_i = static_cast<double>(prediction[i]) - target[i];
-                const double gradient = std::clamp(residual_i,
-                    -static_cast<double>(loss_options.huber_delta),
-                    static_cast<double>(loss_options.huber_delta)) / 3.0;
+                const double gradient =
+                    std::clamp(residual_i, -static_cast<double>(loss_options.huber_delta),
+                               static_cast<double>(loss_options.huber_delta)) /
+                    3.0;
                 TASSERT_NEAR(loss.grad[i], gradient, 1e-9f);
                 const double update = opt.beta1 * momentum[i] + (1.0 - opt.beta1) * gradient;
                 expected_weights[i] *= 1.0 - learning_rate * opt.weight_decay;

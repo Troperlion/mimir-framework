@@ -45,8 +45,8 @@ vue principale. Consulter cette vue ne modifie aucun paramètre d'entraînement.
 
 Sous Linux, les fenêtres utilisent l'identité de bureau `mimir` et le SVG
 canonique pour être reconnues par le dock, y compris les hôtes Qt/GTK. Pour un
-lancement depuis un checkout, le [script d'installation](../../scripts/tools/install_mimir_desktop.py),
-appelé avec `python3 scripts/tools/install_mimir_desktop.py`, enregistre l'entrée
+lancement depuis un checkout, le [script d'installation](../../scripts/python/tools/install_mimir_desktop.py),
+appelé avec `python3 scripts/python/tools/install_mimir_desktop.py`, enregistre l'entrée
 `mimir.desktop` et son icône sous `~/.local/share`. L'option
 `--dry-run` affiche les fichiers prévus ; `--prefix` et `--executable` permettent
 un autre emplacement. Le script préserve les entrées personnalisées existantes.

@@ -6,16 +6,8 @@
 #include <stdexcept>
 
 class VaeValidationFeedback {
-public:
-    enum class Action {
-        Ignored,
-        FirstPoint,
-        Reward,
-        Penalty,
-        Plateau,
-        KlCollapse,
-        KlExcess
-    };
+  public:
+    enum class Action { Ignored, FirstPoint, Reward, Penalty, Plateau, KlCollapse, KlExcess };
 
     struct Config {
         bool enabled = true;
@@ -63,9 +55,8 @@ public:
         Decision decision;
         decision.lr_scale = lr_scale_;
         decision.kl_beta = kl_beta_;
-        if (!config_.enabled || step < config_.min_steps ||
-            !std::isfinite(reconstruction) || reconstruction < 0.0f ||
-            !std::isfinite(kl) || kl < 0.0f) {
+        if (!config_.enabled || step < config_.min_steps || !std::isfinite(reconstruction) ||
+            reconstruction < 0.0f || !std::isfinite(kl) || kl < 0.0f) {
             return decision;
         }
 
@@ -75,24 +66,17 @@ public:
             decision.action = Action::FirstPoint;
         } else {
             const float denominator = std::max(1e-12f, std::abs(best_reconstruction_));
-            decision.relative_change =
-                (best_reconstruction_ - reconstruction) / denominator;
+            decision.relative_change = (best_reconstruction_ - reconstruction) / denominator;
             if (decision.relative_change > config_.improve_threshold) {
                 const float previous = lr_scale_;
-                lr_scale_ = std::min(
-                    config_.lr_scale_max,
-                    lr_scale_ * config_.lr_reward_factor
-                );
+                lr_scale_ = std::min(config_.lr_scale_max, lr_scale_ * config_.lr_reward_factor);
                 decision.lr_changed = lr_scale_ != previous;
                 decision.rewarded = true;
                 best_reconstruction_ = reconstruction;
                 decision.action = Action::Reward;
             } else if (decision.relative_change < -config_.improve_threshold) {
                 const float previous = lr_scale_;
-                lr_scale_ = std::max(
-                    config_.lr_scale_min,
-                    lr_scale_ * config_.lr_penalty_factor
-                );
+                lr_scale_ = std::max(config_.lr_scale_min, lr_scale_ * config_.lr_penalty_factor);
                 decision.lr_changed = lr_scale_ != previous;
                 decision.penalized = true;
                 decision.action = Action::Penalty;
@@ -118,11 +102,7 @@ public:
             }
 
             const float previous = kl_beta_;
-            kl_beta_ = std::clamp(
-                kl_beta_ * factor,
-                config_.kl_beta_min,
-                config_.kl_beta_max
-            );
+            kl_beta_ = std::clamp(kl_beta_ * factor, config_.kl_beta_min, config_.kl_beta_max);
             decision.kl_changed = kl_beta_ != previous;
         }
 
@@ -134,12 +114,14 @@ public:
     float lrScale() const { return lr_scale_; }
     float klBeta() const { return kl_beta_; }
     State state() const { return {lr_scale_, kl_beta_, best_reconstruction_}; }
-    const Config& config() const { return config_; }
-    void restore(const State& state) {
+    const Config &config() const { return config_; }
+    void restore(const State &state) {
         if (!std::isfinite(state.lr_scale) || state.lr_scale < 0.0f ||
-            ((state.lr_scale < config_.lr_scale_min || state.lr_scale > config_.lr_scale_max) && state.lr_scale != 1.0f) ||
+            ((state.lr_scale < config_.lr_scale_min || state.lr_scale > config_.lr_scale_max) &&
+             state.lr_scale != 1.0f) ||
             !std::isfinite(state.kl_beta) || state.kl_beta < 0.0f ||
-            ((state.kl_beta < config_.kl_beta_min || state.kl_beta > config_.kl_beta_max) && state.kl_beta != config_.initial_kl_beta) ||
+            ((state.kl_beta < config_.kl_beta_min || state.kl_beta > config_.kl_beta_max) &&
+             state.kl_beta != config_.initial_kl_beta) ||
             (!std::isnan(state.best_reconstruction) &&
              (!std::isfinite(state.best_reconstruction) || state.best_reconstruction < 0.0f))) {
             throw std::invalid_argument("Invalid VAE validation feedback checkpoint state");
@@ -149,7 +131,7 @@ public:
         best_reconstruction_ = state.best_reconstruction;
     }
 
-private:
+  private:
     static Config sanitize(Config config) {
         config.lr_reward_factor = std::max(1.0f, config.lr_reward_factor);
         config.lr_penalty_factor = std::clamp(config.lr_penalty_factor, 0.0f, 1.0f);
@@ -160,11 +142,8 @@ private:
         config.initial_kl_beta = std::max(0.0f, config.initial_kl_beta);
         config.kl_beta_min = std::max(0.0f, config.kl_beta_min);
         config.kl_beta_max = std::max(config.kl_beta_min, config.kl_beta_max);
-        config.initial_kl_beta = std::clamp(
-            config.initial_kl_beta,
-            config.kl_beta_min,
-            config.kl_beta_max
-        );
+        config.initial_kl_beta =
+            std::clamp(config.initial_kl_beta, config.kl_beta_min, config.kl_beta_max);
         config.kl_target_min = std::max(0.0f, config.kl_target_min);
         config.kl_target_max = std::max(config.kl_target_min, config.kl_target_max);
         config.kl_reward_factor = std::clamp(config.kl_reward_factor, 0.0f, 1.0f);

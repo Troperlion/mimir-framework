@@ -15,7 +15,7 @@ namespace ScriptingBridgeCommon {
 
 std::string ensureRootWorkEnv() {
     std::filesystem::path root;
-    if (const char* configured = std::getenv(kEnvRootWork); configured && *configured) {
+    if (const char *configured = std::getenv(kEnvRootWork); configured && *configured) {
         root = configured;
     } else {
         root = std::filesystem::current_path();
@@ -39,25 +39,30 @@ std::string archCacheFilePath() {
 
 std::string loadArchCacheJson() {
     std::ifstream f(archCacheFilePath());
-    if (!f.is_open()) return "{}";
-    std::string s((std::istreambuf_iterator<char>(f)),
-                  std::istreambuf_iterator<char>());
+    if (!f.is_open())
+        return "{}";
+    std::string s((std::istreambuf_iterator<char>(f)), std::istreambuf_iterator<char>());
     return s.empty() ? "{}" : s;
 }
 
-static void updateArchCache(const std::string& archName, size_t totalParams) {
+static void updateArchCache(const std::string &archName, size_t totalParams) {
     json cache;
     {
         std::ifstream f(archCacheFilePath());
         if (f.is_open()) {
-            try { f >> cache; } catch (...) { cache = json::object(); }
+            try {
+                f >> cache;
+            } catch (...) {
+                cache = json::object();
+            }
         } else {
             cache = json::object();
         }
     }
     cache[archName]["total_params"] = totalParams;
     std::ofstream out(archCacheFilePath());
-    if (out.is_open()) out << cache.dump();
+    if (out.is_open())
+        out << cache.dump();
 }
 
 // ---------------------------------------------------------------------------
@@ -66,29 +71,27 @@ static void updateArchCache(const std::string& archName, size_t totalParams) {
 
 std::string buildArchitecturesInfoJson() {
     json out = json::array();
-    auto& reg = ModelArchitectures::Registry::instance();
-    for (const auto& name : ModelArchitectures::available()) {
-        const auto* e = reg.find(name);
-        if (!e) continue;
-        out.push_back({
-            {"name", e->name},
-            {"description", e->description},
-            {"config", e->default_config}
-        });
+    auto &reg = ModelArchitectures::Registry::instance();
+    for (const auto &name : ModelArchitectures::available()) {
+        const auto *e = reg.find(name);
+        if (!e)
+            continue;
+        out.push_back(
+            {{"name", e->name}, {"description", e->description}, {"config", e->default_config}});
     }
     return out.dump();
 }
 
 std::string buildAvailableJson() {
     json out = json::array();
-    for (const auto& name : ModelArchitectures::available())
+    for (const auto &name : ModelArchitectures::available())
         out.push_back(name);
     return out.dump();
 }
 
 std::string buildDtypesJson() {
     json out = json::array();
-    auto push = [&](Mimir::DType dt, const char* aliases_csv, const char* kind) {
+    auto push = [&](Mimir::DType dt, const char *aliases_csv, const char *kind) {
         // Normalisation: aliases est un array de strings (pas une string CSV),
         // ce qui correspond a la semantique Lua (table indexee) tout en etant
         // idiomatique en JS/C#/Rust.
@@ -101,12 +104,10 @@ std::string buildDtypesJson() {
             if (s != std::string::npos)
                 aliases.push_back(tok.substr(s, e - s + 1));
         }
-        out.push_back({
-            {"name",    Mimir::dtype_to_string(dt)},
-            {"aliases", aliases},
-            {"bytes",   Mimir::dtype_size_bytes(dt)},
-            {"kind",    kind}
-        });
+        out.push_back({{"name", Mimir::dtype_to_string(dt)},
+                       {"aliases", aliases},
+                       {"bytes", Mimir::dtype_size_bytes(dt)},
+                       {"kind", kind}});
     };
     push(Mimir::DType::F32, "float, f32, float32", "float");
     push(Mimir::DType::F16, "f16, float16, fp16", "float");
@@ -124,15 +125,16 @@ std::string buildDtypesJson() {
     return out.dump();
 }
 
-bool processBridgeCommands(ScriptingContext& ctx,
-                           const std::filesystem::path& cmdFile,
-                           const std::string& logPrefix) {
+bool processBridgeCommands(ScriptingContext &ctx, const std::filesystem::path &cmdFile,
+                           const std::string &logPrefix) {
     std::ifstream in(cmdFile);
-    if (!in.is_open()) return true;
+    if (!in.is_open())
+        return true;
 
     std::string line;
     while (std::getline(in, line)) {
-        if (line.empty()) continue;
+        if (line.empty())
+            continue;
 
         if (line.rfind("Model.create|", 0) == 0) {
             // Protocole: Model.create|name  ou  Model.create|name|{json_cfg}
@@ -146,7 +148,10 @@ bool processBridgeCommands(ScriptingContext& ctx,
                 name = rest.substr(0, pipe);
                 const std::string cfg_str = rest.substr(pipe + 1);
                 if (!cfg_str.empty()) {
-                    try { cfg = json::parse(cfg_str); } catch (...) {}
+                    try {
+                        cfg = json::parse(cfg_str);
+                    } catch (...) {
+                    }
                 }
             }
             if (name.empty()) {
@@ -169,10 +174,11 @@ bool processBridgeCommands(ScriptingContext& ctx,
             }
             ctx.currentModel->allocateParams();
             const size_t n = ctx.currentModel->totalParamCount();
-            ctx.addLog(logPrefix + " bridge Model.allocate_params -> " +
-                       std::to_string(n) + " params");
+            ctx.addLog(logPrefix + " bridge Model.allocate_params -> " + std::to_string(n) +
+                       " params");
             // Mettre à jour le cache inter-exécutions.
-            if (!ctx.modelType.empty()) updateArchCache(ctx.modelType, n);
+            if (!ctx.modelType.empty())
+                updateArchCache(ctx.modelType, n);
             continue;
         }
 
@@ -212,4 +218,4 @@ bool processBridgeCommands(ScriptingContext& ctx,
     return true;
 }
 
-}  // namespace ScriptingBridgeCommon
+} // namespace ScriptingBridgeCommon

@@ -2,7 +2,7 @@
 
 Cette page présente les capacités du checkout Mímir 3.7.0 et leurs limites.
 Révision : **2026-12-12** ; les évolutions après la version publiée sont
-regroupées dans le [CHANGELOG](https://github.com/brit45/mimir-framework/blob/develop/CHANGELOG.md#non-publié).
+regroupées dans le [CHANGELOG](../CHANGELOG.md#non-publié).
 Les évolutions de scripting, d’import et de documentation sont reliées à leurs
 références actuelles. Les mentions de tests matériels concernent les contrôles
 ciblés cités, sans revalidation implicite de tous les backends.
@@ -79,7 +79,7 @@ disponibilité d'un GPU, de SFML, de FFmpeg ou d'un bridge externe.
 | Dataset multimodal | Actif, partiel par format | Texte, image, audio et vidéo sont représentés; FFmpeg décode les médias si compilé. | Les octets compressés ne sont pas des tenseurs décodés; FFmpeg est optionnel. |
 | Viz SFML/Qt/GTK/Web et Htop | Optionnel, exploitable | Monitoring, panneaux, contrôles et snapshots ; backend graphique exclusif choisi par CMake. Qt/GTK utilisent un hôte desktop séparé et des caches de textures. | Les hôtes Qt/GTK/Web ciblent Linux ; `NONE` permet le headless. |
 | [Projection 3D générique](02-User-Guide/18-Projection-3D.md) | Optionnelle, testée sur des cas ciblés | Capture commune des poids et activations, ACP asynchrone, corrélations mesurées, vues neurones/poids actifs, temps réel optionnel et exports PNG/JSON/HTML. | Échantillonnage borné et poids déjà résidents ; les sous-modèles privés hors du graphe ne sont pas parcourus. Le rendu se valide par backend graphique. |
-| WebSocket API | Expérimental | Serveur Lua dans `scripts/modules/api_ws_server.lua`. | Ce n'est pas le bridge REST natif CMake. |
+| WebSocket API | Expérimental | Serveur Lua dans `scripts/lua/modules/api_ws_server.lua`. | Ce n'est pas le bridge REST natif CMake. |
 
 ## Architectures
 
@@ -121,7 +121,7 @@ pas leur pré/post-traitement.
 Pour afficher l'inventaire réellement chargé :
 
 ```bash
-./bin/mimir --lua scripts/tools/inspect_architectures.lua -- --show-archs
+./bin/mimir --lua scripts/lua/tools/inspect_architectures.lua -- --show-archs
 ```
 
 ## Runtimes matériels
@@ -150,7 +150,7 @@ initialisé, capacité native, fallback hôte, et backend effectivement exécut�
 
 | Surface | Statut | Contrat |
 | --- | --- | --- |
-| Lua | Actif, principal | Binding natif, table `Mimir`, global standard `arg`, modules sous `scripts/modules/`. |
+| Lua | Actif, principal | Binding natif, table `Mimir`, global standard `arg`, modules sous `scripts/lua/modules/`. |
 | JSON `--conf` | Actif | Injecte `CONF`, `CONF_PATH`, `CONF_DIR` et les arguments dans le bridge sélectionné ; les options de chaque langage sont décrites dans sa référence. |
 | Tâches `--run` | Actif | Sélectionne une tâche et ses scripts, dont les entrées `lua`, `js`, `rust` ou `csharp` lorsque le bridge est compilé. |
 | `env` dans JSON | Actif | Appliqué au processus après les overrides et avant le run; remplace le shell. `OMP_NUM_THREADS` met aussi à jour OpenMP. |
@@ -164,7 +164,7 @@ initialisé, capacité native, fallback hôte, et backend effectivement exécut�
 Il n'existe pas de `Mimir.Args`. Utilisez :
 
 ```lua
-local Args = dofile(ROOTWORK.."/scripts/modules/args.lua")
+local Args = dofile(ROOTWORK.."/scripts/lua/modules/args.lua")
 local opts = Args.parse(arg)
 ```
 
@@ -175,13 +175,11 @@ du transport ne revalident pas chaque fenêtre graphique ou kernel GPU.
 
 ## Compilation native et firmware
 
-> **État de publication :** les extensions décrites ci-dessous (questionnaire matériel, TUI/Lua, framebuffer Mímir, fournisseurs GPU statiques et console réseau) sont implémentées et testées dans le checkout local. Ce commit publie leur documentation ; leur code reste à intégrer sur `develop`.
-
 `config.sh` propose un tableau architecture/destination : programme pour l'OS,
 PC x86_64 BIOS/UEFI, ARM64 ou RISC-V autonome, et profils Raspberry Pi.
 Le [guide bare metal](01-Getting-Started/08-Baremetal.md) détaille le
 questionnaire matériel, `hardware.json` et les options de déploiement ; le
-[guide firmware](https://github.com/brit45/mimir-framework/blob/develop/firmware/README.md) conserve les formats et la matrice BSP.
+[guide firmware](../firmware/README.md) conserve les formats et la matrice BSP.
 
 Les firmwares exécutent le vrai cœur C++/Lua avec calcul CPU, console série
 interactive et menu TUI. Sur PC, Mímir dispose aussi d'un terminal framebuffer
@@ -279,14 +277,14 @@ Depuis la racine du dépôt :
 
 ```bash
 # Registre et dtypes chargés
-./bin/mimir --lua scripts/tools/inspect_architectures.lua -- --show-archs
+./bin/mimir --lua scripts/lua/tools/inspect_architectures.lua -- --show-archs
 
 # Tests réellement déclarés dans le build courant
 ctest --test-dir build -N
 
 # API Lua C++ contre le stub EmmyLua
-./scripts/tools/verify_api_sync.sh
-./scripts/tools/verify_docs.py
+./scripts/bash/tools/verify_api_sync.sh
+./scripts/python/tools/verify_docs.py
 
 # Références locales accidentelles avant publication
 rg -n '/home/|/run/media/|Mimir\.Args|src/LuaScripting\.cpp' \

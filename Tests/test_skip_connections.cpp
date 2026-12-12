@@ -6,7 +6,7 @@
 #include <vector>
 #include <algorithm>
 
-int main(int argc, char** argv) {
+int main(int argc, char **argv) {
     // Optional terminal integration smoke: press S twice in a real PTY.
     if (argc > 1 && std::string(argv[1]) == "--htop") {
         auto state = std::make_shared<SkipConnectionControl>();
@@ -18,8 +18,12 @@ int main(int argc, char** argv) {
         bool saw_off = false, saw_on_again = false;
         const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(20);
         while (std::chrono::steady_clock::now() < deadline) {
-            if (!state->enabled.load()) saw_off = true;
-            if (saw_off && state->enabled.load()) { saw_on_again = true; break; }
+            if (!state->enabled.load())
+                saw_off = true;
+            if (saw_off && state->enabled.load()) {
+                saw_on_again = true;
+                break;
+            }
             std::this_thread::sleep_for(std::chrono::milliseconds(20));
         }
         monitor.stop();
@@ -28,7 +32,7 @@ int main(int argc, char** argv) {
     }
     // Legacy recognition is limited to native encoder-decoder namespaces.
     // An arbitrary concat with a similar suffix must keep ordinary semantics.
-    for (const char* name : {"custom/dec/up0/skip_cat", "custom/up1/concat", "pack_outputs"}) {
+    for (const char *name : {"custom/dec/up0/skip_cat", "custom/up1/concat", "pack_outputs"}) {
         Layer ordinary(name, "Concat", 0);
         ordinary.inputs = {"left", "right"};
         TASSERT_TRUE(ordinary.skipInputIndex() == -1);
@@ -36,11 +40,12 @@ int main(int argc, char** argv) {
     for (const bool legacy : {false, true}) {
         Model model;
         model.push(legacy ? "vae_conv/dec/up0/skip_cat" : "custom_skip", "Concat", 0);
-        auto& layer = model.getMutableLayers().front();
+        auto &layer = model.getMutableLayers().front();
         layer.inputs = {"__input__", "__input__"};
         layer.output = "x";
         layer.concat_axis = 0;
-        if (!legacy) layer.skip_input_index = 1;
+        if (!legacy)
+            layer.skip_input_index = 1;
         model.allocateParams();
         const auto control = model.skipConnectionControl();
         TASSERT_TRUE(control->available.load());
@@ -78,7 +83,7 @@ int main(int argc, char** argv) {
     Model annotated;
     annotated.modelConfig["skip_connections_enabled"] = false;
     annotated.push("residual", "Add", 0);
-    auto& sum = annotated.getMutableLayers()[0];
+    auto &sum = annotated.getMutableLayers()[0];
     sum.inputs = {"__input__", "__input__"};
     sum.skip_input_index = 0;
     annotated.allocateParams();
@@ -103,28 +108,33 @@ int main(int argc, char** argv) {
     TASSERT_TRUE(vae_control->available.load());
     const std::vector<float> pixels(16, 0.5f);
     const auto on = vae.forwardPass(pixels, false);
-    const Layer* merge = nullptr;
-    for (const auto& layer : vae.getLayers()) if (layer.skipInputIndex() >= 0) merge = &layer;
+    const Layer *merge = nullptr;
+    for (const auto &layer : vae.getLayers())
+        if (layer.skipInputIndex() >= 0)
+            merge = &layer;
     TASSERT_TRUE(merge != nullptr);
     const auto on_cat = vae.getTensor(merge->output);
-    TASSERT_TRUE(std::any_of(on_cat.begin() + on_cat.size()/2, on_cat.end(),
-        [](float x) { return x != 0; }));
+    TASSERT_TRUE(std::any_of(on_cat.begin() + on_cat.size() / 2, on_cat.end(),
+                             [](float x) { return x != 0; }));
     vae_control->toggle();
     const auto off = vae.forwardPass(pixels, false);
     const auto off_cat = vae.getTensor(merge->output);
     TASSERT_TRUE(on.size() == off.size());
-    TASSERT_TRUE(std::all_of(off_cat.begin() + off_cat.size()/2, off_cat.end(),
-        [](float x) { return x == 0; }));
+    TASSERT_TRUE(std::all_of(off_cat.begin() + off_cat.size() / 2, off_cat.end(),
+                             [](float x) { return x == 0; }));
     vae_control->toggle();
     TASSERT_TRUE(vae.forwardPass(pixels, false) == on);
 
     UNetModel unet;
     UNetModel::Config uc;
     uc.image_w = uc.image_h = 4;
-    uc.image_c = 1; uc.base_channels = 2; uc.depth = 1;
+    uc.image_c = 1;
+    uc.base_channels = 2;
+    uc.depth = 1;
     unet.buildFromConfig(uc);
     TASSERT_TRUE(unet.skipConnectionControl()->available.load());
-    for (auto& layer : unet.getMutableLayers()) layer.skip_input_index = -1;
+    for (auto &layer : unet.getMutableLayers())
+        layer.skip_input_index = -1;
     TASSERT_TRUE(unet.skipConnectionControl()->available.load());
     return 0;
 }

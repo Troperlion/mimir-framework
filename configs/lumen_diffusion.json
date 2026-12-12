@@ -111,7 +111,7 @@
   "lua": {
     "scripts": [
         {
-            "script": "scripts/training/train_lumen_diffusion.lua",
+            "script": "scripts/lua/training/train_lumen_diffusion.lua",
                 "args": [
                     "--dataset",
                     "datasets/coco/train2017",

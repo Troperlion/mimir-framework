@@ -1,7 +1,7 @@
 #pragma once
 
 // JavaScript architecture composition. Tensor arithmetic stays in native Mimir.
-inline constexpr const char* kMimirNNBootstrap = R"JS(
+inline constexpr const char *kMimirNNBootstrap = R"JS(
 {
 const moduleState = new WeakMap();
 const tensorState = new WeakMap();

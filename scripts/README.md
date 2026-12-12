@@ -1,389 +1,200 @@
 # Scripts Mímir
 
-Organisation des workflows et outils du framework Mímir. Lua pilote les
-architectures du registre ; les bridges exposent les mêmes callbacks natifs,
-et JavaScript permet aussi de composer des modules `nn`.
+Les scripts sont rangés par **langage**, puis par **usage** :
+`scripts/<langage>/<catégorie>/<nom>`. Lua pilote les modèles natifs Mímir ;
+JavaScript, Rust et C# utilisent les bridges du même moteur. Python et Bash
+regroupent l'outillage de développement, de documentation et de validation.
 
-Cette page décrit les scripts utiles dans le workspace actuel. Elle ne reflète pas l’ancienne arborescence documentaire archivée.
-
-## Structure
+## Arborescence
 
 ```text
 scripts/
-├── examples/        # Exemples ciblés (inspection, config, classification)
-├── inferences/      # Inférence CLIP, SDXL et VAE
-├── tests/           # Tests et validation
-├── benchmarks/      # Benchmarks
-├── training/        # Scripts d'entraînement
-├── templates/       # Templates pour nouveaux modèles
-├── modules/         # Modules partagés (args, ws server, tokenizer, etc.)
-└── tools/           # Outils divers (inspection d'archis, analyse de modèles)
+├── lua/
+│   ├── examples/       # Inspection, configuration, LoRA/DoRA
+│   ├── inferences/     # Génération et utilisation des checkpoints
+│   ├── training/       # Entraînement et préparation du tokenizer
+│   ├── templates/      # Points de départ pour un workflow natif
+│   ├── modules/        # Arguments, checkpoints, tokenizer, MPK, Viz
+│   ├── tools/          # Inspection, conversion, rapports et MPK
+│   ├── tests/          # Tests fonctionnels de l'API Lua
+│   ├── benchmarks/     # Mesures avec le moteur natif
+│   └── debug/          # Diagnostics ciblés
+├── js/
+│   ├── examples/       # Bridge et composition nn.Module
+│   └── tests/          # Transport et parité du bridge
+├── python/
+│   ├── tools/          # Helpers IDE, vérification des docs, installation desktop
+│   ├── tests/          # Tests d'intégration et de non-régression
+│   ├── benchmarks/     # Pilotes de comparaison et workers Colab
+│   ├── colab/          # Instantanés de sources et environnement Colab
+│   ├── dev/            # Générateurs et audits de développement
+│   ├── docs/           # Générateur de diagrammes et manifestes JSON associés
+│   ├── ci/             # Contrôles d'intégration continue
+│   └── modules/        # Helpers Python partagés
+├── bash/
+│   ├── tools/          # Sélection de compilation et contrôle API
+│   └── training/       # Lanceur de préentraînement VGG16
+├── cpp/benchmarks/     # Sources des benchmarks C++ compilés par CMake
+├── csharp/examples/    # Exemples .csx pour le bridge C#
+└── rust/examples/      # Exemples .rs pour le bridge Rust
 ```
 
-## Catégories
+Les [benchmarks Lua](lua/benchmarks/README.md) et les
+[workflows d'inférence](lua/inferences/README.md) ont leur propre guide. Les
+manifestes de diagrammes restent à côté de leur générateur dans `python/docs/`.
+Les SDK et déclarations pour les éditeurs restent dans [ide/](../ide/README.md).
 
-### Exemples de scripts (`scripts/examples/`)
+## Lancer selon le langage
 
-- `inspect_vae_conv.lua` - construit et inspecte un petit VAEConv sans dataset
-- `example_conf_inference.lua` - exemple d'inférence piloté par `CONF`
-- `classify_vgg16_feat.lua` - classification à partir d'un checkpoint VGG16/VGG16Feat
-- `js_architecture.js` - module JS composé avec `nn.Module`, export MPK natif et rechargement avec ses poids séparés
+Exécuter les commandes depuis la racine du dépôt avec un binaire
+`./bin/mimir` déjà compilé. Les bridges doivent avoir été activés à la
+compilation.
 
-### Inférences (`inferences/`)
+| Langage | Point d'entrée | Exemple |
+| --- | --- | --- |
+| Lua | `mimir --lua` | `./bin/mimir --lua scripts/lua/examples/inspect_vae_conv.lua` |
+| JavaScript | `mimir --js` | `./bin/mimir --js scripts/js/examples/bridge_smoke.js` |
+| Rust | `mimir --rust` | `./bin/mimir --rust scripts/rust/examples/bridge_smoke.rs` |
+| C# | `mimir --csharp` | `./bin/mimir --csharp scripts/csharp/examples/bridge_smoke.csx` |
+| Python | Python 3 | `python3 scripts/python/tools/verify_docs.py` |
+| Bash | Bash | `bash scripts/bash/tools/verify_api_sync.sh` |
+| C++ | Compilation native | Source : `scripts/cpp/benchmarks/benchmark_whole_model.cpp` |
 
-- encodeurs CLIP SDXL 1 et 2
-- bloc transformer SDXL
-- décodeur VAE Hugging Face
-- inspection d'une base SafeTensors externe
-
-Ces scripts nécessitent généralement des checkpoints compatibles. Afficher leur aide avant exécution.
-
-### Tests (`tests/`)
-
-Scripts de validation et tests:
-
-- `test_vae_conv_generate.lua` - Génération VAE Conv (smoke)
-- `test_serialization_smoke.lua` - Smoke test sérialisation (SafeTensors)
-- `test_vae_conv_attention_smoke.lua` / `test_vae_conv_resnet_smoke.lua` - chemins optionnels
-- `test_vae_conv_decode_sensitivity.lua` - sensibilité du décodeur au latent
-- `test_vae_conv_text_cond_train_smoke.lua` - branche texte conditionnelle
-
-Usage recommandé : commence par `test_serialization_smoke.lua` si tu veux un signal rapide que le binaire, l’API Lua et la sérialisation sont tous opérationnels.
-
-### Outils (`tools/`)
-
-Outils d'inspection et d'analyse:
-
-- `inspect_architectures.lua` - Liste les architectures + dtypes, inspecte une archi et peut l'exporter (`-a`, `-l <arch> -p`, `-d`, `-e <path>`)
-- `analyze_model.lua` - Analyse un checkpoint/modèle (SafeTensors / RawFolder / DebugJson) avec graphes `table|blocks|mermaid|mlp_graph` et export image (`--graph-out`)
-- `build_tags_vocab.lua` - Construit un vocab de tags depuis un dataset (`.txt` séparés par des points)
-- `convert_checkpoint2safetensor.lua` - Convertit un checkpoint RawFolder → SafeTensors
-- `convert_safetensors2raw_folder.lua` - Convertit un checkpoint SafeTensors → RawFolder
-- `build_mpk.lua` - Construit une source `.mpk` moderne en pseudocode Visu
-- `compile_mpk.lua` - Compile une source pseudocode `.mpk` en conteneur binaire v4 opaque `.mpk.bin`
-- `../ide/vscode-mpk` - Stub et extension VS Code pour le pseudocode MPK
-- `add_vision_mpk_architectures.lua` - Régénère les prototypes MPK `r_cnn`, `yolo`, `ssd` et `deeplab`
-- `load_mpk.lua` - Charge/inspecte un `.mpk` et peut créer directement un modèle via le registre
-- `mpk_node_wizard.lua` - Assistant interactif (questionnaire nodal) pour assembler des layers dynamiquement et generer un `.mpk`
-- `export_arch_mpk.lua` - Exporte une architecture complete vers `.mpk` depuis le registre ou depuis un modele courant (meme hors registre)
-
-Note export complet:
-
-- L'export complet depuis un modèle/registre conserve aussi les types de layers non dynamiques (ex: couches spécialisées internes).
-- Ces types peuvent nécessiter le registre au rechargement complet. Pour un import 100% hors-registre avec `--apply-graph`, utiliser des types supportés par `push_layer`.
-
-Validation pre-build MPK:
-
-- `build_mpk.lua` et `mpk_node_wizard.lua` valident maintenant les types de layers du graphe nodal avant ecriture.
-- Si un type ne peut pas etre mappe vers un layer supporte par le framework, la generation est bloquee avec une erreur explicite.
-
-Schémas utiles (SVG):
-
-![Inspection et export architectures](../docs/graphs/10_inspection_export.svg)
-
-![Flux Lua JSON inspection](../docs/graphs/26_lua_json_inspection.svg)
-
-### Benchmarks (`benchmarks/`)
-
-Scripts de performance:
-
-- `benchmark_official.lua` - Benchmark standard
-- `benchmark_stress.lua` - Test de stress
-- `benchmark.lua` / `benchmark_complet.lua` / `benchmark_conv_train.lua` - Benchmarks complémentaires
-- `benchmark_attention.lua` - attention
-- `benchmark_nms.lua` - NMS runtime, sans dataset, avec tailles et seuils configurables
-- `dtype_api_smoke.lua` - API dtype
-- `spill_cleanup_smoke.lua` - nettoyage des fichiers de spill
-
-Benchmark NMS rapide :
+Les cibles de benchmarks C++ sont définies dans `Tests/CMakeLists.txt` ; activer
+`MIMIR_ENABLE_TESTS=ON` et `BUILD_TESTING=ON` pour les configurer. Elles restent
+exclues de la compilation par défaut. Par exemple :
 
 ```bash
-./bin/mimir --lua scripts/benchmarks/benchmark_nms.lua -- --quick
+cmake --build build --target mimir_bench_whole_model -j2
 ```
 
-Profil personnalisé :
+Les outils Python/Bash utilisent leurs propres options ; ils ne sont pas passés
+au bridge Lua.
+
+Le séparateur `--` transmet les arguments au script Mímir :
 
 ```bash
-./bin/mimir --lua scripts/benchmarks/benchmark_nms.lua -- \
-  --boxes 4096 --classes 80 --warmup 5 --iters 50
+./bin/mimir --lua scripts/lua/tools/inspect_architectures.lua -- \
+  --list vae_conv --params --layers --stats --runtime
+./bin/mimir --lua scripts/lua/training/train_vae_conv.lua -- --help
 ```
 
-### Entraînement (`training/`)
+Les scripts utilisant `lua/modules/args.lua` proposent une aide CLI. Vérifier
+les options du script choisi avant d'entraîner, de convertir ou de lancer une
+mesure. `show-graph.lua` dispose de son propre parser : lui transmettre ses
+options directement, sans séparateur `--` isolé.
 
-Scripts d'entraînement:
+## Choisir un workflow Lua
 
-- `train_vae_conv.lua` - Entraînement VAE Conv
-- `train_vae_texte.lua` - Entraînement VAE Texte
-- `pretrain_vgg16_feat.lua` - préentraînement extracteur perceptuel
-- `train_vgg16_tags_multilabel.lua` - classification multi-label
-- `prepare_tokenizer_dataset.lua` - préparation tokenizer
-- `train_face_recognition_mimir.lua` - reconnaissance faciale
+| Besoin | Point de départ |
+| --- | --- |
+| Inspecter le registre | `lua/tools/inspect_architectures.lua` |
+| Créer un modèle depuis le registre | `lua/templates/template_pipeline_args.lua` |
+| Tester le cycle création/sauvegarde/chargement | `lua/tests/test_serialization_smoke.lua` |
+| Créer et recharger des adaptateurs | `lua/examples/lora_dora.lua` |
+| Entraîner un VAE image ou texte | `lua/training/train_vae_conv.lua`, `train_vae_texte.lua` |
+| Entraîner Lumen | `lua/training/train_lumen_diffusion.lua` |
+| Générer avec un modèle causal ou Lumen | `lua/inferences/causal_lm_generate.lua`, `lumen_text2img_generate.lua` |
+| Encoder, décoder ou éditer une image | `lua/inferences/infer_vae_conv_generate.lua`, `generate_edit_vae_conv.lua` |
+| Inspecter ou convertir un checkpoint | `lua/tools/analyze_model.lua`, `convert_checkpoint2safetensor.lua`, `convert_safetensors2raw_folder.lua` |
+| Créer, compiler ou inspecter un MPK | `lua/tools/build_mpk.lua`, `compile_mpk.lua`, `load_mpk.lua` |
+| Mesurer le moteur | `lua/benchmarks/run_suite.lua` |
 
-### Templates (`templates/`)
-
-Les templates utilisent directement `Mimir.Model`, `Mimir.Dataset` et
-`Mimir.Serialization`. Ils gardent les erreurs des appels natifs, sans
-`assert`, fonctions de compatibilité, bannières ni dépendances externes.
-Les noms `template_pipeline_*` sont conservés ; ces exemples ne chargent plus
-le module pipeline.
-
-- `template_new_model.lua` : création d’un petit `basic_mlp`, allocation,
-  initialisation, forward et sauvegarde SafeTensors.
-- `template_pipeline_only.lua` : même cycle natif, avec entraînement facultatif
-  via `MIMIR_DATASET`, `MIMIR_EPOCHS`, `MIMIR_LR`, et sauvegarde facultative via
-  `MIMIR_SAVE` et `MIMIR_FORMAT`.
-- `template_pipeline_args.lua` : config du registre via `--arch`, overrides
-  `--override key=value`, puis appels natifs. Le module partagé `Args` conserve
-  les flags CLI, `--help`, `--viz` et `--htop`. `--dataset` active l’entraînement ;
-  `--no-train` le désactive. `--save` et `--format` contrôlent la sauvegarde.
-- `template_conf_load_and_train.lua` : `create_from_config(CONF)` en mode
-  `--conf`, entraînement si `dataset.path` est renseigné, export si
-  `output.path` est renseigné.
-- `template_onnx.lua` : graphe natif vide, ajout de `Linear` et `ReLU`, export
-  ONNX, relecture puis forward. L’export ONNX couvre les graphes séquentiels
-  FLOAT32 `Linear`, `ReLU`, `Sigmoid` et `Tanh` (opset 13). Le `basic_mlp` du
-  registre contient aussi `Identity`, actuellement refusé par l’export ONNX.
-
-## Utilisation
-
-### Aide CLI des scripts Lua
-
-Les scripts qui chargent `scripts/modules/args.lua` bénéficient de l'aide automatique :
-
-```bash
-./bin/mimir --lua <script.lua> -- --help
-```
-
-Le flag `--help` affiche :
-
-- une description du script,
-- les options/flags detectes dans le script,
-- les flags communs (ex: `--help`, et selon le script des flags `args.lua` comme `--viz`, `--htop`, `--override`).
-
-Note: conserver le separateur `--` avant les arguments du script Lua.
-
-### Exécution depuis la racine du projet
-
-```bash
-# Templates
-./bin/mimir --lua scripts/templates/template_new_model.lua
-./bin/mimir --lua scripts/templates/template_pipeline_only.lua
-./bin/mimir --lua scripts/templates/template_pipeline_args.lua -- --no-train
-
-# Config du registre et overrides (pipeline_args)
-./bin/mimir --lua scripts/templates/template_pipeline_args.lua -- \
-  --arch basic_mlp --override input_dim=8 --override hidden_dim=16 \
-  --override output_dim=2 --no-train --save /tmp/mlp_demo.safetensors
-
-# Export et lecture ONNX d’un graphe pris en charge
-./bin/mimir --lua scripts/templates/template_onnx.lua
-
-# Tests
-./bin/mimir --lua scripts/tests/test_serialization_smoke.lua
-./bin/mimir --lua scripts/tests/test_pipeline_serialization.lua
-
-# Outils
-./bin/mimir --lua scripts/tools/inspect_architectures.lua -- -a
-./bin/mimir --lua scripts/tools/inspect_architectures.lua -- -l vae_conv -e /tmp/vae_conv_export.json
-./bin/mimir --lua scripts/tools/inspect_architectures.lua -- -l vae_conv -e /tmp/vae_conv_export/
-./bin/mimir --lua scripts/tools/inspect_architectures.lua -- -l vae_conv -e /tmp/vae_conv_export.safetensors
-./bin/mimir --lua scripts/tools/analyze_model.lua -- --in checkpoint/vae_conv-generique/epoch_0018 --graph-format mlp_graph
-./bin/mimir --lua scripts/tools/analyze_model.lua -- --in checkpoint/vae_conv-generique/epoch_0018 --graph-format mlp_graph --graph-out /tmp/arch.svg
-./bin/mimir --lua scripts/tools/analyze_model.lua -- --in checkpoint/vae_conv-generique/epoch_0018 --graph-format visu
-./bin/mimir --lua scripts/tools/analyze_model.lua -- --in checkpoint/vae_conv-generique/epoch_0018 --graph-format visu-bloc
-./bin/mimir --lua scripts/tools/analyze_model.lua -- --in checkpoint/vae_conv-generique/epoch_0018 --graph-format visu-tree --graph-units 8
-
-# MPK (Mimir Package Template)
-# Le pseudocode lisible de style Visu est le conteneur par défaut.
-./bin/mimir --lua scripts/tools/build_mpk.lua -- \
-  --name vae_conv_base \
-  --type vae_conv \
-  --author bri45 \
-  --from-registry \
-  --template auto \
-  --description "VAEConv base package" \
-  --viz \
-  --compile \
-  --out exports/vae_conv_base.mpk
-
-./bin/mimir --lua scripts/tools/load_mpk.lua -- --in exports/vae_conv_registry_pack.mpk --create
-
-# Chargement direct du MPK comme plugin via le registre
-./bin/mimir --lua scripts/tests/test_create_path_mpk.lua
-./bin/mimir --lua scripts/tools/load_mpk.lua -- --in exports/vae_conv_base.mpk --show-config --create
-
-# Compiler le pseudocode MPK vers le binaire v4 opaque
-./bin/mimir --lua scripts/tools/build_mpk.lua -- \
-  --name unet_compact \
-  --type unet \
-  --template unet \
-  --description "UNet compact package" \
-  --compile \
-  --out exports/unet_compact.mpk
-
-# Verification uniquement (checksum + structure)
-./bin/mimir --lua scripts/tools/load_mpk.lua -- --in exports/unet_compact.mpk.bin --verify-only
-
-# Wizard interactif nodal (questionnaire)
-./bin/mimir --lua scripts/tools/mpk_node_wizard.lua --
-./bin/mimir --lua scripts/tools/mpk_node_wizard.lua -- --list-layer-types
-
-# Charger + assembler dynamiquement les layers du graphe nodal
-./bin/mimir --lua scripts/tools/load_mpk.lua -- --in exports/custom_model_pack.mpk --create --apply-graph --init xavier --seed 42
-
-# Import hors-registre (fallback automatique create_empty)
-./bin/mimir --lua scripts/tools/load_mpk.lua -- --in exports/custom_model_pack.mpk --create
-
-# Reconstruction complète hors-registre (appliquer le graphe)
-./bin/mimir --lua scripts/tools/load_mpk.lua -- --in exports/custom_model_pack.mpk --create --apply-graph
-
-# Export complet depuis une architecture du registre
-./bin/mimir --lua scripts/tools/export_arch_mpk.lua -- \
-  --arch vae_conv \
-  --name vae_conv_export_full \
-  --description "Export complet vae_conv" \
-  --out exports/vae_conv_export_full.mpk
-
-# Export complet depuis un modele courant (standalone/hors registre)
-./bin/mimir --lua scripts/tools/export_arch_mpk.lua -- \
-  --from-current-model \
-  --type custom_graph \
-  --name custom_graph_export \
-  --out exports/custom_graph_export.mpk
-
-# Benchmark
-./bin/mimir --lua scripts/benchmarks/benchmark_official.lua -- --safe --iters 1
-
-# Training
-./bin/mimir --lua scripts/training/train_vae_conv.lua -- --help
-```
-
-Règles d'export pour `inspect_architectures.lua -e`:
-
-- `*.json` -> export `debugJSON`
-- chemin finissant par `/` -> export `rawFolder`
-- `*.safetensors` (ou `*.st`) -> export `safetensors`
-
-Lecture pratique de ces commandes :
-
-- templates : découverte et prototypage,
-- tests : validation ciblée d’un sous-système,
-- benchmarks : mesure rapide et régression perf,
-- training : scripts complets avec plus de paramètres et d’état.
-
-### Avec `--conf` et `--run`
-
-```bash
-# Exécution de la section lua racine (tâche par défaut)
-./bin/mimir --conf configs/vae_conv-config.json
-
-# Sélection d'une tâche nommée
-./bin/mimir --conf configs/vae_conv-config.json --run train
-./bin/mimir --conf configs/vae_conv-config.json --run infer
-./bin/mimir --conf configs/vae_conv-config.json --run resume
-
-# Override à la volée sur une tâche
-./bin/mimir --conf configs/vae_conv-config.json --run train --override training.learning_rate=5e-6
-./bin/mimir --conf configs/vae_conv-config.json --run train --override model.base_channels=16
-
-# Si la tâche est introuvable, mimir liste les tâches disponibles :
-# ❌ --run: tâche 'xxx' introuvable
-# 💡 Tâches disponibles: train (Entraînement complet), infer (Génération d'images), ...
-```
-
-La section `tasks` d'un fichier de conf définit des tâches nommées, chacune avec son propre bloc `lua`.
-Sans `--run`, la section `lua` racine est utilisée.
-
-Le schéma complet des fichiers de conf est documenté dans `configs/conf.schema.json`.
-
-La section racine `env` applique ses variables avant l'exécution. Une valeur du
-fichier de conf remplace la valeur héritée du shell ou initialisée par
-`run_mimir.sh` :
-
-```json
-"env": {
-  "OMP_NUM_THREADS": 10,
-  "MIMIR_ACCEL_VERBOSE": 0
-}
-```
-
-### Avec `run_mimir.sh`
-
-```bash
-./run_mimir.sh --lua scripts/templates/template_new_model.lua
-./run_mimir.sh --conf configs/vae_conv-config.json --run train
-```
-
-### Bootstrap environnement (config.sh)
-
-`config.sh` est un script utilitaire a la racine du repo (pas dans `scripts/`) pour Linux Debian/Ubuntu.
-
-```bash
-./config.sh
-cmake --build build -j"$(nproc)"
-```
-
-Variables frequentes : `BUILD_TYPE=Debug`, `ENABLE_VULKAN=0`, `ENABLE_OPENCL=0`, `ENABLE_SFML=0`, `ENABLE_LZ4=0`.
-
-## Statistiques
-
-- **NB** : ce README reflète l'état du dossier `scripts/` à la date de la release.
-
-En cas de doute sur un script, la référence principale reste le code Lua lui-même. Plusieurs fichiers sont pensés comme exemples exécutables avant d’être des tutoriels exhaustifs.
-
-## Pipeline API (modules/pipeline.lua)
-
-Module Lua pour piloter les modèles via le registre d'architectures du framework.
-
-### Utilisation rapide
+Les templates `template_pipeline_*` appellent directement les API natives
+`Mimir.Architectures`, `Mimir.Model`, `Mimir.Dataset` et `Mimir.Serialization`.
+Le template paramétrable `template_pipeline_args.lua` accepte `--dataset` pour
+activer l'entraînement, `--no-train` pour le désactiver et `--save` pour
+sauvegarder. Les modules partagés se chargent avec leur nouveau chemin :
 
 ```lua
-local P = dofile(ROOTWORK.."/scripts/modules/pipeline.lua")
-local pipe = P.FromRegistry("transformer")  -- ou P.Transformer(cfg) pour la forme spécialisée
-pipe:loadDefaultConfig("transformer")
-pipe:patchConfig({ d_model = 256, num_layers = 4 })
-pipe:build()
-pipe:train("dataset.bin", 10, 0.0003)
-pipe:save("model.safetensors")
+local Args = dofile(ROOTWORK .. "/scripts/lua/modules/args.lua")
+local opts = Args.parse(arg)
 ```
 
-### Constructeurs disponibles
+Les modules `pipeline.lua` et `pipeline_api.lua` restent disponibles pour les
+workflows qui les utilisent. Les templates ne les chargent pas implicitement.
+Le [guide des scripts](../docs/02-User-Guide/10-Examples.md) détaille les
+conversions, le MPK et les modules réutilisables.
 
-- `P.FromRegistry(arch, config, options)` - générique, charge du registre
-- `P.Transformer(config)` - constructeur spécialisé
-- `P.UNet(config)`, `P.VAE(config)`, `P.ViT(config)`, `P.Diffusion(config)`, etc.
+## Lumen et migration des commandes
 
-### Méthodes du pipeline
+Le script d'entraînement Lumen se trouve désormais ici :
 
-- `pipe:loadDefaultConfig(arch, patch?)` - charge la config du registre
-- `pipe:patchConfig(patch)` - fusionne des overrides
-- `pipe:getConfig()`, `pipe:getBaseConfig()` - lecture
-- `pipe:build()` - create → dtype → allocate → init
-- `pipe:train(dataset, epochs, lr)` - entraînement
-- `pipe:infer(input)` - inférence
-- `pipe:save(path, format?, options?)` - sauvegarde native, options transmises à
-  `Mimir.Serialization.save`. Sans format explicite : `.onnx` → ONNX,
-  `.safetensors`/`.st` → SafeTensors, `.json` → DebugJSON, sinon RawFolder.
-- `pipe:load(path, format?, options?)` - lecture native, format auto-détecté si
-  omis ; restaure les paramètres sans réinitialiser les poids.
+```bash
+./bin/mimir --lua scripts/lua/training/train_lumen_diffusion.lua -- --help
+./bin/mimir --lua scripts/lua/inferences/lumen_text2img_generate.lua -- --help
+```
 
-Les méthodes propagent les erreurs natives. ONNX sert à l’inférence, sans état
-optimiseur ni reprise d’entraînement. Les autres opérateurs et topologies sont
-refusés ; utiliser SafeTensors ou RawFolder pour les checkpoints de reprise.
-Pour une base ONNX compatible, voir `templates/template_onnx.lua`, qui construit
-son graphe via `create_empty` et `push_layer`.
+Les scripts ont été déplacés et les références du dépôt utilisent les nouveaux
+chemins. Aucun wrapper de compatibilité ne conserve les anciens points
+d'entrée. Adapter les commandes personnelles, les configurations externes et les
+appels `dofile` qui désignent encore un ancien emplacement. Les noms de fichiers,
+les arguments des scripts et les API Mímir restent les mêmes. Les chemins de
+datasets, de checkpoints et de sorties ne sont pas déplacés par cette
+réorganisation.
+Les lanceurs à la racine, notamment `config.sh` et `run_mimir.sh`, conservent leur
+emplacement ; les exemples applicatifs autonomes restent dans `examples/`.
 
+## Formatage C/C++
 
-## Voir aussi
+[L'adaptateur Prettier](js/tools/prettier-plugin-cpp.cjs) utilise `clang-format`
+avec le style partagé du projet. Installer les dépendances avec `npm ci`, puis
+lancer depuis la racine :
 
-- [Documentation complète](../docs/00-INDEX.md)
-- [Guide de démarrage rapide](../docs/01-Getting-Started/01-Quick-Start.md)
-- [Vue d'ensemble API Lua](../docs/03-API-Reference/00-API-Overview.md)
-- [Workflow modèle](../docs/02-User-Guide/02-Model-Lifecycle.md)
-- [Catalogue détaillé des scripts et outils](../docs/02-User-Guide/10-Examples.md)
-- [Parcours par niveau](../docs/01-Getting-Started/06-Learning-Paths.md)
-- [Développeurs: nouvelles architectures et outils](../docs/06-Contributing/02-New-Architecture-And-Tools.md)
+```sh
+npm run format:cpp
+npm run format:cpp:check
+npm run test:format:cpp
+```
 
----
+Le pilote `js/tools/format-cpp.mjs` sélectionne les sources sans parcourir les
+datasets et checkpoints. Les prérequis, exclusions et réglages de l'éditeur
+sont détaillés dans le [guide IDE](../ide/README.md#formater-le-cc-avec-prettier).
 
-**Version**: 3.5.0 | **Date**: 1 octobre 2026
+## Outils Python et Bash
+
+```bash
+# Vérifier les liens de documentation.
+python3 scripts/python/tools/verify_docs.py
+
+# Vérifier les stubs et SDK générés contre un binaire Mímir existant.
+python3 scripts/python/tools/generate_ide_helpers.py --binary ./bin/mimir --check
+bash scripts/bash/tools/verify_api_sync.sh
+
+# Vérifier les diagrammes et leurs manifestes sans les régénérer.
+python3 scripts/python/docs/generate_diagrams.py --check
+
+# Afficher les éditeurs configurables sans écrire de fichiers.
+python3 scripts/python/tools/configure_ide_workspace.py --print-editors
+```
+
+Les autres outils Python couvrent la génération Doctypes, les assets Viz,
+l'installation desktop, le packaging IDE, les instantanés Colab et les audits
+du runtime. `python/benchmarks/` contient les pilotes multi-framework ; les
+sources natives correspondantes se trouvent dans `cpp/benchmarks/`.
+
+`bash/tools/configure_build_target.sh` est chargé par `config.sh` pour choisir
+l'architecture et la destination. Le préentraînement VGG16 se lance avec
+`scripts/bash/training/pretrain_vgg16_feat.sh` ; il appelle le script Lua situé
+dans `lua/training/` et utilise ses variables de configuration. `MIMIR_BIN`
+permet de choisir son binaire ou son lanceur.
+
+## Vérification et données
+
+Un test de sérialisation natif constitue un premier contrôle :
+
+```bash
+./bin/mimir --lua scripts/lua/tests/test_serialization_smoke.lua
+```
+
+Les tests Python, Lua et JavaScript sont séparés dans leurs répertoires
+respectifs. Certains lancent des services locaux, un navigateur ou des processus
+natifs ; d'autres attendent un binaire ou un backend particulier. Lire leurs
+arguments avant de les lancer. Les benchmarks mesurent des durées et ne
+remplacent pas les tests de correction.
+
+Les scripts d'entraînement et d'inférence peuvent lire les données et écrire
+des checkpoints, CSV, images ou rapports. Choisir les entrées et sorties
+explicitement. Les contraintes des checkpoints et de la reprise sont décrites
+dans les [guides d'entraînement](../docs/02-User-Guide/04-Training.md) et de
+[sérialisation](../docs/02-User-Guide/08-Checkpoints.md).

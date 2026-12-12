@@ -13,7 +13,7 @@ int main() {
     // Layer 1: main path = Multiply(x, scale) -> x, then residual merge: x += skip
     m.push("my_residual", "Multiply", 0);
 
-    auto& layers = m.getMutableLayers();
+    auto &layers = m.getMutableLayers();
     TASSERT_TRUE(layers.size() == 2);
 
     layers[0].inputs = {"x"};

@@ -4,12 +4,12 @@
 
 #include <vector>
 
-static void fill_embeddings(ConditioningEncoder& enc) {
+static void fill_embeddings(ConditioningEncoder &enc) {
     // Fill token embeddings with deterministic values: emb[id][d] = id*10 + d.
     for (int id = 0; id < enc.vocab_size; ++id) {
         for (int d = 0; d < enc.dim; ++d) {
-            enc.token_embeddings[static_cast<size_t>(id) * static_cast<size_t>(enc.dim) + static_cast<size_t>(d)] =
-                static_cast<float>(id * 10 + d);
+            enc.token_embeddings[static_cast<size_t>(id) * static_cast<size_t>(enc.dim) +
+                                 static_cast<size_t>(d)] = static_cast<float>(id * 10 + d);
         }
     }
 }

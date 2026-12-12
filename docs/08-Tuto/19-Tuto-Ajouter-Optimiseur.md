@@ -263,13 +263,13 @@ identifiant mais retourne `true` pourrait conserver les poids inchangés et
 être considéré, à tort, comme un succès.
 
 Pour annoncer ensuite une exécution device, ajoutez le cas dans le corps
-arithmétique `body` de `scripts/dev/generate_optimizer_kernels.py`,
+arithmétique `body` de `scripts/python/dev/generate_optimizer_kernels.py`,
 puis adaptez le worker TPU selon les backends visés. Leurs empaquetages passent par
 `optimizerParameters`, `optimizerPack`, `OptimizerDeviceLayout` et
 `optimizerCommit`. Réutilisez le layout sans moments de SGD ; ne modifiez pas
 les offsets des anciens algorithmes sans adapter tous les consommateurs.
 Régénérez les kernels CUDA/HIP, OpenCL, Vulkan et leurs données embarquées avec
-`python3 scripts/dev/generate_optimizer_kernels.py` ; cette commande exige
+`python3 scripts/python/dev/generate_optimizer_kernels.py` ; cette commande exige
 `glslangValidator` et `spirv-val`. Les fichiers `.cl`, `.comp`, `.cuh` et
 `OptimizerShaderData.hpp` sont des sorties dérivées : conservez la modification
 dans le générateur pour qu’une régénération ne l’efface pas.

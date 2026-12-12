@@ -7,16 +7,29 @@
 #include <stdexcept>
 
 int main() {
-    if (std::system("command -v rustc >/dev/null 2>&1") != 0) return 77;
+    if (std::system("command -v rustc >/dev/null 2>&1") != 0)
+        return 77;
     try {
         NativeBridge::TemporaryDirectory artifacts;
-        std::filesystem::create_directory(artifacts.path/"dataset");
-        {std::ofstream out(artifacts.path/"dataset/tiny.ppm",std::ios::binary);out<<"P6\n2 1\n255\n";const unsigned char rgb[]={255,0,0,0,255,0};out.write(reinterpret_cast<const char*>(rgb),sizeof(rgb));}
-        {std::ofstream out(artifacts.path/"dataset/tiny.txt");out<<"bonjour monde";}
-        auto& ctx=RustContext::getInstance();ctx.resetRuntimeState();
-        auto& lua=LuaContext::getInstance();const auto original=lua.currentModel;
-        RustScripting rs;rs.setArgs("test.rs",{"argument with spaces", "é漢字"});
-        rs.setSystemConfig(json{{"marker",42},{"artifacts",artifacts.path.string()}},"/tmp/conf.json","/tmp");
+        std::filesystem::create_directory(artifacts.path / "dataset");
+        {
+            std::ofstream out(artifacts.path / "dataset/tiny.ppm", std::ios::binary);
+            out << "P6\n2 1\n255\n";
+            const unsigned char rgb[] = {255, 0, 0, 0, 255, 0};
+            out.write(reinterpret_cast<const char *>(rgb), sizeof(rgb));
+        }
+        {
+            std::ofstream out(artifacts.path / "dataset/tiny.txt");
+            out << "bonjour monde";
+        }
+        auto &ctx = RustContext::getInstance();
+        ctx.resetRuntimeState();
+        auto &lua = LuaContext::getInstance();
+        const auto original = lua.currentModel;
+        RustScripting rs;
+        rs.setArgs("test.rs", {"argument with spaces", "é漢字"});
+        rs.setSystemConfig(json{{"marker", 42}, {"artifacts", artifacts.path.string()}},
+                           "/tmp/conf.json", "/tmp");
         if (!rs.executeScript(R"RS(
 assert_eq!(arg()?[1].as_str(),Some("argument with spaces"));
 assert_eq!(arg()?[2].as_str(),Some("é漢字"));
@@ -139,24 +152,49 @@ assert!(call("Tokenizer.create", &[u64::MAX.into()]).is_err());
 let integral=Model::forward(&[floats(&[1.,0.,1.,0.])?,false.into()])?;
 write_json(&[format!("{}/prediction.json",base).into(),integral])?;
 println!("PASS Rust synchronous parity");
-)RS")) throw std::runtime_error("Rust API parity failed");
-        if(lua.currentModel!=original)throw std::runtime_error("Rust changed Lua context");
-        {std::ifstream f(artifacts.path/"prediction.json");json stored;f>>stored;
-         const auto ref=ctx.currentModel->forwardPass(std::vector<float>{1,0,1,0},false);
-         if(stored.get<std::vector<float>>()!=ref)throw std::runtime_error("Rust native forward mismatch");}
-        if(!ctx.currentTokenizer || !rs.executeScript("assert!(Tokenizer::vocab_size(&[])?.as_u64().unwrap()>0);"))throw std::runtime_error("lost Rust context");
-        if(rs.executeScript("return Err(mimir::Error(\"intentional\".into()));"))throw std::runtime_error("Rust execution error ignored");
-        if(rs.executeScript("invalid syntax !!!"))throw std::runtime_error("Rust compile error ignored");
+)RS"))
+            throw std::runtime_error("Rust API parity failed");
+        if (lua.currentModel != original)
+            throw std::runtime_error("Rust changed Lua context");
+        {
+            std::ifstream f(artifacts.path / "prediction.json");
+            json stored;
+            f >> stored;
+            const auto ref = ctx.currentModel->forwardPass(std::vector<float>{1, 0, 1, 0}, false);
+            if (stored.get<std::vector<float>>() != ref)
+                throw std::runtime_error("Rust native forward mismatch");
+        }
+        if (!ctx.currentTokenizer ||
+            !rs.executeScript("assert!(Tokenizer::vocab_size(&[])?.as_u64().unwrap()>0);"))
+            throw std::runtime_error("lost Rust context");
+        if (rs.executeScript("return Err(mimir::Error(\"intentional\".into()));"))
+            throw std::runtime_error("Rust execution error ignored");
+        if (rs.executeScript("invalid syntax !!!"))
+            throw std::runtime_error("Rust compile error ignored");
         // Full source with sibling modules and include! remains valid in a read-only directory.
-        artifacts.write("dependency.rs","pub fn answer()->u64 {42}\n");
-        const auto full=artifacts.write("full.rs","mod dependency; fn main()->mimir::Result<()> {assert_eq!(dependency::answer(),42); assert!(mimir::Model::total_params(&[])?.as_u64().unwrap()>0); Ok(())}\n");
-        if(!rs.loadScript(full))throw std::runtime_error("full Rust source with relative module failed");
-        const auto attributes=artifacts.write("attributes.rs","//! A normal crate-level documentation comment.\n#![deny(warnings)]\nuse mimir::*;\nmod dependency;\nfn main()->mimir::Result<()> {assert_eq!(dependency::answer(),42); assert!(Model::total_params(&[])?.as_u64().unwrap()>0); Ok(())}\n");
-        if(!rs.loadScript(attributes))throw std::runtime_error("full Rust crate attributes/imports failed");
-        const auto character=artifacts.write("character.rs","const QUOTE:char='\"'; fn main()->mimir::Result<()> {assert_eq!(QUOTE,'\"'); assert!(Model::total_params(&[])?.as_u64().unwrap()>0); Ok(())}\n");
-        if(!rs.loadScript(character))throw std::runtime_error("Rust character literal obscured main detection");
-        if(!rs.loadScript("ide/rust/example.rs"))throw std::runtime_error("IDE Rust example cannot execute unchanged");
+        artifacts.write("dependency.rs", "pub fn answer()->u64 {42}\n");
+        const auto full = artifacts.write(
+            "full.rs",
+            "mod dependency; fn main()->mimir::Result<()> {assert_eq!(dependency::answer(),42); assert!(mimir::Model::total_params(&[])?.as_u64().unwrap()>0); Ok(())}\n");
+        if (!rs.loadScript(full))
+            throw std::runtime_error("full Rust source with relative module failed");
+        const auto attributes = artifacts.write(
+            "attributes.rs",
+            "//! A normal crate-level documentation comment.\n#![deny(warnings)]\nuse mimir::*;\nmod dependency;\nfn main()->mimir::Result<()> {assert_eq!(dependency::answer(),42); assert!(Model::total_params(&[])?.as_u64().unwrap()>0); Ok(())}\n");
+        if (!rs.loadScript(attributes))
+            throw std::runtime_error("full Rust crate attributes/imports failed");
+        const auto character = artifacts.write(
+            "character.rs",
+            "const QUOTE:char='\"'; fn main()->mimir::Result<()> {assert_eq!(QUOTE,'\"'); assert!(Model::total_params(&[])?.as_u64().unwrap()>0); Ok(())}\n");
+        if (!rs.loadScript(character))
+            throw std::runtime_error("Rust character literal obscured main detection");
+        if (!rs.loadScript("ide/rust/example.rs"))
+            throw std::runtime_error("IDE Rust example cannot execute unchanged");
         ctx.resetRuntimeState();
-        std::cout<<"PASS Rust context persistence, errors, native equality, relative modules, crate attributes and IDE example\n";
-    } catch(const std::exception& e) {std::cerr<<e.what()<<'\n';return 1;}
+        std::cout
+            << "PASS Rust context persistence, errors, native equality, relative modules, crate attributes and IDE example\n";
+    } catch (const std::exception &e) {
+        std::cerr << e.what() << '\n';
+        return 1;
+    }
 }

@@ -59,12 +59,12 @@ Pour VAEConv, la configuration du modèle accepte par exemple cet **extrait** :
 
 Placez ces champs dans `model` ou `training` de votre fichier de lancement
 VAEConv, en conservant ses autres champs obligatoires. Le script
-`scripts/training/train_vae_conv.lua` fusionne ces configurations puis
+`scripts/lua/training/train_vae_conv.lua` fusionne ces configurations puis
 applique `--recon-loss`. Pour découvrir les options sans entraîner ni lire un
 dataset :
 
 ```bash
-./run_mimir.sh --lua scripts/training/train_vae_conv.lua -- --help
+./run_mimir.sh --lua scripts/lua/training/train_vae_conv.lua -- --help
 ```
 
 Ce réglage est consommé par les chemins de reconstruction prévus à cet effet.
@@ -300,7 +300,7 @@ Pour proposer LogCosh comme choix de reconstruction de pixels :
 3. Vérifiez le nom affiché, la navigation et la configuration active dans
    HTOP/Viz. Le label seul ne suffit pas : une mise à jour doit réellement
    produire la valeur et le gradient LogCosh du test précédent.
-4. Dans `scripts/training/train_vae_conv.lua`, l’option `--recon-loss`
+4. Dans `scripts/lua/training/train_vae_conv.lua`, l’option `--recon-loss`
    transmet déjà la chaîne à `cfg.recon_loss`. Mettez à jour son aide et les
    listes de valeurs de vos scripts ; n’ajoutez pas un deuxième calcul Lua.
 5. Vérifiez les bridges que vous distribuez. Un bridge qui transmet librement
@@ -322,10 +322,10 @@ de run. Aucune conversion des poids ne suffit à rendre ce changement neutre.
 Une fois le chemin CPU validé, choisissez un identifiant pixel libre dans
 `RuntimeLossGrad::parameters` de `LossDispatch.cpp` ; les types actuels vont de
 0 à 5. Implémentez la même formule, son gradient et sa réduction dans le corps
-partagé de `scripts/dev/generate_loss_kernels.py`, puis régénérez :
+partagé de `scripts/python/dev/generate_loss_kernels.py`, puis régénérez :
 
 ```bash
-python3 scripts/dev/generate_loss_kernels.py
+python3 scripts/python/dev/generate_loss_kernels.py
 ```
 
 Cette commande exige `glslangValidator` et `spirv-val`. Elle produit

@@ -1,6 +1,6 @@
 #pragma once
 namespace mimir::viz::web {
-inline const char* page=R"HTML(<!doctype html><meta charset="utf-8"><title>Mímir Viz</title>
+inline const char *page = R"HTML(<!doctype html><meta charset="utf-8"><title>Mímir Viz</title>
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <style>
 :root{color-scheme:dark}*{box-sizing:border-box}body{margin:0;background:#20242b;color:#dfe5ee;font:12px system-ui,sans-serif}

@@ -21,15 +21,18 @@ struct InputEvent {
 };
 static_assert(sizeof(InputEvent) == 24);
 // kinds: 1=key press,2=key release,3=mouse move,4=button press,
-// 5=button release,6=close. Key code is PS/2 set1 scancode, with bit8
-// set for an E0-prefixed key. Mouse button0=left,1=right,2=middle.
-inline long call(long number, void* pointer = nullptr) {
+// 5=button release,6=close. Logical keys use set1 values (bit8 for extended
+// keys) after the selected keyboard layout, independently of USB/PS2 transport.
+// Mouse button0=left,1=right,2=middle.
+inline long call(long number, void *pointer = nullptr) {
 #if defined(__x86_64__)
     long result;
     asm volatile("syscall" : "=a"(result) : "a"(number), "D"(pointer) : "rcx", "r11", "memory");
     return result;
 #else
-    (void)number;(void)pointer;return -38;
+    (void)number;
+    (void)pointer;
+    return -38;
 #endif
 }
 }

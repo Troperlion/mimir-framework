@@ -356,18 +356,18 @@ static int lua_detectFormat(lua_State* L) {
 
 **Répertoires:**
 - `scripts/demos/` (7 fichiers)
-- `scripts/examples/` (4 fichiers)
-- `scripts/benchmarks/` (3 fichiers)
-- `scripts/tests/` (3 fichiers)
-- `scripts/training/` (3 fichiers)
+- `scripts/lua/examples/` (4 fichiers)
+- `scripts/lua/benchmarks/` (3 fichiers)
+- `scripts/lua/tests/` (3 fichiers)
+- `scripts/lua/training/` (3 fichiers)
 
 ### Outil de Migration
 
-**Script:** `scripts/migrate_to_serialization_v2.3.sh`
+**Script:** `scripts/bash/migrate_to_serialization_v2.3.sh`
 
 **Usage:**
 ```bash
-./scripts/migrate_to_serialization_v2.3.sh
+./scripts/bash/migrate_to_serialization_v2.3.sh
 ```
 
 **Actions:**
@@ -398,16 +398,16 @@ static int lua_detectFormat(lua_State* L) {
 
 ### Scripts
 
-4. **scripts/examples/example_serialization_v2.3.lua** (nouveau, 250 lignes)
+4. **scripts/lua/examples/example_serialization_v2.3.lua** (nouveau, 250 lignes)
    - Démo complète des 3 formats
    - Tests save/load/detect
    - Comparaison et recommandations
 
-5. **scripts/templates/template_new_model.lua** (+10 lignes)
+5. **scripts/lua/templates/template_new_model.lua** (+10 lignes)
    - Exemples avec nouvelle API
    - Formats corrects (minuscules)
 
-6. **scripts/migrate_to_serialization_v2.3.sh** (nouveau, 80 lignes)
+6. **scripts/bash/migrate_to_serialization_v2.3.sh** (nouveau, 80 lignes)
    - Migration automatique
    - Backup et rapport
 

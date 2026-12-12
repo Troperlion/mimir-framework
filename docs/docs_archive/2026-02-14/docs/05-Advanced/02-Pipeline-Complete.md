@@ -32,7 +32,7 @@ Chaque architecture :
 
 ### 2. **Pipeline API Lua - Interface Unifiée**
 
-Fichier : `scripts/pipeline_api.lua` (~600 lignes)
+Fichier : `scripts/lua/pipeline_api.lua` (~600 lignes)
 
 **Composants** :
 - `Pipeline` (classe de base)
@@ -91,7 +91,7 @@ diffusion:generate()     -- Diffusion
 
 ### 4. **Script de Test Complet**
 
-Fichier : `scripts/test_all_pipelines.lua`
+Fichier : `scripts/lua/test_all_pipelines.lua`
 
 Teste les 8 architectures simultanément :
 - Création de chaque pipeline
@@ -121,7 +121,7 @@ Fichier : `docs/PIPELINE_API.md`
 
 ### Test MobileNet ✅
 ```bash
-./bin/mimir --lua scripts/demo_mobilenet.lua
+./bin/mimir --lua scripts/lua/demo_mobilenet.lua
 ```
 
 **Résultat** :
@@ -236,7 +236,7 @@ FLOPs: 300M vs 4B (~13× plus rapide)
 
 ```lua
 -- Charger API
-local Pipeline = dofile("./scripts/pipeline_api.lua")
+local Pipeline = dofile("./scripts/lua/pipeline_api.lua")
 
 -- Créer modèle
 local model = Pipeline.MobileNet({
@@ -327,16 +327,16 @@ manager:save_all("./checkpoints")
 
 ### Créés
 ```
-scripts/pipeline_api.lua           (600 lignes)
-scripts/demo_mobilenet.lua         (~150 lignes)
-scripts/demo_transformer.lua       (~150 lignes)
-scripts/demo_resnet.lua            (~150 lignes)
-scripts/demo_unet.lua              (~150 lignes)
-scripts/demo_vae.lua               (~150 lignes)
-scripts/demo_vit.lua               (~150 lignes)
-scripts/demo_gan.lua               (~150 lignes)
-scripts/demo_diffusion.lua         (~150 lignes)
-scripts/test_all_pipelines.lua     (~250 lignes)
+scripts/lua/pipeline_api.lua           (600 lignes)
+scripts/lua/demo_mobilenet.lua         (~150 lignes)
+scripts/lua/demo_transformer.lua       (~150 lignes)
+scripts/lua/demo_resnet.lua            (~150 lignes)
+scripts/lua/demo_unet.lua              (~150 lignes)
+scripts/lua/demo_vae.lua               (~150 lignes)
+scripts/lua/demo_vit.lua               (~150 lignes)
+scripts/lua/demo_gan.lua               (~150 lignes)
+scripts/lua/demo_diffusion.lua         (~150 lignes)
+scripts/lua/test_all_pipelines.lua     (~250 lignes)
 docs/PIPELINE_API.md               (~400 lignes)
 ```
 

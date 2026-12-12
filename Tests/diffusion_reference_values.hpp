@@ -5,8 +5,8 @@
 #pragma once
 #include <array>
 struct SamplingReference {
-  const char *name;
-  double output;
+    const char *name;
+    double output;
 };
 inline constexpr std::array<SamplingReference, 14> sampling_references{{
     {"euler", 0.2404708537361937},

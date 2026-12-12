@@ -7,16 +7,14 @@ MobileNetModel::MobileNetModel() {
     setHasEncoder(false);
 }
 
-void MobileNetModel::buildFromConfig(const Config& cfg) {
+void MobileNetModel::buildFromConfig(const Config &cfg) {
     cfg_ = cfg;
     buildInto(*this, cfg_);
 }
 
-static inline int conv_out(int in, int k, int s, int p) {
-    return (in + 2 * p - k) / s + 1;
-}
+static inline int conv_out(int in, int k, int s, int p) { return (in + 2 * p - k) / s + 1; }
 
-void MobileNetModel::buildInto(Model& model, const Config& cfg) {
+void MobileNetModel::buildInto(Model &model, const Config &cfg) {
     model.getMutableLayers().clear();
     model.setModelName("MobileNetModel");
     model.modelConfig["type"] = "mobilenet";
@@ -38,28 +36,24 @@ void MobileNetModel::buildInto(Model& model, const Config& cfg) {
     model.modelConfig["output_dim"] = num_classes;
 
     model.push("mobilenet/raw_in", "Identity", 0);
-    if (auto* L = model.getLayerByName("mobilenet/raw_in")) {
+    if (auto *L = model.getLayerByName("mobilenet/raw_in")) {
         L->inputs = {"__input__"};
         L->output = "mobilenet/in";
     }
 
-    auto add_relu = [&](const std::string& name, const std::string& in, const std::string& out) {
+    auto add_relu = [&](const std::string &name, const std::string &in, const std::string &out) {
         model.push(name, "ReLU", 0);
-        if (auto* L = model.getLayerByName(name)) {
+        if (auto *L = model.getLayerByName(name)) {
             L->inputs = {in};
             L->output = out;
         }
     };
 
-    auto add_pw = [&](const std::string& name,
-                      const std::string& in,
-                      const std::string& out,
-                      int in_c,
-                      int out_c,
-                      int in_h,
-                      int in_w) {
-        model.push(name, "Conv2d", static_cast<size_t>(out_c) * static_cast<size_t>(in_c) * 1ULL * 1ULL);
-        if (auto* L = model.getLayerByName(name)) {
+    auto add_pw = [&](const std::string &name, const std::string &in, const std::string &out,
+                      int in_c, int out_c, int in_h, int in_w) {
+        model.push(name, "Conv2d",
+                   static_cast<size_t>(out_c) * static_cast<size_t>(in_c) * 1ULL * 1ULL);
+        if (auto *L = model.getLayerByName(name)) {
             L->inputs = {in};
             L->output = out;
             L->in_channels = in_c;
@@ -73,18 +67,13 @@ void MobileNetModel::buildInto(Model& model, const Config& cfg) {
         }
     };
 
-    auto add_dw = [&](const std::string& name,
-                      const std::string& in,
-                      const std::string& out,
-                      int channels,
-                      int in_h,
-                      int in_w,
-                      int k,
-                      int s,
-                      int p) {
-        const size_t params = static_cast<size_t>(channels) * static_cast<size_t>(k) * static_cast<size_t>(k) + static_cast<size_t>(channels);
+    auto add_dw = [&](const std::string &name, const std::string &in, const std::string &out,
+                      int channels, int in_h, int in_w, int k, int s, int p) {
+        const size_t params =
+            static_cast<size_t>(channels) * static_cast<size_t>(k) * static_cast<size_t>(k) +
+            static_cast<size_t>(channels);
         model.push(name, "DepthwiseConv2d", params);
-        if (auto* L = model.getLayerByName(name)) {
+        if (auto *L = model.getLayerByName(name)) {
             L->inputs = {in};
             L->output = out;
             L->in_channels = channels;
@@ -133,7 +122,7 @@ void MobileNetModel::buildInto(Model& model, const Config& cfg) {
     dw_pw_block(6, base * 8, 1);
 
     model.push("mobilenet/gap", "GlobalAvgPool2d", 0);
-    if (auto* L = model.getLayerByName("mobilenet/gap")) {
+    if (auto *L = model.getLayerByName("mobilenet/gap")) {
         L->inputs = {x};
         L->output = "mobilenet/gap_y";
         L->in_channels = cur_c;
@@ -141,8 +130,10 @@ void MobileNetModel::buildInto(Model& model, const Config& cfg) {
         L->input_width = cur_w;
     }
 
-    model.push("mobilenet/head", "Linear", static_cast<size_t>(cur_c) * static_cast<size_t>(num_classes) + static_cast<size_t>(num_classes));
-    if (auto* L = model.getLayerByName("mobilenet/head")) {
+    model.push("mobilenet/head", "Linear",
+               static_cast<size_t>(cur_c) * static_cast<size_t>(num_classes) +
+                   static_cast<size_t>(num_classes));
+    if (auto *L = model.getLayerByName("mobilenet/head")) {
         L->inputs = {"mobilenet/gap_y"};
         L->output = "x";
         L->in_features = cur_c;

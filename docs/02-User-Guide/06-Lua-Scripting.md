@@ -62,7 +62,7 @@ Référence complète des globals/aliases : `docs/03-API-Reference/19-Globals.md
 Ce template couvre 80% des scripts (benchmark/test/training) :
 
 ```lua
-local Args = dofile(ROOTWORK.."/scripts/modules/args.lua")
+local Args = dofile(ROOTWORK.."/scripts/lua/modules/args.lua")
 local opts = Args.parse(arg) or {}
 local seed = Args.get_int(opts, "seed", 0)
 
@@ -96,22 +96,22 @@ assert(cfg, err)
 
 Conseil : garde une `config.json` “humaine” et génère des configs plus détaillées via `Mimir.Architectures.default_config(...)` + overrides.
 
-### Modules `scripts/modules/*`
+### Modules `scripts/lua/modules/*`
 
 Ces modules ne sont pas “magiques” : ils sont juste là pour uniformiser les scripts.
 
-- `scripts/modules/args.lua` : parse d’arguments style `--key value`
-- `scripts/modules/help_cli.lua` : aide CLI commune (`--help`) pour scripts executables
-- `scripts/modules/checkpoint_resume.lua` : reprise automatique
-- `scripts/modules/base_tokenizer.lua` : base vocab stable
-- `scripts/modules/fs.lua` : helpers filesystem cross-plateforme
+- `scripts/lua/modules/args.lua` : parse d’arguments style `--key value`
+- `scripts/lua/modules/help_cli.lua` : aide CLI commune (`--help`) pour scripts executables
+- `scripts/lua/modules/checkpoint_resume.lua` : reprise automatique
+- `scripts/lua/modules/base_tokenizer.lua` : base vocab stable
+- `scripts/lua/modules/fs.lua` : helpers filesystem cross-plateforme
 
 ### Filesystem cross-plateforme (obligatoire)
 
 Pour garantir la portabilité Linux/Windows, les scripts Lua doivent passer par `FS`:
 
 ```lua
-local FS = dofile(ROOTWORK.."/scripts/modules/fs.lua")
+local FS = dofile(ROOTWORK.."/scripts/lua/modules/fs.lua")
 FS.mkdir_p("checkpoint/my_run")
 local arch = FS.join("checkpoint", "my_run", "model", "architecture.json")
 if FS.file_exists(arch) then

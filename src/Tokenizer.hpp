@@ -17,7 +17,7 @@ using json = nlohmann::json;
 class TokenizerCountsSpool;
 
 class Tokenizer {
-public:
+  public:
     Tokenizer(size_t max_vocab = 4096);
 
     // Limite supérieure de vocab (capacité d'ajout). Si le vocab atteint maxVocab,
@@ -34,8 +34,8 @@ public:
     void ensureVocabFromText(const std::string &text);
     // Append missing encoding units without modifying IDs or BPE merge rules.
     size_t appendMissingTokens(const std::string &text);
-    std::vector<std::string> normalizeTextTokens(const std::string& text) const;
-    size_t appendNormalizedTokens(const std::vector<std::string>& words);
+    std::vector<std::string> normalizeTextTokens(const std::string &text) const;
+    size_t appendNormalizedTokens(const std::vector<std::string> &words);
 
     // tokenization
     std::vector<int> tokenize(const std::string &text) const;
@@ -46,11 +46,11 @@ public:
         // Derived encoding rules and a bounded word cache; not persisted.
         std::shared_ptr<BPEEncodingState> bpe;
     };
-    bool tokenizeChunk(std::string_view raw, bool final, StreamState& state,
-                       const std::function<bool(int)>& emit, bool sanitize = true,
+    bool tokenizeChunk(std::string_view raw, bool final, StreamState &state,
+                       const std::function<bool(int)> &emit, bool sanitize = true,
                        bool use_bpe = false) const;
     // Stop after limit IDs without materializing the rest of a large prompt.
-    std::vector<int> tokenizeLimited(const std::string& text, size_t limit,
+    std::vector<int> tokenizeLimited(const std::string &text, size_t limit,
                                      bool use_bpe = false) const;
     bool isBPEEnabled() const { return bpeReady; }
     uint64_t revision() const { return revision_; }
@@ -79,74 +79,78 @@ public:
     void ensureSpecialTokens();
     std::vector<std::string> splitTokens(const std::string &text) const;
     std::string normalizeToken(std::string s) const;
-    std::string removeAccents(const std::string &text) const;  // Pour recherche fuzzy
+    std::string removeAccents(const std::string &text) const; // Pour recherche fuzzy
     bool containsAccents(const std::string &text) const;
-    std::string escapePunctuation(const std::string &text) const;  // Pour regex
+    std::string escapePunctuation(const std::string &text) const; // Pour regex
 
     // Méthodes améliorées pour FLUX
-    void learnBPEFromCorpus(const std::vector<std::string>& corpus, int num_merges = 1000, int threads = 0);
+    void learnBPEFromCorpus(const std::vector<std::string> &corpus, int num_merges = 1000,
+                            int threads = 0);
     using BPECounts = std::unordered_map<std::string, size_t>;
-    void countBPEText(const std::string& text, BPECounts& counts) const;
+    void countBPEText(const std::string &text, BPECounts &counts) const;
     using BPEProgress = std::function<void(size_t learned_merges, bool complete)>;
-    void learnBPEFromCounts(const BPECounts& counts, int num_merges, bool ensure_coverage = false, int threads = 0,
-                           const BPEProgress& checkpoint = {});
+    void learnBPEFromCounts(const BPECounts &counts, int num_merges, bool ensure_coverage = false,
+                            int threads = 0, const BPEProgress &checkpoint = {});
     // Exact disk-backed learner. Progress callbacks run only after a durable commit.
-    size_t learnBPEFromSpool(TokenizerCountsSpool& counts, const std::string& database, const std::string& identity,
-                            int num_merges, int threads = 0,
-                            const std::function<void(const std::string&,size_t)>& committed = {});
-    std::vector<int> tokenizeBPE(const std::string& text) const;
+    size_t
+    learnBPEFromSpool(TokenizerCountsSpool &counts, const std::string &database,
+                      const std::string &identity, int num_merges, int threads = 0,
+                      const std::function<void(const std::string &, size_t)> &committed = {});
+    std::vector<int> tokenizeBPE(const std::string &text) const;
     size_t getBPEMergeCount() const;
     void setMaxSequenceLength(int max_len);
-    std::vector<int> padSequence(const std::vector<int>& tokens, int target_len = -1) const;
-    std::vector<std::vector<int>> batchTokenize(const std::vector<std::string>& texts, int max_len = 512);
-    
+    std::vector<int> padSequence(const std::vector<int> &tokens, int target_len = -1) const;
+    std::vector<std::vector<int>> batchTokenize(const std::vector<std::string> &texts,
+                                                int max_len = 512);
+
     // Statistiques
     void printVocabStats() const;
-    std::unordered_map<std::string, int> getTokenFrequencies(const std::string& text) const;
+    std::unordered_map<std::string, int> getTokenFrequencies(const std::string &text) const;
 
     // Compréhension textuelle
     struct TextUnderstanding {
-        std::vector<std::string> entities;        // Entités détectées (noms, objets, concepts)
-        std::vector<std::string> modifiers;       // Modificateurs (adjectifs, adverbes)
-        std::vector<std::string> actions;         // Actions/verbes
-        std::unordered_map<std::string, float> sentiment;  // Analyse de sentiment par mot
-        std::vector<std::pair<std::string, std::string>> relations;  // Relations entre concepts
-        std::string mainSubject;                  // Sujet principal
-        std::string context;                      // Contexte général
-        int complexity;                           // Complexité du texte (0-10)
+        std::vector<std::string> entities;  // Entités détectées (noms, objets, concepts)
+        std::vector<std::string> modifiers; // Modificateurs (adjectifs, adverbes)
+        std::vector<std::string> actions;   // Actions/verbes
+        std::unordered_map<std::string, float> sentiment;           // Analyse de sentiment par mot
+        std::vector<std::pair<std::string, std::string>> relations; // Relations entre concepts
+        std::string mainSubject;                                    // Sujet principal
+        std::string context;                                        // Contexte général
+        int complexity;                                             // Complexité du texte (0-10)
     };
-    
-    TextUnderstanding analyzeText(const std::string& text) const;
-    std::vector<std::string> extractKeywords(const std::string& text, int topN = 5) const;
-    std::vector<std::string> detectEntities(const std::string& text) const;
-    std::string inferContext(const std::string& text) const;
-    float computeTextComplexity(const std::string& text) const;
-    std::unordered_map<std::string, float> analyzeSentiment(const std::string& text) const;
-    
-private:
+
+    TextUnderstanding analyzeText(const std::string &text) const;
+    std::vector<std::string> extractKeywords(const std::string &text, int topN = 5) const;
+    std::vector<std::string> detectEntities(const std::string &text) const;
+    std::string inferContext(const std::string &text) const;
+    float computeTextComplexity(const std::string &text) const;
+    std::unordered_map<std::string, float> analyzeSentiment(const std::string &text) const;
+
+  private:
     uint64_t revision_ = 0;
     size_t maxVocab = 4096;
-    std::unordered_map<std::string, int> vocab;  // token -> id (structure principale)
-    std::unordered_map<int, std::string> reverse_vocab;  // id -> token (cache inverse)
+    std::unordered_map<std::string, int> vocab;         // token -> id (structure principale)
+    std::unordered_map<int, std::string> reverse_vocab; // id -> token (cache inverse)
     size_t vocabSize = 0;
     int maxSequenceLength = 512;
     std::vector<std::string> specialTokens_;
-    
+
     struct PairHash {
-        size_t operator()(const std::pair<std::string, std::string>& p) const {
+        size_t operator()(const std::pair<std::string, std::string> &p) const {
             return std::hash<std::string>()(p.first) ^ (std::hash<std::string>()(p.second) << 1);
         }
     };
-    
+
     std::unordered_map<std::pair<std::string, std::string>, int, PairHash> bpeMerges;
     bool bpeReady = false;
-    
+
     // Dictionnaires pour la compréhension textuelle
     void initializeUnderstandingDictionaries();
-    std::unordered_map<std::string, std::string> entityTypes;     // mot -> type (person, object, color, etc.)
-    std::unordered_map<std::string, float> sentimentScores;       // mot -> score (-1.0 à 1.0)
-    std::unordered_set<std::string> stopWords;                    // mots vides
-    std::unordered_set<std::string> actionVerbs;                  // verbes d'action
+    std::unordered_map<std::string, std::string>
+        entityTypes; // mot -> type (person, object, color, etc.)
+    std::unordered_map<std::string, float> sentimentScores; // mot -> score (-1.0 à 1.0)
+    std::unordered_set<std::string> stopWords;              // mots vides
+    std::unordered_set<std::string> actionVerbs;            // verbes d'action
 };
 
 #endif // __TENSOR_TOKENIZER_HPP__

@@ -1,7 +1,7 @@
 {
   "lua": {
     "scripts": [
-      "scripts/training/train_t5.lua"
+      "scripts/lua/training/train_t5.lua"
     ]
   },
   "model": {

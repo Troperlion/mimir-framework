@@ -7,21 +7,28 @@
 
 int main() {
     {
-        const std::vector<float> values{0.f,-0.f,.123456789f,-2.5f,
-            std::numeric_limits<float>::max(),std::numeric_limits<float>::denorm_min(),
-            std::numeric_limits<float>::infinity(),-std::numeric_limits<float>::infinity(),
-            std::numeric_limits<float>::quiet_NaN()};
-        const auto formatted=VizTextPayload::formatValues(values,1);
-        std::ostringstream expected;expected<<std::fixed<<std::setprecision(8);
-        for(size_t i=0;i<values.size();++i)expected<<"\n["<<i<<"]="<<values[i];
-        TASSERT_TRUE(formatted.substr(formatted.find("\n[0]="))==expected.str());
+        const std::vector<float> values{0.f,
+                                        -0.f,
+                                        .123456789f,
+                                        -2.5f,
+                                        std::numeric_limits<float>::max(),
+                                        std::numeric_limits<float>::denorm_min(),
+                                        std::numeric_limits<float>::infinity(),
+                                        -std::numeric_limits<float>::infinity(),
+                                        std::numeric_limits<float>::quiet_NaN()};
+        const auto formatted = VizTextPayload::formatValues(values, 1);
+        std::ostringstream expected;
+        expected << std::fixed << std::setprecision(8);
+        for (size_t i = 0; i < values.size(); ++i)
+            expected << "\n[" << i << "]=" << values[i];
+        TASSERT_TRUE(formatted.substr(formatted.find("\n[0]=")) == expected.str());
     }
 
     Tokenizer tokenizer(128);
     std::vector<int> token_ids;
     for (int index = 0; index < 32; ++index) {
-        token_ids.push_back(tokenizer.addToken(
-            "token_" + std::to_string(index) + "_with_complete_text"));
+        token_ids.push_back(
+            tokenizer.addToken("token_" + std::to_string(index) + "_with_complete_text"));
     }
     const int quoted_id = tokenizer.addToken("quoted_\"token\\path");
     token_ids.push_back(quoted_id);
@@ -53,16 +60,19 @@ int main() {
     model.setHasEncoder(false);
     model.storeTensorInt("text_ids", {quoted_id, token_ids[0]});
     model.storeTensor("lumen/text/context", {0.25f, -2.5f, 4.f});
-    const auto actual = VizTextPayload::buildDatasetTextPayload(&model, &tokenizer, "display prompt", nullptr, -1);
+    const auto actual =
+        VizTextPayload::buildDatasetTextPayload(&model, &tokenizer, "display prompt", nullptr, -1);
     TASSERT_TRUE(actual.tokens.find("count=2") != std::string::npos);
     TASSERT_TRUE(actual.encoding.find("Tensor: lumen/text/context") != std::string::npos);
     TASSERT_TRUE(actual.encoding.find("[1]=-2.50000000") != std::string::npos);
-    const auto annotation_only = VizTextPayload::buildDatasetTextPayload(&model, &tokenizer, "", nullptr, -1);
+    const auto annotation_only =
+        VizTextPayload::buildDatasetTextPayload(&model, &tokenizer, "", nullptr, -1);
     TASSERT_TRUE(annotation_only.prompt.empty());
     TASSERT_TRUE(annotation_only.tokens == actual.tokens);
     TASSERT_TRUE(annotation_only.encoding == actual.encoding);
     model.storeTensorInt("text_ids", {quoted_id});
-    const auto dropped = VizTextPayload::buildDatasetTextPayload(&model, &tokenizer, "display prompt", nullptr, -1);
+    const auto dropped =
+        VizTextPayload::buildDatasetTextPayload(&model, &tokenizer, "display prompt", nullptr, -1);
     TASSERT_TRUE(dropped.tokens.find("count=1") != std::string::npos);
     return 0;
 }

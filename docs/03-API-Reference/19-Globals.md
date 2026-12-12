@@ -29,7 +29,7 @@ Le binaire remplit une table globale `arg` “à la façon de Lua” :
 - `arg[0]` = chemin du script
 - `arg[1..n]` = arguments
 
-Pour analyser ces valeurs, chargez `scripts/modules/args.lua` puis appelez
+Pour analyser ces valeurs, chargez `scripts/lua/modules/args.lua` puis appelez
 `Args.parse(arg)`. Le runtime n'injecte pas de table `Mimir.Args`.
 
 ### Configuration et racine de travail

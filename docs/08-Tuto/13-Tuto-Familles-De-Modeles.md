@@ -85,7 +85,7 @@ Exécutez le smoke natif fourni :
 ```bash
 env OMP_NUM_THREADS=1 MIMIR_DISABLE_CUDA=1 MIMIR_DISABLE_ROCM=1 \
   MIMIR_DISABLE_VULKAN=1 MIMIR_DISABLE_OPENCL=1 \
-  ./run_mimir.sh --lua scripts/tests/test_t5.lua -- --no-htop --no-viz
+  ./run_mimir.sh --lua scripts/lua/tests/test_t5.lua -- --no-htop --no-viz
 ```
 
 Le marqueur attendu est `T5_SMOKE_OK`. L'exemple utilise des IDs synthétiques
@@ -121,7 +121,7 @@ représentations `[T,D]` d'un encodeur.
 ```bash
 env OMP_NUM_THREADS=1 MIMIR_DISABLE_CUDA=1 MIMIR_DISABLE_ROCM=1 \
   MIMIR_DISABLE_VULKAN=1 MIMIR_DISABLE_OPENCL=1 \
-  ./run_mimir.sh --lua scripts/examples/inspect_vae_conv.lua -- --no-htop --no-viz
+  ./run_mimir.sh --lua scripts/lua/examples/inspect_vae_conv.lua -- --no-htop --no-viz
 ```
 
 Ce script construit une petite configuration native, alloue et initialise ses
@@ -142,7 +142,7 @@ doit correspondre au checkpoint à la reprise.
 Pour continuer avec un checkpoint réel, consultez l'aide de l'outil :
 
 ```bash
-./run_mimir.sh --lua scripts/inferences/infer_vae_conv_generate.lua -- --help
+./run_mimir.sh --lua scripts/lua/inferences/infer_vae_conv_generate.lua -- --help
 ```
 
 L'encodage attend une image PPM, le décodage un latent RAW float32 suivant la
@@ -163,7 +163,7 @@ Avant un entraînement Lumen, établissez cette fiche de compatibilité :
 | Reprise | Topologie et sous-modèles gelés cohérents avec le checkpoint |
 
 ```bash
-./run_mimir.sh --lua scripts/training/train_lumen_diffusion.lua -- --help
+./run_mimir.sh --lua scripts/lua/training/train_lumen_diffusion.lua -- --help
 ```
 
 Le script sélectionne notamment `--text-conditioning`, `--vae-checkpoint`,

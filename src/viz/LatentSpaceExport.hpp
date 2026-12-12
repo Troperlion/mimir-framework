@@ -31,17 +31,18 @@ struct LatentSpaceExportView {
     size_t correlation_collected_observations = std::numeric_limits<size_t>::max();
     // Optional immutable coordinates from the native UI, including its current
     // interpolation. Targets and raw topology remain separate in the export.
-    std::vector<std::array<float,3>> displayed_positions;
+    std::vector<std::array<float, 3>> displayed_positions;
 };
 
 namespace latent_export_detail {
 inline nlohmann::json index(size_t value) {
-    return value == std::numeric_limits<size_t>::max()
-        ? nlohmann::json(nullptr) : nlohmann::json(value);
+    return value == std::numeric_limits<size_t>::max() ? nlohmann::json(nullptr)
+                                                       : nlohmann::json(value);
 }
 
-inline nlohmann::json number(double value, size_t& nonfinite) {
-    if (std::isfinite(value)) return value;
+inline nlohmann::json number(double value, size_t &nonfinite) {
+    if (std::isfinite(value))
+        return value;
     ++nonfinite;
     return nullptr;
 }
@@ -50,234 +51,374 @@ inline nlohmann::json number(double value, size_t& nonfinite) {
 // delimiters are escaped. Escaping the UTF-8 line separators also keeps this
 // document compatible with older JavaScript parsers. JSON.parse restores the
 // original text; no label is interpolated into executable JavaScript or HTML.
-inline std::string scriptJson(const nlohmann::json& document) {
+inline std::string scriptJson(const nlohmann::json &document) {
     const std::string input = document.dump();
     std::string output;
     output.reserve(input.size());
     for (size_t i = 0; i < input.size(); ++i) {
         switch (input[i]) {
-            case '<': output += "\\u003c"; break;
-            case '>': output += "\\u003e"; break;
-            case '&': output += "\\u0026"; break;
-            default:
-                if (i + 2 < input.size() && static_cast<unsigned char>(input[i]) == 0xe2 &&
-                    static_cast<unsigned char>(input[i + 1]) == 0x80 &&
-                    (static_cast<unsigned char>(input[i + 2]) == 0xa8 ||
-                     static_cast<unsigned char>(input[i + 2]) == 0xa9)) {
-                    output += static_cast<unsigned char>(input[i + 2]) == 0xa8 ? "\\u2028" : "\\u2029";
-                    i += 2;
-                } else output += input[i];
+        case '<':
+            output += "\\u003c";
+            break;
+        case '>':
+            output += "\\u003e";
+            break;
+        case '&':
+            output += "\\u0026";
+            break;
+        default:
+            if (i + 2 < input.size() && static_cast<unsigned char>(input[i]) == 0xe2 &&
+                static_cast<unsigned char>(input[i + 1]) == 0x80 &&
+                (static_cast<unsigned char>(input[i + 2]) == 0xa8 ||
+                 static_cast<unsigned char>(input[i + 2]) == 0xa9)) {
+                output += static_cast<unsigned char>(input[i + 2]) == 0xa8 ? "\\u2028" : "\\u2029";
+                i += 2;
+            } else
+                output += input[i];
         }
     }
     return output;
 }
 } // namespace latent_export_detail
 
-inline nlohmann::json latentSpaceExportDocument(const LatentSpaceProjection& p,
-                                               const LatentSpaceExportView& view) {
+inline nlohmann::json latentSpaceExportDocument(const LatentSpaceProjection &p,
+                                                const LatentSpaceExportView &view) {
     using nlohmann::json;
     using latent_export_detail::index;
     size_t nonfinite = 0;
-    const auto number = [&](double value) { return latent_export_detail::number(value, nonfinite); };
+    const auto number = [&](double value) {
+        return latent_export_detail::number(value, nonfinite);
+    };
     const bool topology = p.neuron_mode || p.live_weight_mode;
     const auto dynamics = buildLiveWeightDynamicsScene(p);
-    const bool displayed = p.live_weight_mode && view.displayed_positions.size() == p.points.size() &&
-        std::all_of(view.displayed_positions.begin(),view.displayed_positions.end(),[](const auto& position) {
-            return std::all_of(position.begin(),position.end(),[](float value){return std::isfinite(value);});
-        });
-    const auto& correlation_candidates = correlationEdgesForDisplay(p, true);
-    const char* mode = p.live_weight_mode ? "live_weights" : p.neuron_mode ? "neurons"
-        : p.correlation_mode ? "correlations" : "structural";
+    const bool displayed =
+        p.live_weight_mode && view.displayed_positions.size() == p.points.size() &&
+        std::all_of(view.displayed_positions.begin(), view.displayed_positions.end(),
+                    [](const auto &position) {
+                        return std::all_of(position.begin(), position.end(),
+                                           [](float value) { return std::isfinite(value); });
+                    });
+    const auto &correlation_candidates = correlationEdgesForDisplay(p, true);
+    const char *mode = p.live_weight_mode   ? "live_weights"
+                       : p.neuron_mode      ? "neurons"
+                       : p.correlation_mode ? "correlations"
+                                            : "structural";
     json result = {
-        {"format", "mimir.latent-space-3d"}, {"version", 1}, {"mode", mode},
-        {"model", {
-            {"name", p.model_name}, {"architecture", p.architecture},
-            {"generation", p.generation}, {"revision", p.revision}, {"optimizer_step", p.optimizer_step},
-            {"generation_decimal", std::to_string(p.generation)},
-            {"revision_decimal", std::to_string(p.revision)},
-            {"optimizer_step_decimal", std::to_string(p.optimizer_step)},
-            {"d_model", p.d_model}, {"latent_dim", p.latent_dim},
-            {"sequence_length", p.sequence_length}, {"position_encoding", p.position_encoding}}},
-        {"view", {{"organic", view.organic}, {"heatspots", view.heatspots}, {"synapses", view.synapses}, {"yaw", number(view.yaw)}, {"pitch", number(view.pitch)}, {"zoom", number(view.zoom)}, {"pan_x", number(view.pan_x)}, {"pan_y", number(view.pan_y)},
-            {"correlation_threshold", number(view.correlation_threshold)},
-            {"correlation_show_all_candidates", view.correlation_show_all_candidates},
-            {"width", view.width}, {"height", view.height}}},
-        {"projection", {{"coordinate_system", p.live_weight_mode ? "graph_depth_weight_state" : topology ? "graph_depth_unit_grid" : "principal_components"},
-            {"axes", p.live_weight_mode ? json::array({"Profondeur", "Profil signé des poids", "Amplitude et variation"})
-                              : topology ? json::array({"Profondeur", "Unités Y", "Unités Z"})
-                              : json::array({"PC1", "PC2", "PC3"})},
-            {"feature_dimension", p.feature_dimension}, {"effective_rank", p.effective_rank},
-            {"explained_variance_percent", json::array({number(p.explained_variance_percent[0]),
-                number(p.explained_variance_percent[1]), number(p.explained_variance_percent[2])})}}},
-        {"correlations", {{"enabled", p.correlation_mode}, {"ready", p.correlation_ready},
-            {"epoch", p.correlation_epoch}, {"epoch_decimal", std::to_string(p.correlation_epoch)},
-            {"observations", p.correlation_observations}, {"window", p.correlation_window},
-            {"collected_observations", index(view.correlation_collected_observations)},
-            {"training_observations", p.correlation_training_observations},
-            {"inference_observations", p.correlation_inference_observations},
-            {"first_step", p.correlation_first_step}, {"last_step", p.correlation_last_step},
-            {"constant_features", p.correlation_constant_features},
-            {"edge_candidates", p.correlation_edge_candidates}, {"status", p.correlation_status}}},
-        {"neurons", {{"enabled", p.neuron_mode}, {"total_units", p.neuron_total_units},
-            {"total_layers", p.neuron_total_layers}, {"unknown_layers", p.neuron_unknown_layers},
-            {"sampling", p.neuron_sampling}}},
-        {"live_weights", {{"enabled", p.live_weight_mode}, {"epoch", p.live_weight_epoch},
-            {"epoch_decimal", std::to_string(p.live_weight_epoch)},
-            {"previous_step", p.live_weight_previous_step},
-            {"previous_step_decimal", std::to_string(p.live_weight_previous_step)},
-            {"baseline_available", p.live_weight_baseline_available},
-            {"total_parameters", p.live_weight_total_parameters}, {"nonfinite", p.live_weight_nonfinite},
-            {"skipped_layers", p.live_weight_skipped_layers}, {"shared_layers", p.live_weight_shared_layers},
-            {"sampled", p.live_weight_sampled}, {"coefficients", json::array()}}},
-        {"sampling", {{"exported_points", p.points.size()},
-            {"exported_correlation_links", correlation_candidates.size()},
-            {"exported_neuron_links", p.neuron_links.size()},
-            {"exported_live_weight_links", p.live_weight_links.size()},
-            {"exported_coefficients", p.live_weight_coefficients.size()},
-            {"structural_point_limit", 512}, {"structural_feature_limit", 2048},
-            {"correlation_feature_limit", LatentCorrelationWindow::max_features},
-            {"correlation_observation_limit", LatentCorrelationWindow::max_observations},
-            {"correlation_min_observations", LatentCorrelationWindow::min_observations},
-            {"correlation_link_limit", LatentCorrelationWindow::max_edge_candidates},
-            {"correlation_default_link_limit", LatentCorrelationWindow::max_edges},
-            {"correlation_candidate_link_limit", LatentCorrelationWindow::max_edge_candidates},
-            {"correlation_capture_min_abs", LatentCorrelationWindow::min_edge_correlation},
-            {"neuron_point_limit", neuronNetworkPointLimit}, {"neuron_link_limit", neuronNetworkLinkLimit},
-            {"live_weight_coefficient_limit", liveWeightCoefficientLimit},
-            {"live_weight_neuron_point_limit", liveWeightNeuronPointLimit},
-            {"live_weight_structural_link_limit", liveWeightStructuralLinkLimit}}},
-        {"notes", json::array({
-            "Instantané de la projection affichée ; aucune nouvelle inférence ni capture des tenseurs.",
-            "Vue diagnostique échantillonnée, non exhaustive ; elle ne mesure pas la compréhension humaine.",
-            "ACP : vecteurs normalisés et centrés ; les largeurs hétérogènes sont complétées par zéro pour la projection.",
-            "Pearson : corrélations de composantes d'activation avant ACP ; une corrélation n'établit pas une causalité. Les poids et les entrées peuvent varier dans la fenêtre.",
-            "Tous les candidats valides : les liens Pearson capturés sont conservés dans le JSON ; la case contourne le seuil visuel et la limite habituelle de 512 liens, sans étendre les composantes ni les observations capturées.",
-            "Topologie : X est la profondeur du graphe, Y/Z une grille d'unités. Les unités répétées entre couches ne sont pas un décompte de neurones indépendants.",
-            "Liens gris : routage structurel agrégé, pas des synapses apprises individuelles.",
-            "Organique : volumes corticaux symboliques à profondeur de graphe conservée, ramifications décoratives ; halos = variations mesurées des poids. Les coordonnées originales sont conservées séparément. Aucune activité biologique n’est simulée.",
-            "Poids actifs : coefficients réellement capturés ; X conserve la profondeur du graphe, Y représente le profil signé, Z l'amplitude et les variations mesurées des coefficients. Ce sont des coordonnées diagnostiques dérivées, pas une géométrie physique apprise. Seules les correspondances vérifiées sont reliées. Biais et coefficients non mappés restent des glyphes.",
-            "Mouvement : interpolation d'identités stables entre deux captures différentes ; une capture immobile ou en pause reste immobile. Les gradients et activations ne sont pas déduits des seuls poids.",
-            "Delta : différence entre captures publiées compatibles ; il peut couvrir plusieurs pas. La première capture n'a pas de référence.",
-            "Le fichier HTML est autonome et hors ligne ; il ne suit pas les mises à jour ultérieures du modèle."})},
+        {"format", "mimir.latent-space-3d"},
+        {"version", 1},
+        {"mode", mode},
+        {"model",
+         {{"name", p.model_name},
+          {"architecture", p.architecture},
+          {"generation", p.generation},
+          {"revision", p.revision},
+          {"optimizer_step", p.optimizer_step},
+          {"generation_decimal", std::to_string(p.generation)},
+          {"revision_decimal", std::to_string(p.revision)},
+          {"optimizer_step_decimal", std::to_string(p.optimizer_step)},
+          {"d_model", p.d_model},
+          {"latent_dim", p.latent_dim},
+          {"sequence_length", p.sequence_length},
+          {"position_encoding", p.position_encoding}}},
+        {"view",
+         {{"organic", view.organic},
+          {"heatspots", view.heatspots},
+          {"synapses", view.synapses},
+          {"yaw", number(view.yaw)},
+          {"pitch", number(view.pitch)},
+          {"zoom", number(view.zoom)},
+          {"pan_x", number(view.pan_x)},
+          {"pan_y", number(view.pan_y)},
+          {"correlation_threshold", number(view.correlation_threshold)},
+          {"correlation_show_all_candidates", view.correlation_show_all_candidates},
+          {"width", view.width},
+          {"height", view.height}}},
+        {"projection",
+         {{"coordinate_system", p.live_weight_mode ? "graph_depth_weight_state"
+                                : topology         ? "graph_depth_unit_grid"
+                                                   : "principal_components"},
+          {"axes", p.live_weight_mode ? json::array({"Profondeur", "Profil signé des poids",
+                                                     "Amplitude et variation"})
+                   : topology         ? json::array({"Profondeur", "Unités Y", "Unités Z"})
+                                      : json::array({"PC1", "PC2", "PC3"})},
+          {"feature_dimension", p.feature_dimension},
+          {"effective_rank", p.effective_rank},
+          {"explained_variance_percent", json::array({number(p.explained_variance_percent[0]),
+                                                      number(p.explained_variance_percent[1]),
+                                                      number(p.explained_variance_percent[2])})}}},
+        {"correlations",
+         {{"enabled", p.correlation_mode},
+          {"ready", p.correlation_ready},
+          {"epoch", p.correlation_epoch},
+          {"epoch_decimal", std::to_string(p.correlation_epoch)},
+          {"observations", p.correlation_observations},
+          {"window", p.correlation_window},
+          {"collected_observations", index(view.correlation_collected_observations)},
+          {"training_observations", p.correlation_training_observations},
+          {"inference_observations", p.correlation_inference_observations},
+          {"first_step", p.correlation_first_step},
+          {"last_step", p.correlation_last_step},
+          {"constant_features", p.correlation_constant_features},
+          {"edge_candidates", p.correlation_edge_candidates},
+          {"status", p.correlation_status}}},
+        {"neurons",
+         {{"enabled", p.neuron_mode},
+          {"total_units", p.neuron_total_units},
+          {"total_layers", p.neuron_total_layers},
+          {"unknown_layers", p.neuron_unknown_layers},
+          {"sampling", p.neuron_sampling}}},
+        {"live_weights",
+         {{"enabled", p.live_weight_mode},
+          {"epoch", p.live_weight_epoch},
+          {"epoch_decimal", std::to_string(p.live_weight_epoch)},
+          {"previous_step", p.live_weight_previous_step},
+          {"previous_step_decimal", std::to_string(p.live_weight_previous_step)},
+          {"baseline_available", p.live_weight_baseline_available},
+          {"total_parameters", p.live_weight_total_parameters},
+          {"nonfinite", p.live_weight_nonfinite},
+          {"skipped_layers", p.live_weight_skipped_layers},
+          {"shared_layers", p.live_weight_shared_layers},
+          {"sampled", p.live_weight_sampled},
+          {"coefficients", json::array()}}},
+        {"sampling",
+         {{"exported_points", p.points.size()},
+          {"exported_correlation_links", correlation_candidates.size()},
+          {"exported_neuron_links", p.neuron_links.size()},
+          {"exported_live_weight_links", p.live_weight_links.size()},
+          {"exported_coefficients", p.live_weight_coefficients.size()},
+          {"structural_point_limit", 512},
+          {"structural_feature_limit", 2048},
+          {"correlation_feature_limit", LatentCorrelationWindow::max_features},
+          {"correlation_observation_limit", LatentCorrelationWindow::max_observations},
+          {"correlation_min_observations", LatentCorrelationWindow::min_observations},
+          {"correlation_link_limit", LatentCorrelationWindow::max_edge_candidates},
+          {"correlation_default_link_limit", LatentCorrelationWindow::max_edges},
+          {"correlation_candidate_link_limit", LatentCorrelationWindow::max_edge_candidates},
+          {"correlation_capture_min_abs", LatentCorrelationWindow::min_edge_correlation},
+          {"neuron_point_limit", neuronNetworkPointLimit},
+          {"neuron_link_limit", neuronNetworkLinkLimit},
+          {"live_weight_coefficient_limit", liveWeightCoefficientLimit},
+          {"live_weight_neuron_point_limit", liveWeightNeuronPointLimit},
+          {"live_weight_structural_link_limit", liveWeightStructuralLinkLimit}}},
+        {"notes",
+         json::array(
+             {"Instantané de la projection affichée ; aucune nouvelle inférence ni capture des tenseurs.",
+              "Vue diagnostique échantillonnée, non exhaustive ; elle ne mesure pas la compréhension humaine.",
+              "ACP : vecteurs normalisés et centrés ; les largeurs hétérogènes sont complétées par zéro pour la projection.",
+              "Pearson : corrélations de composantes d'activation avant ACP ; une corrélation n'établit pas une causalité. Les poids et les entrées peuvent varier dans la fenêtre.",
+              "Tous les candidats valides : les liens Pearson capturés sont conservés dans le JSON ; la case contourne le seuil visuel et la limite habituelle de 512 liens, sans étendre les composantes ni les observations capturées.",
+              "Topologie : X est la profondeur du graphe, Y/Z une grille d'unités. Les unités répétées entre couches ne sont pas un décompte de neurones indépendants.",
+              "Liens gris : routage structurel agrégé, pas des synapses apprises individuelles.",
+              "Organique : volumes corticaux symboliques à profondeur de graphe conservée, ramifications décoratives ; halos = variations mesurées des poids. Les coordonnées originales sont conservées séparément. Aucune activité biologique n’est simulée.",
+              "Poids actifs : coefficients réellement capturés ; X conserve la profondeur du graphe, Y représente le profil signé, Z l'amplitude et les variations mesurées des coefficients. Ce sont des coordonnées diagnostiques dérivées, pas une géométrie physique apprise. Seules les correspondances vérifiées sont reliées. Biais et coefficients non mappés restent des glyphes.",
+              "Mouvement : interpolation d'identités stables entre deux captures différentes ; une capture immobile ou en pause reste immobile. Les gradients et activations ne sont pas déduits des seuls poids.",
+              "Delta : différence entre captures publiées compatibles ; il peut couvrir plusieurs pas. La première capture n'a pas de référence.",
+              "Le fichier HTML est autonome et hors ligne ; il ne suit pas les mises à jour ultérieures du modèle."})},
         {"points", json::array()},
-        {"links", {{"correlations", json::array()}, {"neurons", json::array()},
-            {"live_weights", json::array()}, {"sequences", json::array()}}}
+        {"links",
+         {{"correlations", json::array()},
+          {"neurons", json::array()},
+          {"live_weights", json::array()},
+          {"sequences", json::array()}}}};
+    result["organic_network"] = {
+        {"layout", topology ? "folded_lobes_graph_depth" : "principal_components_unchanged"},
+        {"activity", "normalized_absolute_parameter_delta"},
+        {"dendrites", "decorative; not additional model connections"}};
+    result["live_weight_dynamics"] = {
+        {"enabled", p.live_weight_mode},
+        {"available", dynamics.available},
+        {"layout", "graph_depth_weight_state_v1"},
+        {"layer_count", dynamics.layer_count},
+        {"source", "sampled_parameter_values_and_compatible_deltas"},
+        {"position_semantics", "derived_diagnostic_coordinates; not learned physical coordinates"},
+        {"displayed_position_source",
+         displayed ? "native_displayed_interpolation" : "metric_target"},
+        {"animation", "stable_identity_interpolation_between_changed_captures_only"}};
+    const auto organic_scene = buildOrganicNetworkScene(p);
+    const auto derived_number = [](float value) -> json {
+        return std::isfinite(value) ? json(value) : json(nullptr);
     };
-    result["organic_network"]={{"layout",topology ? "folded_lobes_graph_depth" : "principal_components_unchanged"},
-        {"activity","normalized_absolute_parameter_delta"},
-        {"dendrites","decorative; not additional model connections"}};
-    result["live_weight_dynamics"]={{"enabled",p.live_weight_mode},{"available",dynamics.available},
-        {"layout","graph_depth_weight_state_v1"},{"layer_count",dynamics.layer_count},
-        {"source","sampled_parameter_values_and_compatible_deltas"},
-        {"position_semantics","derived_diagnostic_coordinates; not learned physical coordinates"},
-        {"displayed_position_source",displayed ? "native_displayed_interpolation" : "metric_target"},
-        {"animation","stable_identity_interpolation_between_changed_captures_only"}};
-    const auto organic_scene=buildOrganicNetworkScene(p);
-    const auto derived_number=[](float value)->json {return std::isfinite(value) ? json(value) : json(nullptr);};
-    auto& points = result["points"];
+    auto &points = result["points"];
     for (size_t i = 0; i < p.points.size(); ++i) {
-        const auto& point = p.points[i];
-        const auto& signal=dynamics.signals[i];
-        points.push_back({{"index", index(i)},
-            {"position", json::array({number(point.position[0]), number(point.position[1]), number(point.position[2])})},
-            {"identity",liveWeightPointIdentity(point)},
-            {"metric_position",json::array({derived_number(dynamics.positions[i][0]),derived_number(dynamics.positions[i][1]),derived_number(dynamics.positions[i][2])})},
-            {"display_position",displayed ? json::array({derived_number(view.displayed_positions[i][0]),derived_number(view.displayed_positions[i][1]),derived_number(view.displayed_positions[i][2])})
-                : p.live_weight_mode ? json::array({derived_number(dynamics.positions[i][0]),derived_number(dynamics.positions[i][1]),derived_number(dynamics.positions[i][2])}) : json(nullptr)},
-            {"metric_activity",derived_number(dynamics.activity[i])},
-            {"metric_signal",{{"measured",signal.measured},{"scope",signal.scope},{"from_layer",signal.from_layer},{"coefficients",signal.coefficient_count},
-                {"delta_coefficients",signal.delta_count},{"mean_weight",signal.mean_weight},
-                {"rms_weight",signal.rms_weight},{"mean_delta",signal.mean_delta},{"rms_delta",signal.rms_delta}}},
-            {"organic_position", json::array({derived_number(organic_scene.positions[i][0]),derived_number(organic_scene.positions[i][1]),derived_number(organic_scene.positions[i][2])})},
-            {"plasticity", number(organic_scene.plasticity[i])},
-            {"organic_seed", organicIdentity(point)},
-            {"label", point.label}, {"group", static_cast<unsigned>(point.group)},
-            {"group_name", latentVectorGroupName(point.group)}, {"layer", point.layer},
-            {"sequence_position", point.sequence_position}, {"vector_norm", number(point.vector_norm)},
-            {"original_dimension", index(point.original_dimension)}, {"feature_offset", index(point.feature_offset)},
-            {"sampled_dimension", index(point.sampled_dimension)},
-            {"activation_mean", number(point.activation_mean)}, {"activation_stddev", number(point.activation_stddev)},
-            {"feature_index", index(point.feature_index)}, {"pooling", point.pooling},
-            {"neuron_kind", point.neuron_kind}, {"neuron_unit_index", index(point.neuron_unit_index)},
-            {"neuron_node_index", index(point.neuron_node_index)}, {"neuron_layer_units", index(point.neuron_layer_units)},
-            {"neuron_is_operation", point.neuron_is_operation},
-            {"live_weight_coefficient", index(point.live_weight_coefficient)},
-            {"token", {{"id", point.token.id}, {"term", point.token.term},
-                {"energy_entropy_bits", point.token.energy_defined ? number(point.token.energy_entropy_bits) : json(nullptr)},
-                {"prediction_entropy_bits", point.token.prediction_entropy_bits>=0.f ? number(point.token.prediction_entropy_bits) : json(nullptr)},
-                {"components", point.token.components}, {"neighbors", json::array()}}}});
-        for(const auto& neighbor:point.token.neighbors)
-            result["points"].back()["token"]["neighbors"].push_back({{"point",index(neighbor.point)},
-                {"cosine",number(neighbor.cosine)}, {"pearson",neighbor.pearson_defined?number(neighbor.pearson):json(nullptr)}});
+        const auto &point = p.points[i];
+        const auto &signal = dynamics.signals[i];
+        points.push_back(
+            {{"index", index(i)},
+             {"position", json::array({number(point.position[0]), number(point.position[1]),
+                                       number(point.position[2])})},
+             {"identity", liveWeightPointIdentity(point)},
+             {"metric_position", json::array({derived_number(dynamics.positions[i][0]),
+                                              derived_number(dynamics.positions[i][1]),
+                                              derived_number(dynamics.positions[i][2])})},
+             {"display_position",
+              displayed            ? json::array({derived_number(view.displayed_positions[i][0]),
+                                                  derived_number(view.displayed_positions[i][1]),
+                                                  derived_number(view.displayed_positions[i][2])})
+              : p.live_weight_mode ? json::array({derived_number(dynamics.positions[i][0]),
+                                                  derived_number(dynamics.positions[i][1]),
+                                                  derived_number(dynamics.positions[i][2])})
+                                   : json(nullptr)},
+             {"metric_activity", derived_number(dynamics.activity[i])},
+             {"metric_signal",
+              {{"measured", signal.measured},
+               {"scope", signal.scope},
+               {"from_layer", signal.from_layer},
+               {"coefficients", signal.coefficient_count},
+               {"delta_coefficients", signal.delta_count},
+               {"mean_weight", signal.mean_weight},
+               {"rms_weight", signal.rms_weight},
+               {"mean_delta", signal.mean_delta},
+               {"rms_delta", signal.rms_delta}}},
+             {"organic_position", json::array({derived_number(organic_scene.positions[i][0]),
+                                               derived_number(organic_scene.positions[i][1]),
+                                               derived_number(organic_scene.positions[i][2])})},
+             {"plasticity", number(organic_scene.plasticity[i])},
+             {"organic_seed", organicIdentity(point)},
+             {"label", point.label},
+             {"group", static_cast<unsigned>(point.group)},
+             {"group_name", latentVectorGroupName(point.group)},
+             {"layer", point.layer},
+             {"sequence_position", point.sequence_position},
+             {"vector_norm", number(point.vector_norm)},
+             {"original_dimension", index(point.original_dimension)},
+             {"feature_offset", index(point.feature_offset)},
+             {"sampled_dimension", index(point.sampled_dimension)},
+             {"activation_mean", number(point.activation_mean)},
+             {"activation_stddev", number(point.activation_stddev)},
+             {"feature_index", index(point.feature_index)},
+             {"pooling", point.pooling},
+             {"neuron_kind", point.neuron_kind},
+             {"neuron_unit_index", index(point.neuron_unit_index)},
+             {"neuron_node_index", index(point.neuron_node_index)},
+             {"neuron_layer_units", index(point.neuron_layer_units)},
+             {"neuron_is_operation", point.neuron_is_operation},
+             {"live_weight_coefficient", index(point.live_weight_coefficient)},
+             {"token",
+              {{"id", point.token.id},
+               {"term", point.token.term},
+               {"energy_entropy_bits",
+                point.token.energy_defined ? number(point.token.energy_entropy_bits)
+                                           : json(nullptr)},
+               {"prediction_entropy_bits", point.token.prediction_entropy_bits >= 0.f
+                                               ? number(point.token.prediction_entropy_bits)
+                                               : json(nullptr)},
+               {"components", point.token.components},
+               {"neighbors", json::array()}}}});
+        for (const auto &neighbor : point.token.neighbors)
+            result["points"].back()["token"]["neighbors"].push_back(
+                {{"point", index(neighbor.point)},
+                 {"cosine", number(neighbor.cosine)},
+                 {"pearson", neighbor.pearson_defined ? number(neighbor.pearson) : json(nullptr)}});
     }
     for (size_t i = 0; i < correlation_candidates.size(); ++i) {
-        const auto& edge = correlation_candidates[i];
-        result["links"]["correlations"].push_back({{"index", index(i)}, {"source", index(edge.source)},
-            {"target", index(edge.target)}, {"correlation", number(edge.correlation)}});
+        const auto &edge = correlation_candidates[i];
+        result["links"]["correlations"].push_back({{"index", index(i)},
+                                                   {"source", index(edge.source)},
+                                                   {"target", index(edge.target)},
+                                                   {"correlation", number(edge.correlation)}});
     }
     for (size_t i = 0; i < p.neuron_links.size(); ++i) {
-        const auto& edge = p.neuron_links[i];
-        result["links"]["neurons"].push_back({{"index", index(i)}, {"source", index(edge.source)},
-            {"target", index(edge.target)}, {"weight", number(edge.weight)},
-            {"weighted", edge.weighted}, {"aggregated", edge.aggregated}});
+        const auto &edge = p.neuron_links[i];
+        result["links"]["neurons"].push_back({{"index", index(i)},
+                                              {"source", index(edge.source)},
+                                              {"target", index(edge.target)},
+                                              {"weight", number(edge.weight)},
+                                              {"weighted", edge.weighted},
+                                              {"aggregated", edge.aggregated}});
     }
     for (size_t i = 0; i < p.live_weight_coefficients.size(); ++i) {
-        const auto& coefficient = p.live_weight_coefficients[i];
-        result["live_weights"]["coefficients"].push_back({{"index", index(i)},
-            {"key", coefficient.key}, {"label", coefficient.label}, {"parameter_index", index(coefficient.parameter_index)},
-            {"parameter_index_decimal", coefficient.parameter_index == std::numeric_limits<size_t>::max()
-                ? json(nullptr) : json(std::to_string(coefficient.parameter_index))},
-            {"value", number(coefficient.value)}, {"delta", number(coefficient.delta)},
-            {"has_delta", coefficient.has_delta}, {"point_index", index(coefficient.point_index)},
-            {"is_bias", coefficient.is_bias}, {"mapped", coefficient.mapped},
-            {"kernel_shape",coefficient.kernel_shape},{"kernel_coordinate",coefficient.kernel_coordinate}});
+        const auto &coefficient = p.live_weight_coefficients[i];
+        result["live_weights"]["coefficients"].push_back(
+            {{"index", index(i)},
+             {"key", coefficient.key},
+             {"label", coefficient.label},
+             {"parameter_index", index(coefficient.parameter_index)},
+             {"parameter_index_decimal",
+              coefficient.parameter_index == std::numeric_limits<size_t>::max()
+                  ? json(nullptr)
+                  : json(std::to_string(coefficient.parameter_index))},
+             {"value", number(coefficient.value)},
+             {"delta", number(coefficient.delta)},
+             {"has_delta", coefficient.has_delta},
+             {"point_index", index(coefficient.point_index)},
+             {"is_bias", coefficient.is_bias},
+             {"mapped", coefficient.mapped},
+             {"kernel_shape", coefficient.kernel_shape},
+             {"kernel_coordinate", coefficient.kernel_coordinate}});
     }
     for (size_t i = 0; i < p.live_weight_links.size(); ++i) {
-        const auto& edge = p.live_weight_links[i];
-        result["links"]["live_weights"].push_back({{"index", index(i)}, {"source", index(edge.source)},
-            {"target", index(edge.target)}, {"coefficient_index", index(edge.coefficient_index)}});
+        const auto &edge = p.live_weight_links[i];
+        result["links"]["live_weights"].push_back(
+            {{"index", index(i)},
+             {"source", index(edge.source)},
+             {"target", index(edge.target)},
+             {"coefficient_index", index(edge.coefficient_index)}});
     }
-    const auto synapse_scene=buildSynapseScene(p,displayed?view.displayed_positions:dynamics.positions);
-    result["synapses"]={{"enabled",view.synapses&&p.live_weight_mode},{"available",synapse_scene.available},
-        {"position_semantics","display anchors on verified coefficient edges; not learned physical locations"},
-        {"rendering","straight verified weight edges when enabled; organic node style unchanged"},
-        {"marker_limit",SynapseScene::limit},{"skipped_invalid",synapse_scene.skipped_invalid},
-        {"omitted_links",synapse_scene.omitted_links},{"markers",json::array()}};
-    for(const auto& marker:synapse_scene.markers)
-        result["synapses"]["markers"].push_back({{"source",marker.source},{"target",marker.target},
-            {"coefficient_index",marker.coefficient_index},{"key",marker.key},{"label",marker.label},
-            {"parameter_index",marker.parameter_index},{"parameter_index_decimal",std::to_string(marker.parameter_index)},
-            {"position",marker.position},{"curve_t",marker.along},{"along",marker.along},{"lane_index",marker.lane_index},
-            {"lane_count",marker.lane_count},{"kernel_shape",marker.kernel_shape},{"kernel_coordinate",marker.kernel_coordinate}});
+    const auto synapse_scene =
+        buildSynapseScene(p, displayed ? view.displayed_positions : dynamics.positions);
+    result["synapses"] = {
+        {"enabled", view.synapses && p.live_weight_mode},
+        {"available", synapse_scene.available},
+        {"position_semantics",
+         "display anchors on verified coefficient edges; not learned physical locations"},
+        {"rendering", "straight verified weight edges when enabled; organic node style unchanged"},
+        {"marker_limit", SynapseScene::limit},
+        {"skipped_invalid", synapse_scene.skipped_invalid},
+        {"omitted_links", synapse_scene.omitted_links},
+        {"markers", json::array()}};
+    for (const auto &marker : synapse_scene.markers)
+        result["synapses"]["markers"].push_back(
+            {{"source", marker.source},
+             {"target", marker.target},
+             {"coefficient_index", marker.coefficient_index},
+             {"key", marker.key},
+             {"label", marker.label},
+             {"parameter_index", marker.parameter_index},
+             {"parameter_index_decimal", std::to_string(marker.parameter_index)},
+             {"position", marker.position},
+             {"curve_t", marker.along},
+             {"along", marker.along},
+             {"lane_index", marker.lane_index},
+             {"lane_count", marker.lane_count},
+             {"kernel_shape", marker.kernel_shape},
+             {"kernel_coordinate", marker.kernel_coordinate}});
     // Match the view's per-tensor sequence paths. Never connect positions from
     // different layers or tensors, and never invent a path for topology/Pearson.
     if (!topology && !p.correlation_mode) {
         std::map<std::string, std::vector<size_t>> paths;
         for (size_t i = 0; i < p.points.size(); ++i) {
-            const auto& point = p.points[i];
-            if (point.group != LatentVectorGroup::SequenceActivation || point.sequence_position < 0) continue;
+            const auto &point = p.points[i];
+            if (point.group != LatentVectorGroup::SequenceActivation || point.sequence_position < 0)
+                continue;
             const size_t suffix = point.label.rfind(" position ");
-            if (suffix == std::string::npos) continue;
+            if (suffix == std::string::npos)
+                continue;
             paths[std::to_string(point.layer) + ":" + point.label.substr(0, suffix)].push_back(i);
         }
-        for (auto& path : paths) {
-            auto& ordered = path.second;
+        for (auto &path : paths) {
+            auto &ordered = path.second;
             std::sort(ordered.begin(), ordered.end(), [&](size_t a, size_t b) {
                 return p.points[a].sequence_position < p.points[b].sequence_position;
             });
             for (size_t i = 1; i < ordered.size(); ++i)
-                result["links"]["sequences"].push_back({{"index", result["links"]["sequences"].size()},
-                    {"source", ordered[i - 1]}, {"target", ordered[i]}, {"tensor_path", path.first}});
+                result["links"]["sequences"].push_back(
+                    {{"index", result["links"]["sequences"].size()},
+                     {"source", ordered[i - 1]},
+                     {"target", ordered[i]},
+                     {"tensor_path", path.first}});
         }
     }
     result["sampling"]["exported_sequence_links"] = result["links"]["sequences"].size();
-    result["numeric_policy"] = {{"nonfinite", "null"}, {"nonfinite_values", nonfinite},
+    result["numeric_policy"] = {
+        {"nonfinite", "null"},
+        {"nonfinite_values", nonfinite},
         {"unavailable_index", "null"},
-        {"integers", "JSON integer values are exact; *_decimal preserves displayed identifiers beyond JavaScript's safe integer range."}};
+        {"integers",
+         "JSON integer values are exact; *_decimal preserves displayed identifiers beyond JavaScript's safe integer range."}};
     return result;
 }
 
-inline std::string latentSpaceExportHtml(const nlohmann::json& document) {
+inline std::string latentSpaceExportHtml(const nlohmann::json &document) {
     std::string html = R"MIMIR(<!doctype html>
 <html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'none'; base-uri 'none'; form-action 'none'">

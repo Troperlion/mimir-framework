@@ -11,8 +11,8 @@ Sources : [registre et résolution](../../src/Sampling/Registry.cpp),
 ## Découverte sans modèle
 
 ```sh
-./bin/mimir --lua scripts/tools/inspect_architectures.lua -- --samplers --schedulers
-./bin/mimir --lua scripts/tools/inspect_architectures.lua -- --sampling --json
+./bin/mimir --lua scripts/lua/tools/inspect_architectures.lua -- --samplers --schedulers
+./bin/mimir --lua scripts/lua/tools/inspect_architectures.lua -- --sampling --json
 ```
 
 ```lua
@@ -110,7 +110,7 @@ des timesteps d'entraînement ; les grilles continues permettent plus de pas
 de génération que de timesteps d'entraînement.
 
 ```sh
-./bin/mimir --lua scripts/inferences/lumen_text2img_generate.lua -- \
+./bin/mimir --lua scripts/lua/inferences/lumen_text2img_generate.lua -- \
   --checkpoint checkpoint/lumen-causal/final --prompt "un paysage" \
   --sampler dpmpp_2m_sde --scheduler karras --steps 30 --headless
 ```
@@ -207,12 +207,12 @@ Commandes de vérification ciblée depuis la racine du projet, après compilatio
 
 ```bash
 ctest --test-dir build --output-on-failure -R '^DiffusionTest\.Sampling$'
-./run_mimir.sh --lua scripts/tests/test_diffusion_catalog.lua
+./run_mimir.sh --lua scripts/lua/tests/test_diffusion_catalog.lua
 ```
 
 Les [tests numériques](../../Tests/test_diffusion_sampling.cpp),
 [vecteurs de référence](../../Tests/diffusion_reference_values.hpp) et
-[tests du catalogue Lua](../../scripts/tests/test_diffusion_catalog.lua)
+[tests du catalogue Lua](../../scripts/lua/tests/test_diffusion_catalog.lua)
 vérifient les équations et l'intégration. Ils ne mesurent pas la qualité
 perceptuelle d'un checkpoint ni son adéquation à un dataset réel.
 

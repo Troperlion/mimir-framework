@@ -18,7 +18,7 @@ Launcher options:
       Show this help.
 
 Example:
-  ./run_mimir.sh --mpi-ranks 2 --lua scripts/training/train_causal_lm.lua -- --conf configs/causal_lm.json --ddp --viz
+  ./run_mimir.sh --mpi-ranks 2 --lua scripts/lua/training/train_causal_lm.lua -- --conf configs/causal_lm.json --ddp --viz
 
 The training script must also enable DDP (for example, with --ddp or
 training.ddp=true in its configuration).
@@ -147,9 +147,9 @@ MIMIR_SCRIPT_DIR=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
 NPROC=$(env -u OMP_NUM_THREADS -u OMP_THREAD_LIMIT nproc 2>/dev/null || echo 1)
 MIMIR_CPU_PHYSICAL=0
 MIMIR_CPU_PLACES=""
-if command -v python3 >/dev/null 2>&1 && [ -r "$MIMIR_SCRIPT_DIR/scripts/modules/cpu_topology.py" ]; then
+if command -v python3 >/dev/null 2>&1 && [ -r "$MIMIR_SCRIPT_DIR/scripts/python/modules/cpu_topology.py" ]; then
     IFS=$'\t' read -r topology_logical topology_physical topology_places < <(
-        python3 "$MIMIR_SCRIPT_DIR/scripts/modules/cpu_topology.py" --shell 2>/dev/null)
+        python3 "$MIMIR_SCRIPT_DIR/scripts/python/modules/cpu_topology.py" --shell 2>/dev/null)
     if [[ "$topology_logical" =~ ^[1-9][0-9]*$ ]] && [[ "$topology_physical" =~ ^[1-9][0-9]*$ ]]; then
         NPROC="$topology_logical"
         MIMIR_CPU_PHYSICAL="$topology_physical"

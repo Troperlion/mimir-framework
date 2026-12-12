@@ -4,13 +4,15 @@
 #include <stdexcept>
 
 namespace {
-static void check_divisible_local(int a, int b, const std::string& msg) {
-    if (a <= 0 || b <= 0 || (a % b) != 0) throw std::runtime_error(msg);
+static void check_divisible_local(int a, int b, const std::string &msg) {
+    if (a <= 0 || b <= 0 || (a % b) != 0)
+        throw std::runtime_error(msg);
 }
 
 static int gn_groups_for(int channels, int requested) {
     int groups = std::max(1, std::min(requested, channels));
-    while (groups > 1 && channels % groups != 0) --groups;
+    while (groups > 1 && channels % groups != 0)
+        --groups;
     return groups;
 }
 }
@@ -20,12 +22,12 @@ HFVaeDecoderModel::HFVaeDecoderModel() {
     setHasEncoder(false);
 }
 
-void HFVaeDecoderModel::buildFromConfig(const Config& cfg) {
+void HFVaeDecoderModel::buildFromConfig(const Config &cfg) {
     cfg_ = cfg;
     buildInto(*this, cfg_);
 }
 
-void HFVaeDecoderModel::buildInto(Model& model, const Config& cfg) {
+void HFVaeDecoderModel::buildInto(Model &model, const Config &cfg) {
     model.getMutableLayers().clear();
     model.setModelName("HFVaeDecoderModel");
     model.modelConfig["type"] = "hf_vae_decoder";
@@ -58,18 +60,13 @@ void HFVaeDecoderModel::buildInto(Model& model, const Config& cfg) {
     model.modelConfig["input_dim"] = LH * LW * LC;
     model.modelConfig["output_dim"] = H * W * C;
 
-    auto conv2d = [&](const std::string& name,
-                      const std::string& in,
-                      const std::string& out,
-                      int in_c,
-                      int out_c,
-                      int in_h,
-                      int in_w,
-                      int k,
-                      int p,
-                      bool use_bias) {
-        model.push(name, "Conv2d", static_cast<size_t>(out_c) * static_cast<size_t>(in_c) * static_cast<size_t>(k) * static_cast<size_t>(k) + (use_bias ? static_cast<size_t>(out_c) : 0ULL));
-        if (auto* L = model.getLayerByName(name)) {
+    auto conv2d = [&](const std::string &name, const std::string &in, const std::string &out,
+                      int in_c, int out_c, int in_h, int in_w, int k, int p, bool use_bias) {
+        model.push(name, "Conv2d",
+                   static_cast<size_t>(out_c) * static_cast<size_t>(in_c) * static_cast<size_t>(k) *
+                           static_cast<size_t>(k) +
+                       (use_bias ? static_cast<size_t>(out_c) : 0ULL));
+        if (auto *L = model.getLayerByName(name)) {
             L->inputs = {in};
             L->output = out;
             L->in_channels = in_c;
@@ -84,14 +81,10 @@ void HFVaeDecoderModel::buildInto(Model& model, const Config& cfg) {
         return out;
     };
 
-    auto groupnorm = [&](const std::string& name,
-                         const std::string& in,
-                         const std::string& out,
-                         int channels,
-                         int h,
-                         int w) {
+    auto groupnorm = [&](const std::string &name, const std::string &in, const std::string &out,
+                         int channels, int h, int w) {
         model.push(name, "GroupNorm", static_cast<size_t>(channels) * 2ULL);
-        if (auto* L = model.getLayerByName(name)) {
+        if (auto *L = model.getLayerByName(name)) {
             L->inputs = {in};
             L->output = out;
             L->in_channels = channels;
@@ -105,55 +98,52 @@ void HFVaeDecoderModel::buildInto(Model& model, const Config& cfg) {
         return out;
     };
 
-    auto resblock = [&](const std::string& prefix,
-                        const std::string& in,
-                        int in_c,
-                        int out_c,
-                        int h,
-                        int w) {
+    auto resblock = [&](const std::string &prefix, const std::string &in, int in_c, int out_c,
+                        int h, int w) {
         std::string y = groupnorm(prefix + "/norm1", in, prefix + "/norm1_out", in_c, h, w);
         model.push(prefix + "/act1", "SiLU", 0);
-        if (auto* L = model.getLayerByName(prefix + "/act1")) {
+        if (auto *L = model.getLayerByName(prefix + "/act1")) {
             L->inputs = {y};
             L->output = prefix + "/act1_out";
         }
-        y = conv2d(prefix + "/conv1", prefix + "/act1_out", prefix + "/conv1_out", in_c, out_c, h, w, 3, 1, true);
+        y = conv2d(prefix + "/conv1", prefix + "/act1_out", prefix + "/conv1_out", in_c, out_c, h,
+                   w, 3, 1, true);
         y = groupnorm(prefix + "/norm2", y, prefix + "/norm2_out", out_c, h, w);
         model.push(prefix + "/act2", "SiLU", 0);
-        if (auto* L = model.getLayerByName(prefix + "/act2")) {
+        if (auto *L = model.getLayerByName(prefix + "/act2")) {
             L->inputs = {y};
             L->output = prefix + "/act2_out";
         }
-        y = conv2d(prefix + "/conv2", prefix + "/act2_out", prefix + "/conv2_out", out_c, out_c, h, w, 3, 1, true);
+        y = conv2d(prefix + "/conv2", prefix + "/act2_out", prefix + "/conv2_out", out_c, out_c, h,
+                   w, 3, 1, true);
 
         std::string skip = in;
         if (in_c != out_c) {
-            skip = conv2d(prefix + "/nin_shortcut", in, prefix + "/skip", in_c, out_c, h, w, 1, 0, true);
+            skip = conv2d(prefix + "/nin_shortcut", in, prefix + "/skip", in_c, out_c, h, w, 1, 0,
+                          true);
         }
 
         model.push(prefix + "/add", "Add", 0);
-        if (auto* L = model.getLayerByName(prefix + "/add")) {
+        if (auto *L = model.getLayerByName(prefix + "/add")) {
             L->inputs = {y, skip};
             L->output = prefix + "/out";
         }
         return std::make_pair(std::string(prefix + "/out"), out_c);
     };
 
-    auto attn_block = [&](const std::string& prefix,
-                          const std::string& in,
-                          int ch,
-                          int h,
-                          int w) {
+    auto attn_block = [&](const std::string &prefix, const std::string &in, int ch, int h, int w) {
         std::string y = groupnorm(prefix + "/norm", in, prefix + "/norm_out", ch, h, w);
         model.push(prefix + "/to_hwc", "Permute", 0);
-        if (auto* L = model.getLayerByName(prefix + "/to_hwc")) {
+        if (auto *L = model.getLayerByName(prefix + "/to_hwc")) {
             L->inputs = {y};
             L->output = prefix + "/hwc";
             L->shape = {ch, h, w};
             L->permute_dims = {1, 2, 0};
         }
-        model.push(prefix + "/attn", "SelfAttention", static_cast<size_t>(4) * static_cast<size_t>(ch) * static_cast<size_t>(ch) + static_cast<size_t>(4) * static_cast<size_t>(ch));
-        if (auto* L = model.getLayerByName(prefix + "/attn")) {
+        model.push(prefix + "/attn", "SelfAttention",
+                   static_cast<size_t>(4) * static_cast<size_t>(ch) * static_cast<size_t>(ch) +
+                       static_cast<size_t>(4) * static_cast<size_t>(ch));
+        if (auto *L = model.getLayerByName(prefix + "/attn")) {
             L->inputs = {prefix + "/hwc"};
             L->output = prefix + "/attn_out";
             L->seq_len = h * w;
@@ -161,29 +151,26 @@ void HFVaeDecoderModel::buildInto(Model& model, const Config& cfg) {
             L->num_heads = heads;
         }
         model.push(prefix + "/to_chw", "Permute", 0);
-        if (auto* L = model.getLayerByName(prefix + "/to_chw")) {
+        if (auto *L = model.getLayerByName(prefix + "/to_chw")) {
             L->inputs = {prefix + "/attn_out"};
             L->output = prefix + "/chw";
             L->shape = {h, w, ch};
             L->permute_dims = {2, 0, 1};
         }
         model.push(prefix + "/add", "Add", 0);
-        if (auto* L = model.getLayerByName(prefix + "/add")) {
+        if (auto *L = model.getLayerByName(prefix + "/add")) {
             L->inputs = {prefix + "/chw", in};
             L->output = prefix + "/out";
         }
         return prefix + "/out";
     };
 
-    auto upsample_conv = [&](const std::string& prefix,
-                             const std::string& in,
-                             int ch,
-                             int h,
+    auto upsample_conv = [&](const std::string &prefix, const std::string &in, int ch, int h,
                              int w) {
         const int up_out_h = std::max(1, h * 2);
         const int up_out_w = std::max(1, w * 2);
         model.push(prefix + "/up", "UpsampleNearest", 0);
-        if (auto* L = model.getLayerByName(prefix + "/up")) {
+        if (auto *L = model.getLayerByName(prefix + "/up")) {
             L->inputs = {in};
             L->output = prefix + "/up_out";
             L->in_channels = ch;
@@ -196,19 +183,22 @@ void HFVaeDecoderModel::buildInto(Model& model, const Config& cfg) {
             L->scale_h = 2.0f;
             L->scale_w = 2.0f;
         }
-        return conv2d(prefix + "/conv", prefix + "/up_out", prefix + "/out", ch, ch, h * 2, w * 2, 3, 1, true);
+        return conv2d(prefix + "/conv", prefix + "/up_out", prefix + "/out", ch, ch, h * 2, w * 2,
+                      3, 1, true);
     };
 
     const int stage_channels[4] = {128, 256, 512, 512};
 
     model.push("sdxl/vae_decoder/raw_z", "Identity", 0);
-    if (auto* L = model.getLayerByName("sdxl/vae_decoder/raw_z")) {
+    if (auto *L = model.getLayerByName("sdxl/vae_decoder/raw_z")) {
         L->inputs = {"__input__"};
         L->output = "sdxl/vae_decoder/z";
     }
 
-    std::string x = conv2d("sdxl/vae_decoder/post_quant_conv", "sdxl/vae_decoder/z", "sdxl/vae_decoder/post_q", LC, LC, LH, LW, 1, 0, true);
-    x = conv2d("sdxl/vae_decoder/conv_in", x, "sdxl/vae_decoder/conv_in_out", LC, 512, LH, LW, 3, 1, true);
+    std::string x = conv2d("sdxl/vae_decoder/post_quant_conv", "sdxl/vae_decoder/z",
+                           "sdxl/vae_decoder/post_q", LC, LC, LH, LW, 1, 0, true);
+    x = conv2d("sdxl/vae_decoder/conv_in", x, "sdxl/vae_decoder/conv_in_out", LC, 512, LH, LW, 3, 1,
+               true);
 
     int cur_c = 512;
     int cur_h = LH;
@@ -221,40 +211,38 @@ void HFVaeDecoderModel::buildInto(Model& model, const Config& cfg) {
     for (int stage = 3; stage >= 0; --stage) {
         const int out_c = stage_channels[stage];
         for (int block = 0; block < 3; ++block) {
-            auto rb = resblock(
-                "sdxl/vae_decoder/up." + std::to_string(stage) + "/block." + std::to_string(block),
-                x,
-                cur_c,
-                out_c,
-                cur_h,
-                cur_w
-            );
+            auto rb = resblock("sdxl/vae_decoder/up." + std::to_string(stage) + "/block." +
+                                   std::to_string(block),
+                               x, cur_c, out_c, cur_h, cur_w);
             x = rb.first;
             cur_c = rb.second;
         }
         if (stage > 0) {
-            x = upsample_conv("sdxl/vae_decoder/up." + std::to_string(stage) + "/upsample", x, cur_c, cur_h, cur_w);
+            x = upsample_conv("sdxl/vae_decoder/up." + std::to_string(stage) + "/upsample", x,
+                              cur_c, cur_h, cur_w);
             cur_h *= 2;
             cur_w *= 2;
         }
     }
 
-    x = groupnorm("sdxl/vae_decoder/norm_out", x, "sdxl/vae_decoder/norm_out_out", cur_c, cur_h, cur_w);
+    x = groupnorm("sdxl/vae_decoder/norm_out", x, "sdxl/vae_decoder/norm_out_out", cur_c, cur_h,
+                  cur_w);
     model.push("sdxl/vae_decoder/act_out", "SiLU", 0);
-    if (auto* L = model.getLayerByName("sdxl/vae_decoder/act_out")) {
+    if (auto *L = model.getLayerByName("sdxl/vae_decoder/act_out")) {
         L->inputs = {x};
         L->output = "sdxl/vae_decoder/act_out_out";
     }
-    x = conv2d("sdxl/vae_decoder/conv_out", "sdxl/vae_decoder/act_out_out", "sdxl/vae_decoder/conv_out_out", cur_c, C, cur_h, cur_w, 3, 1, true);
+    x = conv2d("sdxl/vae_decoder/conv_out", "sdxl/vae_decoder/act_out_out",
+               "sdxl/vae_decoder/conv_out_out", cur_c, C, cur_h, cur_w, 3, 1, true);
 
     model.push("sdxl/vae_decoder/tanh", "Tanh", 0);
-    if (auto* L = model.getLayerByName("sdxl/vae_decoder/tanh")) {
+    if (auto *L = model.getLayerByName("sdxl/vae_decoder/tanh")) {
         L->inputs = {x};
         L->output = "sdxl/vae_decoder/recon_chw";
     }
 
     model.push("sdxl/vae_decoder/recon_to_hwc", "Permute", 0);
-    if (auto* L = model.getLayerByName("sdxl/vae_decoder/recon_to_hwc")) {
+    if (auto *L = model.getLayerByName("sdxl/vae_decoder/recon_to_hwc")) {
         L->inputs = {"sdxl/vae_decoder/recon_chw"};
         L->output = "x";
         L->shape = {C, H, W};

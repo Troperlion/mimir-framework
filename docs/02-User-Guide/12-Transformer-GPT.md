@@ -59,7 +59,7 @@ Configuration principale :
 | `dtype` | Dtype du modèle |
 
 La configuration fournie est `configs/causal_lm.json` et le script
-d'entraînement est `scripts/training/train_causal_lm.lua`.
+d'entraînement est `scripts/lua/training/train_causal_lm.lua`.
 
 La version 3 est une variante texte réduite inspirée de la famille hybride
 [Qwen3.5/3.8](https://huggingface.co/Qwen/Qwen3.8-27B/blob/main/config.json).
@@ -98,7 +98,7 @@ Le corpus est un fichier texte local ou un `dataset.index.json`, choisi par `--c
 n'est effectué. Choisissez aussi les sorties pour isoler chaque run :
 
 ```bash
-./run_mimir.sh --lua scripts/training/train_causal_lm.lua -- \
+./run_mimir.sh --lua scripts/lua/training/train_causal_lm.lua -- \
   --corpus /chemin/corpus.txt \
   --tokenizer checkpoints/causal_demo/tokenizer.json \
   --checkpoint-dir checkpoints/causal_demo \
@@ -106,7 +106,7 @@ n'est effectué. Choisissez aussi les sorties pour isoler chaque run :
   --lr 3e-4
 ```
 
-Les options sont analysées par `scripts/modules/args.lua`. Les raccourcis
+Les options sont analysées par `scripts/lua/modules/args.lua`. Les raccourcis
 principaux sont `--vocab-size`, `--seq-len`, `--d-model`, `--layers`,
 `--heads`, `--kv-heads`, `--mlp-hidden`, `--dtype`, `--steps`, `--lr`,
 `--causal-arch-version`, `--full-attention-interval`, `--attention-head-dim`,
@@ -121,7 +121,7 @@ principaux sont `--vocab-size`, `--seq-len`, `--d-model`, `--layers`,
 Avec un index, le modèle lit par défaut le profil choisi en streaming natif :
 
 ```bash
-./run_mimir.sh --lua scripts/training/train_causal_lm.lua -- \
+./run_mimir.sh --lua scripts/lua/training/train_causal_lm.lua -- \
   --conf configs/causal_lm_francais_mix.json \
   --corpus /chemin/dataset-lm-causal/dataset.index.json \
   --dataset-profile discussion \
@@ -204,7 +204,7 @@ Un `--dataset-profile` différent du profil sauvegardé démarre automatiquement
 une nouvelle phase à partir des poids du checkpoint :
 
 ```bash
-./run_mimir.sh --lua scripts/training/train_causal_lm.lua -- \
+./run_mimir.sh --lua scripts/lua/training/train_causal_lm.lua -- \
   --corpus /chemin/dataset-lm-causal/dataset.index.json \
   --resume-from checkpoints/pretraining/final \
   --dataset-profile dialogues \
@@ -229,7 +229,7 @@ sauvegardés ; `--epochs` reste le total cible, selon la reprise stricte habitue
 Les overrides structurés ont la priorité finale :
 
 ```bash
-./run_mimir.sh --lua scripts/training/train_causal_lm.lua -- \
+./run_mimir.sh --lua scripts/lua/training/train_causal_lm.lua -- \
   --corpus /chemin/vers/corpus.txt \
   --no-amp --no-ddp \
   --override model.num_layers=8 \
@@ -401,7 +401,7 @@ La validation utilise des forwards sans backward ni mise à jour des poids,
 et publie cross-entropy, perplexité et précision du prochain token.
 
 ```bash
-./run_mimir.sh --lua scripts/training/train_causal_lm.lua -- \
+./run_mimir.sh --lua scripts/lua/training/train_causal_lm.lua -- \
   --corpus /chemin/corpus.txt \
   --checkpoint-dir checkpoints/causal_demo --resume true --steps 2000
 ```
@@ -423,7 +423,7 @@ checkpoint RawFolder ou SafeTensors natif (`--format safetensors`). Pour un
 RawFolder, il utilise son tokenizer sauvegardé par défaut :
 
 ```bash
-./run_mimir.sh --lua scripts/inferences/causal_lm_generate.lua -- \
+./run_mimir.sh --lua scripts/lua/inferences/causal_lm_generate.lua -- \
   --conf configs/causal_lm.json \
   --checkpoint checkpoints/causal_demo/final \
   --prompt "Explique les réseaux de neurones" \
@@ -433,7 +433,7 @@ RawFolder, il utilise son tokenizer sauvegardé par défaut :
 Pour une conversation au clavier, lancez le mode interactif :
 
 ```bash
-./run_mimir.sh --lua scripts/inferences/causal_lm_generate.lua -- \
+./run_mimir.sh --lua scripts/lua/inferences/causal_lm_generate.lua -- \
   --conf configs/causal_lm.json \
   --checkpoint checkpoints/causal_demo/final \
   --memory-file checkpoints/causal_demo/conversation_memory.json \
@@ -576,7 +576,7 @@ mpirun -n 4 ./run_mimir.sh --conf configs/causal_lm_francais_mix.json \
 Le lanceur peut aussi préparer MPI et répartir les threads OpenMP par rang :
 
 ```bash
-./run_mimir.sh --mpi-ranks 2 --lua scripts/training/train_causal_lm.lua -- \
+./run_mimir.sh --mpi-ranks 2 --lua scripts/lua/training/train_causal_lm.lua -- \
   --conf configs/causal_lm_francais_mix.json --ddp
 ```
 
@@ -646,7 +646,7 @@ le contrôleur insère la prochaine frontière déclarée : la trace expose
 Viz ; l'API de réponse renvoie le texte après la frontière de réponse.
 
 ```bash
-./run_mimir.sh --lua scripts/inferences/causal_lm_generate.lua -- \
+./run_mimir.sh --lua scripts/lua/inferences/causal_lm_generate.lua -- \
   --checkpoint checkpoint/causal_lm/final --prompt "Calcule 17 + 25" \
   --max-new-tokens 96 --max-thinking-tokens 24
 ```
@@ -662,14 +662,14 @@ Les aides explicites des deux scripts sont accessibles sans lire le dataset
 ni charger les poids :
 
 ```bash
-./run_mimir.sh --lua scripts/training/train_causal_lm.lua -- --help
-./run_mimir.sh --lua scripts/inferences/causal_lm_generate.lua -- --help
+./run_mimir.sh --lua scripts/lua/training/train_causal_lm.lua -- --help
+./run_mimir.sh --lua scripts/lua/inferences/causal_lm_generate.lua -- --help
 ```
 
 Pour afficher les générations de validation dans la Viz :
 
 ```bash
-./run_mimir.sh --lua scripts/training/train_causal_lm.lua -- \
+./run_mimir.sh --lua scripts/lua/training/train_causal_lm.lua -- \
   --corpus /datasets/dataset-lm-causal --dataset-profile pretraining \
   --checkpoint-dir checkpoints/causal --tokenizer checkpoints/causal/tokenizer.json \
   --steps 2000 --epochs 5 --validate-every-steps 100 --validate-items 8 \
@@ -686,7 +686,7 @@ par le tokenizer, puis le profil réellement utilisé pour l'entraînement.
 L'inférence conserve le tokenizer du checkpoint et ne relit pas le dataset :
 
 ```bash
-./run_mimir.sh --lua scripts/inferences/causal_lm_generate.lua -- \
+./run_mimir.sh --lua scripts/lua/inferences/causal_lm_generate.lua -- \
   --checkpoint checkpoints/causal/final --prompt-file prompt.txt \
   --raw-prompt --no-system-prompt --temperature 0 --no-viz
 ```
@@ -718,7 +718,7 @@ des mots à l’intérieur de chaque étape sont parallélisées. La barre de pr
 intégrés, et `tokenizer_scan_threads` enregistre le nombre de workers utilisé.
 
 ```bash
-./run_mimir.sh --lua scripts/training/train_causal_lm.lua -- \
+./run_mimir.sh --lua scripts/lua/training/train_causal_lm.lua -- \
   --corpus /datasets/dataset-lm-causal --dataset-profile pretraining \
   --checkpoint-dir checkpoints/causal --tokenizer checkpoints/causal/tokenizer.json \
   --tokenizer-threads 8 --steps 2000 --epochs 5
@@ -767,7 +767,7 @@ compatibles. Un tampon obsolète ou dont le checksum est invalide est ignoré
 avec un message ; des comptages de journal corrompus sont signalés avant BPE.
 
 ```bash
-./run_mimir.sh --lua scripts/training/train_causal_lm.lua -- \
+./run_mimir.sh --lua scripts/lua/training/train_causal_lm.lua -- \
   --corpus /datasets/dataset-lm-causal --dataset-profile pretraining \
   --checkpoint-dir checkpoint/causal --tokenizer checkpoint/causal/tokenizer.json \
   --tokenizer-cache-seconds 30 --tokenizer-threads 8 --bpe-threads 8
@@ -802,7 +802,7 @@ nombre réel de fusions apprises. Les lignes réservées sont libérées à la f
 ou sur erreur.
 
 ```bash
-./run_mimir.sh --lua scripts/training/train_causal_lm.lua -- \
+./run_mimir.sh --lua scripts/lua/training/train_causal_lm.lua -- \
   --corpus /datasets/dataset-lm-causal --dataset-profile pretraining \
   --checkpoint-dir checkpoints/causal --tokenizer checkpoints/causal/tokenizer.json \
   --tokenizer-threads 8 --bpe-threads 8 --bpe-merges 5000 --steps 2000 --epochs 5
@@ -954,7 +954,7 @@ parmi deux à huit réponses ; elle n’échantillonne pas une réponse libre et
 n’implémente ni PPO, ni un modèle de récompense appris.
 
 ```bash
-./run_mimir.sh --lua scripts/training/train_causal_lm.lua -- \
+./run_mimir.sh --lua scripts/lua/training/train_causal_lm.lua -- \
   --corpus /chemin/dataset.index.json --dataset-profile pretraining \
   --checkpoint-dir checkpoints/causal_rl --tokenizer checkpoint/causal/tokenizer.json \
   --rl --rl-every-steps 10 --rl-scale 0.1 --viz
@@ -1168,8 +1168,8 @@ Les époques continuent de désigner `steps_per_epoch` mises à jour, sans compt
 un parcours complet du corpus.
 
 Validation ciblée : `ModelTest.CausalCorpusCoverage`,
-`scripts/tests/test_causal_corpus_coverage.py` et
-`scripts/tests/test_causal_reinforcement.py` vérifient la visite des fichiers,
+`scripts/python/tests/test_causal_corpus_coverage.py` et
+`scripts/python/tests/test_causal_reinforcement.py` vérifient la visite des fichiers,
 la diversité des fragments réservés, le signal sur référence et l'identité des
 poids/moments après interruption puis reprise.
 
@@ -1237,7 +1237,7 @@ les sauvegardes interviennent après une mise à jour complète, jamais au milie
 d'une accumulation.
 
 Les tests `ModelTest.CausalGradientAccumulation` et
-`scripts/tests/test_causal_corpus_coverage.py` vérifient la somme indépendante
+`scripts/python/tests/test_causal_corpus_coverage.py` vérifient la somme indépendante
 des gradients, la pondération des réponses de tailles différentes, les poids
 partagés, et l'identité des poids/moments AdamW après reprise. Pour un petit
 benchmark CPU sur la topologie et les poids d'un checkpoint réel :
