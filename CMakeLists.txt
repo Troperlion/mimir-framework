@@ -118,8 +118,9 @@ endif()
 message(STATUS "Viz interface: ${MIMIR_VIZ_BACKEND}")
 
 if(ENABLE_SCRIPTING_REST)
-    message(WARNING "ENABLE_SCRIPTING_REST=ON demandé, mais aucun bridge REST natif n'est implémenté dans ce dépôt. Option forcée à OFF.")
-    set(ENABLE_SCRIPTING_REST OFF)
+    if(WIN32)
+        message(FATAL_ERROR "The REST bridge requires POSIX. Configure Windows with ENABLE_SCRIPTING_REST=OFF.")
+    endif()
 endif()
 
 # Build d'un binaire statique (sans dépendances dynamiques) : nécessite les variantes *.a
@@ -684,8 +685,8 @@ set(MIMIR_HEADERS
     src/stb_image.h
 )
 
-if(ENABLE_SCRIPTING_JS OR ENABLE_SCRIPTING_RUST OR ENABLE_SCRIPTING_CSHARP)
-    list(APPEND MIMIR_SOURCES src/scriptings/NativeBridge.cpp)
+if(ENABLE_SCRIPTING_JS OR ENABLE_SCRIPTING_RUST OR ENABLE_SCRIPTING_CSHARP OR ENABLE_SCRIPTING_REST)
+    list(APPEND MIMIR_SOURCES src/scriptings/NativeBridge.cpp src/scriptings/NativeBridgeSession.cpp)
 endif()
 
 if(ENABLE_SCRIPTING_RUST)
@@ -708,6 +709,10 @@ endif()
 if(ENABLE_SCRIPTING_CSHARP)
     list(APPEND MIMIR_SOURCES src/scriptings/CSharp/csharpScripting/CSharpScripting.cpp)
     list(APPEND MIMIR_HEADERS src/scriptings/CSharp/csharpScripting/CSharpScripting.hpp)
+endif()
+if(ENABLE_SCRIPTING_REST)
+    list(APPEND MIMIR_SOURCES src/scriptings/REST/RestScripting.cpp)
+    list(APPEND MIMIR_HEADERS src/scriptings/REST/RestScripting.hpp)
 endif()
 
 if(ENABLE_CUDA AND CUDAToolkit_FOUND)
@@ -875,6 +880,9 @@ endif()
 if(ENABLE_SCRIPTING_CSHARP)
     target_compile_definitions(mimir_core PUBLIC MIMIR_ENABLE_SCRIPTING_CSHARP)
 endif()
+if(ENABLE_SCRIPTING_REST)
+    target_compile_definitions(mimir_core PUBLIC MIMIR_ENABLE_SCRIPTING_REST)
+endif()
 
 # 🛡️ Appliquer la macro MIMIR_ENABLE_LEGACY_PARAMS si activée
 if(MIMIR_ENABLE_LEGACY_PARAMS)
@@ -1040,6 +1048,9 @@ if(MIMIR_BUILD_CLI AND BUILD_MIMIR_STATIC)
     endif()
     if(ENABLE_SCRIPTING_CSHARP)
         target_compile_definitions(mimir_core_static PUBLIC MIMIR_ENABLE_SCRIPTING_CSHARP)
+    endif()
+    if(ENABLE_SCRIPTING_REST)
+        target_compile_definitions(mimir_core_static PUBLIC MIMIR_ENABLE_SCRIPTING_REST)
     endif()
 
     if(MIMIR_ENABLE_LEGACY_PARAMS)

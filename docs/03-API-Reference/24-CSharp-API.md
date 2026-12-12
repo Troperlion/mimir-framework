@@ -14,6 +14,11 @@ Le runtime nécessite un SDK .NET 8 ou plus récent dans `PATH`, sur POSIX.
 compile un projet temporaire avec les références locales du SDK, puis l’exécute.
 La compilation fait donc partie du temps de lancement.
 
+Le [SDK IDE](../../ide/csharp/README.md) fournit aussi une façade `MimirApi`
+générée depuis ce même registre. Elle donne la complétion des namespaces et des
+méthodes, avec des appels natifs réels et des variantes `Results` conservant les
+tuples Lua. La façade est également injectée dans les scripts C#.
+
 ```sh
 ./bin/mimir --csharp scripts/examples/bridge_smoke.csx
 ./bin/mimir --csharp scripts/examples/bridge_onnx.csx
@@ -97,8 +102,8 @@ Les trois bridges externes partagent un verrou de transport. Les appels directs
 concurrents aux singletons Lua restent hors contrat. Les données passent par
 JSON sur un socket local dédié, distinct de stdin/stdout/stderr ; les gros
 tenseurs ont donc un coût de copie. Les userdata et callbacks C# injectés dans
-Lua ne sont pas pris en charge. Les valeurs doivent être finies et leur
-profondeur ne doit pas dépasser 64. Aucun fichier n’est écrit dans le répertoire
+Lua ne sont pas pris en charge. NaN, les infinis et le zéro négatif sont conservés ;
+la profondeur ne doit pas dépasser 64. Aucun fichier n’est écrit dans le répertoire
 source du script ; les fichiers temporaires sont nettoyés après exécution.
 
 Sur Windows, utiliser `ENABLE_SCRIPTING_CSHARP=OFF`, comme pour JS et Rust : le

@@ -88,6 +88,23 @@
       "native_function": true
     }
   },
+  "FPGA": {
+    "read_gpio": {
+      "native_function": true
+    },
+    "setRgbLed": {
+      "native_function": true
+    },
+    "set_gpio_input": {
+      "native_function": true
+    },
+    "set_rgb_led": {
+      "native_function": true
+    },
+    "write_gpio": {
+      "native_function": true
+    }
+  },
   "Guard": {
     "getStats": {
       "native_function": true
@@ -797,6 +814,9 @@
     }
   },
   "Model": {
+    "adapter_info": {
+      "native_function": true
+    },
     "allocate_params": {
       "native_function": true
     },
@@ -831,6 +851,9 @@
       "native_function": true
     },
     "create": {
+      "native_function": true
+    },
+    "create_adapter": {
       "native_function": true
     },
     "create_empty": {
@@ -872,6 +895,9 @@
     "load": {
       "native_function": true
     },
+    "load_adapter": {
+      "native_function": true
+    },
     "lumen_add_vae_calibration_image": {
       "native_function": true
     },
@@ -890,6 +916,9 @@
     "lumen_validate_step": {
       "native_function": true
     },
+    "merge_adapter": {
+      "native_function": true
+    },
     "optimizer_step": {
       "native_function": true
     },
@@ -900,6 +929,9 @@
       "native_function": true
     },
     "save": {
+      "native_function": true
+    },
+    "save_adapter": {
       "native_function": true
     },
     "set_autocast": {
@@ -915,6 +947,9 @@
       "native_function": true
     },
     "train": {
+      "native_function": true
+    },
+    "unload_adapter": {
       "native_function": true
     },
     "vision_train_step": {
@@ -1084,6 +1119,9 @@
     }
   },
   "model": {
+    "adapter_info": {
+      "native_function": true
+    },
     "allocate_params": {
       "native_function": true
     },
@@ -1118,6 +1156,9 @@
       "native_function": true
     },
     "create": {
+      "native_function": true
+    },
+    "create_adapter": {
       "native_function": true
     },
     "create_empty": {
@@ -1159,6 +1200,9 @@
     "load": {
       "native_function": true
     },
+    "load_adapter": {
+      "native_function": true
+    },
     "lumen_add_vae_calibration_image": {
       "native_function": true
     },
@@ -1177,6 +1221,9 @@
     "lumen_validate_step": {
       "native_function": true
     },
+    "merge_adapter": {
+      "native_function": true
+    },
     "optimizer_step": {
       "native_function": true
     },
@@ -1187,6 +1234,9 @@
       "native_function": true
     },
     "save": {
+      "native_function": true
+    },
+    "save_adapter": {
       "native_function": true
     },
     "set_autocast": {
@@ -1202,6 +1252,9 @@
       "native_function": true
     },
     "train": {
+      "native_function": true
+    },
+    "unload_adapter": {
       "native_function": true
     },
     "vision_train_step": {

@@ -827,9 +827,12 @@ json LuaScripting::luaTableToJson(lua_State* L, int index) {
             } else if (lua_isboolean(L, -1)) {
                 result.push_back(lua_toboolean(L, -1) != 0);
             } else if (lua_type(L, -1) == LUA_TNUMBER) {
-                result.push_back(lua_tonumber(L, -1));
+                if (lua_isinteger(L, -1)) result.push_back(lua_tointeger(L, -1));
+                else result.push_back(lua_tonumber(L, -1));
             } else if (lua_type(L, -1) == LUA_TSTRING) {
-                result.push_back(lua_tostring(L, -1));
+                size_t length = 0;
+                const char* text = lua_tolstring(L, -1, &length);
+                result.push_back(std::string(text, length));
             } else if (lua_istable(L, -1)) {
                 result.push_back(luaTableToJson(L, lua_gettop(L)));
             }
@@ -842,7 +845,9 @@ json LuaScripting::luaTableToJson(lua_State* L, int index) {
         while (lua_next(L, index) != 0) {
             std::string key;
             if (lua_type(L, -2) == LUA_TSTRING) {
-                key = lua_tostring(L, -2);
+                size_t length = 0;
+                const char* text = lua_tolstring(L, -2, &length);
+                key.assign(text, length);
             } else if (lua_type(L, -2) == LUA_TNUMBER) {
                 key = std::to_string(lua_tointeger(L, -2));
             }
@@ -852,9 +857,12 @@ json LuaScripting::luaTableToJson(lua_State* L, int index) {
             } else if (lua_isboolean(L, -1)) {
                 result[key] = (lua_toboolean(L, -1) != 0);
             } else if (lua_type(L, -1) == LUA_TNUMBER) {
-                result[key] = lua_tonumber(L, -1);
+                if (lua_isinteger(L, -1)) result[key] = lua_tointeger(L, -1);
+                else result[key] = lua_tonumber(L, -1);
             } else if (lua_type(L, -1) == LUA_TSTRING) {
-                result[key] = lua_tostring(L, -1);
+                size_t length = 0;
+                const char* text = lua_tolstring(L, -1, &length);
+                result[key] = std::string(text, length);
             } else if (lua_istable(L, -1)) {
                 result[key] = luaTableToJson(L, lua_gettop(L));
             }
@@ -876,7 +884,8 @@ void LuaScripting::jsonToLuaTable(lua_State* L, const json& j) {
     } else if (j.is_number_float()) {
         lua_pushnumber(L, j.get<double>());
     } else if (j.is_string()) {
-        lua_pushstring(L, j.get<std::string>().c_str());
+        const auto text = j.get<std::string>();
+        lua_pushlstring(L, text.data(), text.size());
     } else if (j.is_array()) {
         lua_newtable(L);
         for (size_t i = 0; i < j.size(); ++i) {
@@ -886,7 +895,7 @@ void LuaScripting::jsonToLuaTable(lua_State* L, const json& j) {
     } else if (j.is_object()) {
         lua_newtable(L);
         for (auto it = j.begin(); it != j.end(); ++it) {
-            lua_pushstring(L, it.key().c_str());
+            lua_pushlstring(L, it.key().data(), it.key().size());
             jsonToLuaTable(L, it.value());
             lua_settable(L, -3);
         }

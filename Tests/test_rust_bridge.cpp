@@ -30,7 +30,11 @@ assert!(Value::parse("1e999").is_err());
 assert_eq!(Value::from(u64::MAX).stringify()?,"18446744073709551615");
 let raw=results("Architectures.default_config", &["__missing__".into()])?;
 assert!(raw[0].is_null() && raw[1].as_str().is_some());
+let namespaced_raw=Architectures::default_config::results(&["__missing__".into()])?;
+assert_eq!(namespaced_raw,raw);
 assert!(Architectures::default_config(&["__missing__".into()]).is_err());
+assert_eq!(call("architectures.available", &[])?,Architectures::available(&[])?);
+assert!(root_work()?.as_str().is_some());
 let config=Value::object(&[("input_dim",4.into()),("hidden_dim",8.into()),("output_dim",2.into())]);
 Mimir::Model::create(&["basic_mlp".into(),config])?;
 model::set_hardware(&[false.into()])?;
@@ -76,6 +80,37 @@ assert_eq!(Model::forward(&[onnx_input,false.into()])?,onnx_expected);
 Model::create_empty(&["restored_training".into()])?;
 Serialization::load(&[format!("{}/checkpoint",base).into(),"raw_folder".into()])?;
 println!("PASS Rust ONNX export, reload, native equality and errors");
+// Every adapter function is reflected from Lua, including raw tuple results.
+fn close(a:&Value,b:&Value) {
+    let a=a.as_array().unwrap();let b=b.as_array().unwrap();assert_eq!(a.len(),b.len());
+    for (x,y) in a.iter().zip(b) { assert!((x.as_f64().unwrap()-y.as_f64().unwrap()).abs()<1e-6); }
+}
+let adapter_input=floats(&[0.1,0.2,0.3,0.4])?;
+let original_adapter_base=Model::forward(&[adapter_input.clone(),false.into()])?;
+for kind in ["lora","dora"] {
+    Model::create_adapter(&[Value::object(&[("type",kind.into()),("rank",2.into()),("alpha",2.into()),("seed",37.into())])])?;
+    let info=Model::adapter_info(&[])?;
+    assert_eq!(info["active"].as_bool(),Some(true));assert_eq!(info["type"].as_str(),Some(kind));
+    assert!(info["trainable_params"].as_u64().unwrap()>0);
+    close(&Model::forward(&[adapter_input.clone(),false.into()])?,&original_adapter_base);
+    Model::zero_grads(&[])?;Model::forward(&[adapter_input.clone(),true.into()])?;
+    Model::backward(&[floats(&[0.1,-0.2])?])?;Model::optimizer_step(&[0.01.into(),"adamw".into()])?;
+    let adapted=Model::forward(&[adapter_input.clone(),false.into()])?;
+    assert_ne!(adapted,original_adapter_base);
+    let file=format!("{}/rust-{}.safetensors",base,kind);
+    Model::save_adapter(&[file.clone().into(),Value::object(&[("save_optimizer",true.into())])])?;
+    Model::unload_adapter(&[])?;
+    close(&Model::forward(&[adapter_input.clone(),false.into()])?,&original_adapter_base);
+    Model::load_adapter(&[file.into(),Value::object(&[("load_optimizer",true.into())])])?;
+    close(&Model::forward(&[adapter_input.clone(),false.into()])?,&adapted);
+    let raw_save=Serialization::save::results(&[format!("{}/active-{}.safetensors",base,kind).into()])?;
+    assert_eq!(raw_save[0].as_bool(),Some(false));assert!(raw_save[1].as_str().is_some());
+    Model::merge_adapter(&[])?;
+    assert_eq!(Model::adapter_info(&[])?["active"].as_bool(),Some(false));
+    close(&Model::forward(&[adapter_input.clone(),false.into()])?,&adapted);
+    Serialization::load(&[format!("{}/checkpoint",base).into(),"raw_folder".into()])?;
+}
+println!("PASS Rust LoRA/DoRA create, native training, save/load, optimizer resume and merge");
 Tokenizer::create(&[256.into()])?;
 Tokenizer::tokenize_ensure(&["bonjour monde".into()])?;
 let tokens=Tokenizer::tokenize(&["bonjour monde".into()])?;
@@ -116,7 +151,12 @@ println!("PASS Rust synchronous parity");
         artifacts.write("dependency.rs","pub fn answer()->u64 {42}\n");
         const auto full=artifacts.write("full.rs","mod dependency; fn main()->mimir::Result<()> {assert_eq!(dependency::answer(),42); assert!(mimir::Model::total_params(&[])?.as_u64().unwrap()>0); Ok(())}\n");
         if(!rs.loadScript(full))throw std::runtime_error("full Rust source with relative module failed");
+        const auto attributes=artifacts.write("attributes.rs","//! A normal crate-level documentation comment.\n#![deny(warnings)]\nuse mimir::*;\nmod dependency;\nfn main()->mimir::Result<()> {assert_eq!(dependency::answer(),42); assert!(Model::total_params(&[])?.as_u64().unwrap()>0); Ok(())}\n");
+        if(!rs.loadScript(attributes))throw std::runtime_error("full Rust crate attributes/imports failed");
+        const auto character=artifacts.write("character.rs","const QUOTE:char='\"'; fn main()->mimir::Result<()> {assert_eq!(QUOTE,'\"'); assert!(Model::total_params(&[])?.as_u64().unwrap()>0); Ok(())}\n");
+        if(!rs.loadScript(character))throw std::runtime_error("Rust character literal obscured main detection");
+        if(!rs.loadScript("ide/rust/example.rs"))throw std::runtime_error("IDE Rust example cannot execute unchanged");
         ctx.resetRuntimeState();
-        std::cout<<"PASS Rust context persistence, errors, native equality and relative modules\n";
+        std::cout<<"PASS Rust context persistence, errors, native equality, relative modules, crate attributes and IDE example\n";
     } catch(const std::exception& e) {std::cerr<<e.what()<<'\n';return 1;}
 }

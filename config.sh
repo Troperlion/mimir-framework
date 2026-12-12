@@ -278,7 +278,7 @@ FEATURE_LABELS=(
   "Mixed precision autocast (AMP)"
   "FFmpeg (audio/vidéo)"
   "Compression LZ4"
-  "Bridge REST (placeholder)"
+  "Bridge REST (HTTP local, API Lua complète)"
   "Bridge JavaScript"
   "Bridge C#"
   "Bridge Rust"

@@ -237,12 +237,13 @@ d'environnement globales. L'implémentation actuelle cible les plateformes POSIX
 
 Les helpers IDE sont centralisés dans [ide/javascript](../../ide/javascript/mimir.d.ts) ; voir [la configuration des éditeurs](../../ide/README.md).
 
-Le transport représente les valeurs JSON et les fonctions natives retournées.
-Les tables natives vides deviennent `{}` (Lua ne distingue pas tableau vide et
-objet vide). Les callbacks JS, objets cycliques, `BigInt`, symboles, `DataView`, nombres non finis et
-userdata ne constituent pas des arguments supportés. Les entiers au-delà de la
-précision de `Number` restent soumis à la limite numérique JavaScript. Les chaînes
-transportées doivent être UTF-8. La profondeur des valeurs est limitée à 64.
+Le [transport commun](27-Bridge-Parity.md) conserve les `BigInt` signés 64 bits,
+NaN, les infinis, le zéro négatif, les chaînes binaires explicites et les fonctions
+natives retournées. Les tables vides deviennent `[]` ; les tables mixtes ou
+clairsemées deviennent des `Map`. `MimirBridge.call/results` appelle une méthode
+par chemin et `MimirBridge.bytes` construit une chaîne d'octets. Les callbacks JS,
+objets cycliques, symboles, `DataView` et userdata ne constituent pas des arguments
+supportés. La profondeur des valeurs est limitée à 64.
 La parité concerne les API de pilotage natives, pas la bibliothèque standard Lua
 ni les modules applicatifs `.lua`. Les appels volumineux ont le coût de copie JSON.
 

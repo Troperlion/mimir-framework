@@ -36,6 +36,11 @@ println!("{:?}", layers);
 
 Chaque méthode prend `&[Value]`, conserve l'ordre des arguments Lua et renvoie
 `Result<Value>`. Utiliser `Value::Null` pour sauter une position optionnelle.
+`Model::forward::results(&args)` et les variantes analogues des autres méthodes
+renvoient un `Result<Vec<Value>>` conservant tous les retours Lua, y compris les
+`nil` finaux. Les octets, valeurs flottantes spéciales et tables mixtes utilisent
+`Value::Bytes`, `Value::Float` et `Value::Table` ; voir le
+[contrat commun](27-Bridge-Parity.md).
 Les anciennes signatures du bootstrap Rust partiel (`Model::create(name, json)`)
 sont remplacées par cette convention uniforme ; les exemples ont été migrés.
 
@@ -53,8 +58,8 @@ sont remplacées par cette convention uniforme ; les exemples ont été migrés.
   ceux de Lua ; les listes de résultats Rust sont indexées à partir de zéro.
 - Les chaînes UTF-8, échappements et caractères Unicode sont conservés. Les
   entiers Rust sont sérialisés sans passer par un `double` ; le moteur conserve
-  les limites numériques de Lua. Les valeurs non finies et la profondeur
-  supérieure à 64 sont rejetées.
+  les limites numériques de Lua. `Value::Float` conserve NaN, les infinis et le
+  zéro négatif. Une profondeur supérieure à 64 est rejetée.
 
 ## Configuration et contexte
 

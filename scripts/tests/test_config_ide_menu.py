@@ -42,7 +42,8 @@ class ConfigureIdeMenuTest(unittest.TestCase):
         self.log = self.directory / "calls.jsonl"
         (self.project / "CMakeLists.txt").write_text("# Test fixture; CMake is mocked.\n")
         for name in ["scripts/tools/configure_ide_workspace.py", "ide/lua/mimir-api.lua",
-                     "ide/javascript/mimir.d.ts", "ide/rust/Cargo.toml"]:
+                     "ide/javascript/mimir.d.ts", "ide/rust/Cargo.toml", "ide/csharp/Mimir.csproj",
+                     "ide/csharp/MimirApi.g.cs", "ide/rest/openapi.json", "ide/rest/mimir.http"]:
             destination = self.project / name
             destination.parent.mkdir(parents=True, exist_ok=True)
             shutil.copyfile(ROOT / name, destination)

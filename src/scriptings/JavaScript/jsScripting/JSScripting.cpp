@@ -26,25 +26,65 @@ function receive() {
     pending = Buffer.concat([pending, buffer.subarray(0, count)]);
   }
 }
+const nativeFunctions = new WeakMap();
+const nativeBytes = new WeakSet();
+const minimumInteger = -(1n << 63n);
+const maximumInteger = (1n << 63n) - 1n;
+function wire(kind, value) {
+  return {[kind]: value, $mimir_session: initial.session};
+}
 function normalize(value, ancestors = new Set(), depth = 0) {
   if (depth > 64) throw new TypeError('Mimir value nesting exceeds 64');
+  if (typeof value === 'function') {
+    if (!nativeFunctions.has(value))
+      throw new TypeError('Only native Mimir function references can be passed back to Lua');
+    return wire('$mimir_function', nativeFunctions.get(value));
+  }
+  if (typeof value === 'bigint') {
+    if (value < minimumInteger || value > maximumInteger)
+      throw new RangeError('Mimir integers must fit the signed 64-bit Lua integer range');
+    return wire('$mimir_integer', value.toString());
+  }
+  if (typeof value === 'symbol') throw new TypeError('Lua values cannot contain JavaScript symbols');
+  if (typeof value === 'number') {
+    if (Object.is(value, -0)) return wire('$mimir_float', '-0');
+    if (!Number.isFinite(value))
+      return wire('$mimir_float', Number.isNaN(value) ? 'nan' : value < 0 ? '-inf' : 'inf');
+    if (Number.isInteger(value) && !Number.isSafeInteger(value))
+      throw new RangeError('Use BigInt for integer arguments outside the safe JavaScript number range');
+    return value;
+  }
   if (ArrayBuffer.isView(value)) {
     if (value instanceof DataView) throw new TypeError('Use a typed array instead of DataView');
-    const data = normalize(Array.from(value), ancestors, depth + 1);
-    if (value instanceof Float32Array || value instanceof Float64Array)
+    if (nativeBytes.has(value)) return wire('$mimir_bytes', Array.from(value));
+    if (value instanceof Float32Array || value instanceof Float64Array) {
+      // The explicit floating type also covers integral-valued numbers beyond
+      // the safe JS integer range; those are float tensor values, not token IDs.
+      const data = Array.from(value, element => Object.is(element, -0) ? wire('$mimir_float', '-0') : Number.isFinite(element) ? element :
+        wire('$mimir_float', Number.isNaN(element) ? 'nan' : element < 0 ? '-inf' : 'inf'));
       return {$mimir_array_kind: 'float', $mimir_session: initial.session, data};
-    return data;
+    }
+    return normalize(Array.from(value), ancestors, depth + 1);
   }
-  if (typeof value === 'function' || typeof value === 'bigint' || typeof value === 'symbol')
-    throw new TypeError('Mimir arguments must be JSON values or typed arrays');
-  if (typeof value === 'number' && !Number.isFinite(value))
-    throw new TypeError('Mimir arguments must contain finite numbers');
+  if (value === undefined) return null;
   if (value === null || typeof value !== 'object') return value;
   if (ancestors.has(value)) throw new TypeError('Mimir arguments must not contain cycles');
   ancestors.add(value);
   try {
-    if (Array.isArray(value)) return value.map(item => normalize(item, ancestors, depth + 1));
-    if (typeof value.toJSON === 'function') return normalize(value.toJSON(), ancestors, depth + 1);
+    if (Array.isArray(value)) return Array.from(value, item => normalize(item, ancestors, depth + 1));
+    if (value instanceof Map) {
+      const entries = [];
+      for (const [key, item] of value) {
+        if (key === null || key === undefined || typeof key === 'number' && Number.isNaN(key))
+          throw new TypeError('Lua table keys cannot be nil or NaN');
+        entries.push([normalize(key, ancestors, depth + 1), normalize(item, ancestors, depth + 1)]);
+      }
+      return wire('$mimir_table', entries);
+    }
+    if (typeof value.toJSON === 'function' && !nativeFunctions.has(value.toJSON))
+      return normalize(value.toJSON(), ancestors, depth + 1);
+    if (Object.getOwnPropertySymbols(value).length)
+      throw new TypeError('Lua tables cannot contain JavaScript symbol keys');
     const result = Object.create(null);
     for (const [key, item] of Object.entries(value)) result[key] = normalize(item, ancestors, depth + 1);
     return result;
@@ -61,21 +101,48 @@ function invoke(id, args, raw = false) {
   }
   const reply = receive();
   if (reply.error !== undefined) throw new Error(reply.error);
+  if (!Array.isArray(reply.results)) throw new Error('Invalid Mimir native bridge response');
   const results = reply.results.map(hydrate);
   if (raw) return results;
-  // Lua's nil,error convention maps to a catchable JS exception. Successful
-  // multiple returns remain tuples, single returns remain ordinary JS values.
+  // .results keeps Lua's complete return tuple, including false/nil,error.
+  // The convenience call converts that convention into a JavaScript exception.
   if (results.length >= 2 && (results[0] === null || results[0] === false) && typeof results[1] === 'string')
     throw new Error(results[1]);
   return results.length <= 1 ? results[0] : results;
 }
 function hydrate(value) {
   if (value === null || typeof value !== 'object') return value;
-  if (value.$mimir_session === initial.session && Object.hasOwn(value, '$mimir_function')) {
-    const id = value.$mimir_function;
-    const fn = (...args) => invoke(id, args);
-    fn.results = (...args) => invoke(id, args, true);
-    return fn;
+  if (value.$mimir_session === initial.session) {
+    if (Object.hasOwn(value, '$mimir_function')) {
+      const id = value.$mimir_function;
+      if (!Number.isSafeInteger(id) || id < 0) throw new Error('Invalid native function reference');
+      const fn = (...args) => invoke(id, args);
+      fn.results = (...args) => invoke(id, args, true);
+      nativeFunctions.set(fn, id);
+      return fn;
+    }
+    if (Object.hasOwn(value, '$mimir_integer')) {
+      const integer = BigInt(value.$mimir_integer);
+      if (integer < minimumInteger || integer > maximumInteger)
+        throw new RangeError('Native integer exceeds the signed 64-bit Lua range');
+      return integer;
+    }
+    if (Object.hasOwn(value, '$mimir_bytes')) {
+      const bytes = binary(value.$mimir_bytes);
+      return bytes;
+    }
+    if (Object.hasOwn(value, '$mimir_float')) {
+      const floats = {nan: NaN, inf: Infinity, '-inf': -Infinity, '-0': -0};
+      if (!Object.hasOwn(floats, value.$mimir_float)) throw new Error('Invalid native floating value');
+      return floats[value.$mimir_float];
+    }
+    if (Object.hasOwn(value, '$mimir_table')) {
+      if (!Array.isArray(value.$mimir_table)) throw new Error('Invalid native Lua table');
+      return new Map(value.$mimir_table.map(entry => {
+        if (!Array.isArray(entry) || entry.length !== 2) throw new Error('Invalid native Lua table entry');
+        return entry.map(hydrate);
+      }));
+    }
   }
   if (Array.isArray(value)) return value.map(hydrate);
   const result = {};
@@ -83,13 +150,43 @@ function hydrate(value) {
     Object.defineProperty(result, key, {value: hydrate(item), enumerable: true, writable: true, configurable: true});
   return result;
 }
+function binary(value) {
+  if (!(value instanceof Uint8Array) && !Array.isArray(value))
+    throw new TypeError('MimirBridge.bytes requires a byte array');
+  for (const byte of value)
+    if (!Number.isInteger(byte) || byte < 0 || byte > 255) throw new RangeError('Bytes must be integers from 0 to 255');
+  const result = Buffer.from(value);
+  nativeBytes.add(result);
+  return result;
+}
+function resolve(path) {
+  if (typeof path !== 'string' || !path.length) throw new TypeError('Native API path must be a nonempty string');
+  const names = path.split('.');
+  let value = globalThis;
+  if (names[0] !== 'Mimir' && !Object.hasOwn(globalThis, names[0]) && Object.hasOwn(Mimir, names[0]))
+    value = Mimir;
+  for (const name of names) {
+    if (!name || value === null || (typeof value !== 'object' && typeof value !== 'function') || !Object.hasOwn(value, name))
+      throw new TypeError('Unknown native API path: ' + path);
+    value = value[name];
+  }
+  if (!nativeFunctions.has(value)) throw new TypeError('Path is not a native Mimir function: ' + path);
+  return value;
+}
 const initial = receive();
 Object.assign(globalThis, hydrate(initial.globals));
+Object.defineProperty(globalThis, 'MimirBridge', {value: Object.freeze({
+  call: (path, ...args) => resolve(path)(...args),
+  results: (path, ...args) => resolve(path).results(...args),
+  bytes: binary,
+  isNativeFunction: value => typeof value === 'function' && nativeFunctions.has(value),
+}), configurable: true});
 // Keep the original JS dtype representation and architecture creation alias.
 const nativeDtypes = Mimir.Architectures.dtypes;
 Mimir.Architectures.dtypes = () => nativeDtypes().map(dtype => ({...dtype,
   aliases: typeof dtype.aliases === 'string' ? dtype.aliases.split(',').map(s => s.trim()) : dtype.aliases}));
 Mimir.Architectures.dtypes.results = nativeDtypes.results;
+nativeFunctions.set(Mimir.Architectures.dtypes, nativeFunctions.get(nativeDtypes));
 Mimir.Architectures.create = Mimir.Model.create;
 for (const [name, value] of Object.entries(Mimir)) globalThis[name] = value;
 for (const [alias, name] of Object.entries({model:'Model', architectures:'Architectures', tokenizer:'Tokenizer', dataset:'Dataset', Memory:'Memory', MemoryGuard:'MemoryGuard', Allocator:'Allocator', htop:'Htop', viz:'Viz'}))

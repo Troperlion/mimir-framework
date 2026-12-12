@@ -337,7 +337,7 @@ static int testJsBridge() {
       const marker = {$mimir_function: 1, nested: [0, false, '']};
       write_json(CONF.artifacts + '/marker.json', marker);
       check(read_json(CONF.artifacts + '/marker.json').$mimir_function === 1, 'JSON marker collision');
-      for (const invalid of [new DataView(new ArrayBuffer(4)), [NaN], [Infinity], [1n], [Symbol('test')]]) {
+      for (const invalid of [new DataView(new ArrayBuffer(4)), [1n << 64n], [Symbol('test')]]) {
         let rejected = false;
         try { Tokenizer.detokenize(invalid); } catch (error) { rejected = true; }
         check(rejected, 'invalid argument must fail');

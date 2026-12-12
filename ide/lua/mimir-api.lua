@@ -3611,3 +3611,33 @@ function Mimir.model.create_from_graph(...) end
 ---@param ... any
 ---@return any
 function Mimir.model.instance_id(...) end
+
+---Native API: Mimir.model.adapter_info.
+---@param ... any
+---@return any
+function Mimir.model.adapter_info(...) end
+
+---Native API: Mimir.model.create_adapter.
+---@param ... any
+---@return any
+function Mimir.model.create_adapter(...) end
+
+---Native API: Mimir.model.load_adapter.
+---@param ... any
+---@return any
+function Mimir.model.load_adapter(...) end
+
+---Native API: Mimir.model.merge_adapter.
+---@param ... any
+---@return any
+function Mimir.model.merge_adapter(...) end
+
+---Native API: Mimir.model.save_adapter.
+---@param ... any
+---@return any
+function Mimir.model.save_adapter(...) end
+
+---Native API: Mimir.model.unload_adapter.
+---@param ... any
+---@return any
+function Mimir.model.unload_adapter(...) end

@@ -9,11 +9,17 @@ Source de verite d'implementation:
 - Lua: `src/scriptings/Lua/luaScripting/LuaScripting.cpp`
 - Contrat commun des bridges: `src/scriptings/ScriptingContext.hpp`
 - Transport natif synchrone JS/Rust/C# : `src/scriptings/NativeBridge.cpp`
+- Session et codec communs à tous les bridges : `src/scriptings/NativeBridgeSession.cpp`
+- Service HTTP REST : `src/scriptings/REST/RestScripting.cpp`
 - Utilitaires et compatibilité des commandes historiques : `src/scriptings/ScriptingBridgeCommon.cpp`
 
 ## Contrat obligatoire
 
 Un bridge conforme doit exposer les elements suivants, dans le meme esprit que Lua.
+Le [contrat des valeurs et les stubs IDE](27-Bridge-Parity.md) décrit les appels
+bruts, les représentations par langage et le serveur REST. Le
+[manifeste généré](../../ide/api-manifest.json) donne la liste exhaustive des
+fonctions réellement enregistrées, y compris les adaptateurs LoRA/DoRA.
 
 ### Variables globales
 
@@ -98,6 +104,8 @@ les tuples `nil, message` / `false, message` deviennent des exceptions JS/C# ou
 Les limites propres aux runtimes sont décrites dans les références
 [JavaScript](21-JavaScript-API.md), [Rust](23-Rust-API.md) et
 [C#](24-CSharp-API.md).
+Le serveur REST conserve directement tous les retours dans `results`, y compris
+les `nil` finaux ; une exception Lua utilise le champ `error`.
 
 ## Priorite d'implementation
 

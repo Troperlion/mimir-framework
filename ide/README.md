@@ -8,8 +8,9 @@ pilotage ; ils ne remplacent pas le moteur. Ne pas exécuter le stub Lua avec
 |---|---|---|
 | Lua | `lua/mimir-api.lua` : EmmyLua, signatures, types et documentation | LuaLS, VS Code/VSCodium, Neovim, Emacs, Sublime ; EmmyLua pour JetBrains |
 | JavaScript | `javascript/mimir.d.ts` : namespaces, arguments, primitives, retours bruts | TypeScript Language Service, VS Code/VSCodium, WebStorm, Neovim, Emacs, Sublime |
-| C# | API dynamique découverte à l’exécution ; [contrat et exemples](../docs/03-API-Reference/24-CSharp-API.md) | SDK .NET 8+ ; scripts C# de premier niveau, sans stub statique généré |
+| C# | [SDK et façade générée](csharp/README.md), namespaces et retours Lua complets | SDK .NET 8+, Rider, Visual Studio, service de langage C# |
 | Rust | `rust/` : crate std-only, `Value`, `Result`, méthodes des namespaces | rust-analyzer, RustRover/IntelliJ Rust, VS Code/VSCodium, Neovim, Emacs |
+| REST | [OpenAPI](rest/openapi.json) et [requêtes HTTP](rest/mimir.http) couvrant chaque fonction | Client HTTP JetBrains, outils OpenAPI et éditeurs HTTP |
 | Annotor | `vscode-annotor/` : aperçu d’images, squelettes et annotations dans un onglet | VS Code / VSCodium, [installation locale](vscode-annotor/README.md) |
 | MPK | `vscode-mpk/` : extension, schéma et snippets existants | VS Code/VSCodium |
 
@@ -101,7 +102,7 @@ et `Serialization.export_mpk` sont générées depuis le registre commun.
   `neovim/mimir.lua`. Ce fichier utilise les API LSP intégrées.
 - **Emacs / Eglot** : installer les serveurs et les modes de langage, charger
   `emacs/mimir.el`, puis lancer `M-x eglot` dans le projet.
-- **Sublime Text / LSP** : ouvrir `sublime/mimir.sublime-project` avec les clients
+- **Sublime Text / LSP** : ouvrir `Mimir.sublime-project` avec les clients
   Lua, TypeScript et Rust installés. La découverte Lua/JS utilise les fichiers
   de configuration à la racine. Pour Rust, ouvrir aussi le projet Cargo sous
   `ide/rust` si le client ne découvre pas les crates imbriquées.
@@ -130,13 +131,14 @@ l'analyse statique, ou créer un projet Cargo dépendant de `mimir-ide` par chem
 
 ```toml
 [dependencies]
-mimir-ide = { path = "/chemin/vers/mimir/ide/rust" }
+mimir-ide = { path = "../mimir/ide/rust" }
 ```
 
 Dans ce projet, `use mimir_ide as mimir;` permet de vérifier le code ; son
 exécution native doit passer par le bridge Mímir. La crate ne télécharge aucune
-dépendance. L'exemple contient un module local pour l'IDE : pour le lancer par le
-CLI, retirer ce module local, puisque le CLI injecte déjà `mimir`.
+dépendance. L'exemple contenant son module local s'exécute aussi directement :
+`./bin/mimir --rust ide/rust/example.rs`. Les crates avec attributs initiaux
+`#![...]` peuvent importer le SDK injecté par `use mimir::*;`.
 
 ## Régénération et contrôle
 
@@ -147,12 +149,13 @@ python3 scripts/tools/generate_ide_helpers.py
 python3 scripts/tools/generate_ide_helpers.py --check
 bash scripts/tools/verify_api_sync.sh
 cargo check --offline --all-targets --manifest-path ide/rust/Cargo.toml
+dotnet build ide/csharp/Mimir.csproj --configfile ide/csharp/NuGet.Config
 ```
 
 Le générateur interroge le registre Lua réel, y compris les closures dynamiques
 `Layers`. Il conserve les annotations Lua écrites à la main, ajoute les fonctions
-manquantes et génère les déclarations JS, les méthodes Rust et
-`api-manifest.json`. Les champs de configuration extensibles et certains retours
+manquantes et génère les déclarations JS, les méthodes Rust avec leurs retours
+bruts, le SDK C#, les descriptions REST et `api-manifest.json`. Les champs de configuration extensibles et certains retours
 JS conservent un type ouvert ; les déclarations ne prétendent pas décrire une
 structure plus stricte que l'API native.
 
@@ -161,3 +164,8 @@ et les champs `SaveOptions` / `LoadOptions` issus des annotations Lua. Le
 manifest et les méthodes Rust sont régénérés depuis le registre natif compilé.
 Les modules Lua applicatifs, comme `pipeline.lua`, ne deviennent pas des modules
 JavaScript/Rust/C# : les bridges partagent l’API C++ de pilotage.
+
+Le [contrat commun](../docs/03-API-Reference/27-Bridge-Parity.md) détaille les
+arguments optionnels, les résultats multiples, les valeurs spéciales et
+l'exécution du serveur REST. Les stubs Lua et TypeScript servent à l'analyse
+statique ; les clients Rust et C# générés effectuent les appels natifs réels.

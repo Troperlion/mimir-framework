@@ -3,11 +3,13 @@
 #include "scriptings/Lua/luaScripting/LuaScripting.hpp"
 #include "scriptings/NativeBridge.hpp"
 #include <algorithm>
-#include <algorithm>
 #include <cerrno>
 #include <fcntl.h>
 #include <fstream>
+#include <iomanip>
+#include <map>
 #include <regex>
+#include <set>
 #include <sstream>
 #include <spawn.h>
 #include <sys/wait.h>
@@ -48,7 +50,64 @@ bool run(const std::vector<std::string>& arguments, const std::string& home,
     do { waited = waitpid(pid, &status, 0); } while (waited < 0 && errno == EINTR);
     return waited == pid && WIFEXITED(status) && WEXITSTATUS(status) == 0;
 }
-std::string program(const std::string& source) {
+
+std::string identifier(const std::string& name) {
+    static const std::regex ordinary("[A-Za-z_][A-Za-z_0-9]*");
+    if (std::regex_match(name, ordinary)) return name;
+    std::ostringstream result;
+    result << "api";
+    for (unsigned char byte : name) result << '_' << std::hex << unsigned(byte);
+    return result.str();
+}
+
+std::string facade(const json& globals) {
+    // Generate the same functional SDK facade as the IDE helper from the live
+    // registry. Scripts can use it without depending on an IDE installation.
+    std::map<std::string, std::vector<std::string>> api;
+    for (const auto& module : globals.at("Mimir").items()) {
+        if (!module.value().is_object()) continue;
+        api.try_emplace(module.key());
+        for (const auto& field : module.value().items())
+            if (field.value().is_object() && field.value().contains("$mimir_function"))
+                api[module.key()].push_back(field.key());
+    }
+    std::ostringstream out;
+    out << "public sealed class MimirApi { private readonly MimirClient client;\n";
+    for (const auto& module : api)
+        out << "public MimirModule_" << identifier(module.first) << " @" << identifier(module.first) << " { get; }\n";
+    out << "public MimirGlobalResults Results { get; }\npublic MimirApi(MimirClient client) {\n"
+        << "this.client = client ?? throw new ArgumentNullException(nameof(client));\n";
+    for (const auto& module : api)
+        out << '@' << identifier(module.first) << " = new MimirModule_" << identifier(module.first) << "(client);\n";
+    out << "Results = new MimirGlobalResults(client); }\n";
+    for (const auto* name : {"log", "read_json", "write_json"})
+        out << "public dynamic " << name << "(params object[] args) => client.Invoke(\"" << name << "\", args);\n";
+    out << "}\npublic sealed class MimirGlobalResults { private readonly MimirClient client;\n"
+        << "internal MimirGlobalResults(MimirClient client) { this.client = client; }\n";
+    for (const auto* name : {"log", "read_json", "write_json"})
+        out << "public object[] " << name << "(params object[] args) => client.InvokeResults(\"" << name << "\", args);\n";
+    out << "}\n";
+    for (const auto& module : api) {
+        const auto suffix = identifier(module.first);
+        const bool collision = std::find(module.second.begin(), module.second.end(), "Results") != module.second.end();
+        const auto results = collision ? "LuaResults" : "Results";
+        out << "public sealed class MimirModule_" << suffix << " { private readonly MimirClient client;\n"
+            << "public MimirResults_" << suffix << ' ' << results << " { get; }\n"
+            << "internal MimirModule_" << suffix << "(MimirClient client) { this.client = client; "
+            << results << " = new MimirResults_" << suffix << "(client); }\n";
+        for (const auto& name : module.second)
+            out << "public dynamic @" << identifier(name) << "(params object[] args) => client.Invoke("
+                << json(module.first + "." + name).dump() << ", args);\n";
+        out << "}\npublic sealed class MimirResults_" << suffix << " { private readonly MimirClient client;\n"
+            << "internal MimirResults_" << suffix << "(MimirClient client) { this.client = client; }\n";
+        for (const auto& name : module.second)
+            out << "public object[] @" << identifier(name) << "(params object[] args) => client.InvokeResults("
+                << json(module.first + "." + name).dump() << ", args);\n";
+        out << "}\n";
+    }
+    return out.str();
+}
+std::string program(const std::string& source, const json& globals) {
     // Keep initial using directives before the injected top-level variables.
     std::istringstream input(source);
     std::ostringstream directives, body;
@@ -66,13 +125,24 @@ std::string program(const std::string& source) {
     std::ostringstream out;
     out << "using System;\nusing System.Dynamic;\nusing System.IO;\nusing System.Text.Json;\nusing System.Collections.Generic;\n" << directives.str();
     out << "using var __mimir = new MimirClient();\n";
-    for (const char* name : {"Mimir", "arg", "CONF", "CONF_PATH", "CONF_DIR", "ROOTWORK", "log", "read_json", "write_json"})
-        out << "dynamic " << name << " = __mimir.Globals[\"" << name << "\"];\n";
-    for (const char* name : {"Model", "Architectures", "Serialization", "Tokenizer", "Dataset", "Database", "Memory", "MemoryGuard", "Allocator", "Htop", "Viz", "Layers"})
-        out << "dynamic " << name << " = Mimir." << name << ";\n";
-    for (const auto& alias : {std::pair<const char*, const char*>{"model", "Model"}, {"architectures", "Architectures"}, {"tokenizer", "Tokenizer"}, {"dataset", "Dataset"}, {"htop", "Htop"}, {"viz", "Viz"}})
-        out << "dynamic " << alias.first << " = " << alias.second << ";\n";
-    out << body.str() << '\n' << kMimirCSharpClient;
+    std::set<std::string> declared;
+    const std::regex identifier("[A-Za-z_][A-Za-z_0-9]*");
+    for (const auto& entry : globals.items()) {
+        if (!std::regex_match(entry.key(), identifier)) continue;
+        out << "dynamic @" << entry.key() << " = __mimir.Globals[" << json(entry.key()).dump() << "];\n";
+        declared.insert(entry.key());
+    }
+    // Namespace exports follow the live Lua registry, so IO, future modules and
+    // newly added adapters are usable without maintaining another API list.
+    for (const auto& entry : globals.at("Mimir").items()) {
+        if (!std::regex_match(entry.key(), identifier) || !declared.insert(entry.key()).second) continue;
+        out << "dynamic @" << entry.key() << " = ((MimirObject)__mimir.Globals[\"Mimir\"])[" << json(entry.key()).dump() << "];\n";
+    }
+    for (const auto& alias : {std::pair<const char*, const char*>{"model", "Model"}, {"architectures", "Architectures"}, {"tokenizer", "Tokenizer"}, {"dataset", "Dataset"}, {"htop", "Htop"}, {"viz", "Viz"}}) {
+        if (declared.insert(alias.first).second)
+            out << "dynamic @" << alias.first << " = ((MimirObject)__mimir.Globals[\"Mimir\"])[\"" << alias.second << "\"];\n";
+    }
+    out << body.str() << '\n' << kMimirCSharpClient << '\n' << facade(globals);
     return out.str();
 }
 }
@@ -95,7 +165,7 @@ bool CSharpScripting::runScript(const std::string& code, const std::string& sour
     try {
         NativeBridge::TemporaryDirectory temporary;
         return NativeBridge::execute(*native_, context, scriptPath(), scriptArgs(), context.currentConfig,
-            conf_path_, conf_dir_, [&](const json&) {
+            conf_path_, conf_dir_, [&](const json& globals) {
                 const auto sdks = (temporary.path / "sdks.txt").string();
                 if (!run({"dotnet", "--list-sdks"}, temporary.path.string(), sdks))
                     throw std::runtime_error(".NET SDK 8 or newer is required for the C# bridge");
@@ -107,7 +177,7 @@ bool CSharpScripting::runScript(const std::string& code, const std::string& sour
                     int candidate = 0; if (version >> candidate) major = std::max(major, candidate);
                 }
                 if (major < 8) throw std::runtime_error(".NET SDK 8 or newer is required for the C# bridge");
-                temporary.write("Program.cs", program(code));
+                temporary.write("Program.cs", program(code, globals));
                 const std::string project = "<Project Sdk=\"Microsoft.NET.Sdk\"><PropertyGroup><OutputType>Exe</OutputType><TargetFramework>net" +
                     std::to_string(major) + ".0</TargetFramework><ImplicitUsings>disable</ImplicitUsings><Nullable>disable</Nullable>" +
                     "<EnableDefaultCompileItems>false</EnableDefaultCompileItems><UseAppHost>false</UseAppHost><NuGetAudit>false</NuGetAudit>" +

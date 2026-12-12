@@ -242,6 +242,7 @@ vgcore.*
 /.mimir/ide/
 /Mimir.sublime-project
 /.clangd
+/ide/csharp/obj/
 
 # Local-only evolution example
 /examples/evolution/

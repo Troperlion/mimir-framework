@@ -143,7 +143,8 @@ def configure(root,build,targets):
         ET.indent(tree,space='  ');owned(name,ET.tostring(tree,encoding='unicode')+'\n')
     def component(name):
         return ET.Element('component',{'name':name})
-    required=['ide/lua/mimir-api.lua','ide/javascript/mimir.d.ts','ide/rust/Cargo.toml']
+    required=['ide/lua/mimir-api.lua','ide/javascript/mimir.d.ts','ide/rust/Cargo.toml',
+              'ide/csharp/Mimir.csproj','ide/csharp/MimirApi.g.cs','ide/rest/openapi.json','ide/rest/mimir.http']
     for file in required:
         if not (root/file).is_file():raise ValueError('Helper IDE manquant : '+file)
     lua={'runtime.version':'Lua 5.3','workspace.library':['ide/lua'],'workspace.checkThirdParty':False}
@@ -204,7 +205,7 @@ def configure(root,build,targets):
     for file,text in pending.items():
         if not file.exists() or file.read_text()!=text:atomic(file,text);print('[IDE] '+relative(file))
     for note in notes:print('[IDE] '+note)
-    print('[IDE] Éditeurs : '+', '.join(targets)+' ; stubs Lua/JS/Rust reliés ; aucune installation globale.')
+    print('[IDE] Éditeurs : '+', '.join(targets)+' ; stubs Lua/JS/Rust/C#/REST disponibles ; aucune installation globale.')
 
 def main():
     parser=argparse.ArgumentParser(description=__doc__)

@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework Condition="'$(MimirTargetFramework)' != ''">$(MimirTargetFramework)</TargetFramework>
+    <TargetFramework Condition="'$(MimirTargetFramework)' == ''">net$([System.Text.RegularExpressions.Regex]::Match('$(NETCoreSdkVersion)', '^\d+')).0</TargetFramework>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <Nullable>disable</Nullable>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+    <NuGetAudit>false</NuGetAudit>
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+    <NoWarn>$(NoWarn);1591</NoWarn>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="MimirClient.cs" />
+    <Compile Include="MimirApi.g.cs" />
+  </ItemGroup>
+</Project>

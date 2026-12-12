@@ -2,6 +2,9 @@
 #include "FrameworkLog.hpp"
 #include "Models/Registry/ModelArchitectures.hpp"
 #include "scriptings/Lua/luaScripting/LuaScripting.hpp"
+#ifdef MIMIR_ENABLE_SCRIPTING_REST
+#include "scriptings/REST/RestScripting.hpp"
+#endif
 #ifdef MIMIR_ENABLE_SCRIPTING_RUST
 #include "scriptings/Rust/rustScripting/RustScripting.hpp"
 #endif
@@ -36,8 +39,10 @@
 #include <cctype>
 #include <iomanip>
 #include <cstdlib>
+#include <cstdio>
 #include <cerrno>
 #include <climits>
+#include <limits>
 #include <sstream>
 #include <array>
 #include <mutex>
@@ -450,6 +455,10 @@ void printUsage(const char *prog)
     std::cout << "\nOptions:\n";
     std::cout << "  --version, -v           Afficher la version et quitter\n";
     std::cout << "  --lua <script.lua>       Exécuter un script Lua\n";
+#ifdef MIMIR_ENABLE_SCRIPTING_REST
+    std::cout << "  --rest <port>            Servir l'API native sur 127.0.0.1 (0 = port libre)\n";
+    std::cout << "  --rest-max-request-bytes <N>  Taille maximale d'une requête (défaut 67108864)\n";
+#endif
 #ifdef MIMIR_ENABLE_SCRIPTING_JS
     std::cout << "  --js <script.js>         Exécuter un script JavaScript (Node.js)\n";
 #endif
@@ -487,10 +496,49 @@ void printUsage(const char *prog)
     std::cout << "  " << prog << " --config config.json --override optimizer=\"adamw\" --override weight_decay=0.01\n";
 }
 
+#ifdef MIMIR_ENABLE_SCRIPTING_REST
+static size_t restInteger(const std::string& value, size_t maximum, const char* name) {
+    if (value.empty() || !std::all_of(value.begin(), value.end(), [](unsigned char ch) { return ch >= '0' && ch <= '9'; }))
+        throw std::invalid_argument(std::string(name) + " must be a nonnegative decimal integer");
+    const auto number = std::stoull(value);
+    if (number > maximum) throw std::invalid_argument(std::string(name) + " exceeds its allowed range");
+    return static_cast<size_t>(number);
+}
+static int serveRest(const json& conf, const std::string& path, const std::string& directory, RestOptions options) {
+    if (const char* token = std::getenv("MIMIR_REST_TOKEN")) options.token = token;
+    options.on_ready = [](const json& information) {
+        // The bearer token belongs on the launching terminal, outside log tees.
+        const auto line = std::string("MIMIR_REST_READY ") + information.dump() + "\n";
+        std::fwrite(line.data(), 1, line.size(), stdout);
+        std::fflush(stdout);
+    };
+    RestScripting rest;
+    rest.setArgs("rest", {});
+    rest.setSystemConfig(conf, path, directory);
+    return rest.serve(options) ? 0 : 1;
+}
+#endif
+
 int main(int argc, char **argv)
 {
     FrameworkLogTee framework_log;
     FrameworkExitSummary exit_summary;
+    struct ScriptingCleanup {
+        ~ScriptingCleanup() {
+            // Release model buffers while allocators and runtime services live,
+            // including when a foreign script fails or compilation is rejected.
+            LuaContext::getInstance().resetRuntimeState();
+#ifdef MIMIR_ENABLE_SCRIPTING_JS
+            JSContext::getInstance().resetRuntimeState();
+#endif
+#ifdef MIMIR_ENABLE_SCRIPTING_RUST
+            RustContext::getInstance().resetRuntimeState();
+#endif
+#ifdef MIMIR_ENABLE_SCRIPTING_CSHARP
+            CSharpContext::getInstance().resetRuntimeState();
+#endif
+        }
+    } scripting_cleanup;
 
     for (int i = 1; i < argc; ++i) {
         const std::string opt = argv[i];
@@ -582,6 +630,49 @@ int main(int argc, char **argv)
             ctx.asyncMonitor->waitForVizClose();
         }
     };
+
+    for (int i = 1; i < argc; ++i) {
+        const std::string mode = argv[i];
+        if (mode == "--lua" || mode == "--js" || mode == "--rust" || mode == "--csharp") break;
+        if (mode != "--rest") continue;
+#ifndef MIMIR_ENABLE_SCRIPTING_REST
+        std::cerr << "Le bridge REST n'est pas compilé (ENABLE_SCRIPTING_REST=OFF)\n";
+        return 1;
+#else
+        try {
+            RestOptions options;
+            std::string config_file;
+            bool port_seen = false;
+            for (int j = 1; j < argc; ++j) {
+                const std::string option = argv[j];
+                if (option == "--help") { printUsage(argv[0]); return 0; }
+                if (j + 1 >= argc) throw std::invalid_argument("Missing value for " + option);
+                const std::string value = argv[++j];
+                if (option == "--rest" && !port_seen) {
+                    options.port = static_cast<uint16_t>(restInteger(value, 65535, "REST port"));
+                    port_seen = true;
+                } else if (option == "--rest-max-request-bytes") {
+                    options.max_request_bytes = restInteger(value, std::numeric_limits<size_t>::max(), "REST request size");
+                } else if (option == "--conf") config_file = value;
+                else throw std::invalid_argument("Unknown or repeated REST option: " + option);
+            }
+            json conf = json::object();
+            std::string path, directory;
+            if (!config_file.empty()) {
+                path = fs::absolute(config_file).string();
+                directory = fs::path(path).parent_path().string();
+                std::ifstream input(path);
+                if (!input) throw std::runtime_error("Cannot open REST configuration: " + path);
+                input >> conf;
+                if (!conf.is_object()) throw std::invalid_argument("REST configuration must be an object");
+            }
+            return serveRest(conf, path, directory, options);
+        } catch (const std::exception& error) {
+            std::cerr << "REST: " << error.what() << '\n';
+            return 1;
+        }
+#endif
+    }
 
     // Modes scripting directs: on passe tous les args après le script au runtime.
     for (int i = 1; i < argc; ++i) {
@@ -826,6 +917,37 @@ int main(int argc, char **argv)
             std::cerr << "▶️  Tâche: " << run_task;
             if (!task_desc.empty()) std::cerr << " — " << task_desc;
             std::cerr << "\n";
+        }
+
+        const json* rest_conf = nullptr;
+        if (task_conf->contains("rest") && (*task_conf)["rest"].is_object()) rest_conf = &(*task_conf)["rest"];
+        else if (task_conf->contains("run") && (*task_conf)["run"].is_object() &&
+                 (*task_conf)["run"].contains("rest") && (*task_conf)["run"]["rest"].is_object())
+            rest_conf = &(*task_conf)["run"]["rest"];
+        if (rest_conf) {
+#ifdef MIMIR_ENABLE_SCRIPTING_REST
+            try {
+                RestOptions options;
+                if (rest_conf->contains("port")) {
+                    const auto& value = rest_conf->at("port");
+                    if (!value.is_number_integer()) throw std::invalid_argument("rest.port must be an integer");
+                    options.port = static_cast<uint16_t>(restInteger(value.dump(), 65535, "rest.port"));
+                }
+                if (rest_conf->contains("max_request_bytes")) {
+                    const auto& value = rest_conf->at("max_request_bytes");
+                    if (!value.is_number_integer()) throw std::invalid_argument("rest.max_request_bytes must be an integer");
+                    options.max_request_bytes = restInteger(value.dump(), std::numeric_limits<size_t>::max(), "rest.max_request_bytes");
+                }
+                const auto path = fs::absolute(conf_path);
+                return serveRest(conf, path.string(), path.parent_path().string(), options);
+            } catch (const std::exception& error) {
+                std::cerr << "REST: " << error.what() << '\n';
+                return 1;
+            }
+#else
+            std::cerr << "Le bridge REST n'est pas compilé (ENABLE_SCRIPTING_REST=OFF)\n";
+            return 1;
+#endif
         }
 
 #ifdef MIMIR_ENABLE_SCRIPTING_JS
