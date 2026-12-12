@@ -1,5 +1,7 @@
 # Mímir en firmware autonome
 
+> **Documentation des extensions locales.** Le socle firmware CPU/Lua est déjà versionné. Le questionnaire matériel, les consoles TUI/Lua et framebuffer Mímir, les fournisseurs GPU/réseau statiques et le déploiement externe décrits ici sont implémentés localement ; leurs nouvelles sources ne sont pas intégrées par cette publication documentaire.
+
 Cette cible construit **le véritable exécutable Mímir** (`src/main.cpp`), avec
 le registre natif des modèles, Lua, le calcul CPU, autograd, les optimiseurs et
 les sérialiseurs. Elle ne contient pas de noyau Linux. Un runtime embarqué
@@ -63,6 +65,122 @@ Le chemin de configuration `--target ...` construit les firmwares en mode
 `--build-only`. La forme historique `--firmware ARCH` reste disponible avec
 les options du constructeur ci-dessous : elle lance QEMU si `--build-only`
 n'est pas fourni.
+
+## Questionnaire de la machine cible
+
+Après le choix bare metal, `./config.sh` pose les questions matérielles via
+`whiptail` (menus et champs de saisie), ou dans le terminal texte si cet outil
+est absent. Cela fonctionne aussi avec `./config.sh --target uefi` ou la forme
+historique `./config.sh --firmware x86_64`. `--non-interactive` désactive le
+questionnaire et toute écriture physique.
+
+Les réponses concernent **la machine de destination**, sans détection automatique
+du matériel de l'hôte :
+
+- programme Mímir et son exemple Lua, Arcade PC, ou les deux (images séparées) ;
+- RAM disponible et calcul CPU SIMD portable ou scalaire ;
+- console série interactive, TUI de démarrage, ou GUI framebuffer PC pour Mímir et Arcade ;
+- stockage ATA/IDE PC, virtio des cartes `virt`, SD des Pi 3/4, ou RAM seule ;
+- entrées PC PS/2, protocoles USB HID UEFI, automatiques, ou désactivées ;
+- GPU présent et archives statiques Vulkan/OpenCL/CUDA/ROCm fournies par le développeur ;
+- matériel réseau, pilote e1000 intégré ou archives réseau statiques du développeur ;
+- champ facultatif du périphérique externe, vide par défaut.
+
+Les choix SIMD, interface, pilotes d'entrée, réseau et persistance sont appliqués
+au build. La RAM configure QEMU et reste un inventaire de la cible : elle ne
+redimensionne pas les arènes statiques du BSP. Le profil résolu est conservé
+sous `hardware.json`, à côté du manifeste. En mode « les deux », l'image
+Arcade est sous `arcade/` ; le périphérique externe reçoit l'image Mímir.
+La TUI affiche un menu avant de lancer le vrai programme : exécution, édition
+de la commande, informations matérielles, console Lua native ou arrêt. Le
+terminal graphique de Mímir utilise ce menu et les sorties console sur le
+framebuffer 24/32 bits du chargeur, avec clavier PS/2 ou HID UEFI.
+`l` lance `/firmware/console.lua`, qui exécute du Lua et les véritables API
+`Mimir` ; `:smoke` entraîne et sauvegarde le modèle natif de validation.
+
+Les pilotes GPU sont des **archives statiques fournies par le développeur**,
+compilées pour la cible avec les mêmes en-têtes et ABI C++ que Mímir. Le menu
+collecte les chemins `.a`, vérifie les objets ELF, leur architecture, les
+symboles factories et enregistre leurs SHA256. Le pont appelle réellement le
+runtime fourni et l'intègre au routeur de calcul du framework. Un backend
+n'est disponible que si son initialisation réussit. Aucune bibliothèque GPU
+de l'hôte n'est sélectionnée automatiquement.
+
+Le contrat et les services PCI du BSP sont décrits dans
+`StaticDrivers.hpp` (`src/runtimes/baremetal/StaticDrivers.hpp`, source locale non publiée) et
+[la documentation des fournisseurs](../src/runtimes/baremetal/README.md).
+Une archive SDK OS arbitraire ne suffit pas : le développeur doit fournir le
+runtime `AbstractRuntime` et les services matériels requis, sans dépendance
+Linux implicite. Les opérations non prises en charge conservent le repli normal
+sur les autres runtimes. Le GPU physique reste à valider avec le fournisseur.
+
+Le pilote réseau intégré PC couvre Intel e1000 `8086:100e`, ARP/IPv4, ICMP et une
+console UDP/7777. L'activation est explicite et l'adresse IPv4 est configurable.
+Il n'implémente pas TCP, DHCP, Wi-Fi ou SSH. Une bibliothèque réseau alternative
+peut être fournie via `network_driver=static` et `network_libraries`, avec les
+cinq symboles C de `net.hpp` (`firmware/runtime/net.hpp`, source locale non publiée). Elle remplace le pilote intégré
+au lien du noyau ; sa propre pile et ses dépendances doivent être freestanding.
+La console UDP intégrée n'est pas authentifiée : réseau de confiance isolé.
+Voir [NETWORK.md](NETWORK.md) pour le protocole et le client.
+
+Exemple de profil PC (les archives sont à fournir réellement) :
+
+```json
+{
+  "interface": "gui",
+  "gpu": "amd",
+  "gpu_apis": ["vulkan"],
+  "gpu_libraries": {"vulkan": ["/absolute/libmimir-gpu.a"]},
+  "network": "ethernet",
+  "network_driver": "e1000",
+  "network_ip": "10.0.2.15"
+}
+```
+
+Un profil peut être créé séparément, relu et réutilisé :
+
+```sh
+python3 firmware/configure.py --arch x86_64 --board pc --firmware uefi \
+  --output /tmp/mimir-machine.json
+./config.sh --target uefi --arch x86_64 \
+  --hardware-profile /tmp/mimir-machine.json --non-interactive
+```
+
+## Écriture optionnelle sur un support externe
+
+Laisser le champ du périphérique vide conserve uniquement les fichiers du
+build. Pour un PC BIOS/UEFI, un chemin absolu peut être saisi, par exemple
+`/dev/disk/by-id/usb-…`. Le constructeur termine les images, affiche l'image
+et le disque, vérifie capacité, caractère externe, absence de montage, swap
+et volume actif, puis demande de **ressaisir exactement le chemin**. Entrée
+vide ignore l'écriture. L'étape requiert les droits d'accès au périphérique ;
+aucune élévation de privilèges n'est automatique. Le contenu existant est
+remplacé sur la région occupée par l'image. Une relecture SHA256 vérifie les
+256 Mio écrits.
+
+Le BIOS utilise son image disque complète. Pour UEFI, une image
+`mimir-uefi.img` est préparée avec une partition FAT32 et
+`EFI/BOOT/BOOTX64.EFI` ; `dosfstools` et `mtools` sont alors nécessaires.
+Un fichier `.EFI` seul n'est jamais copié comme image disque brute.
+La génération UEFI préserve la région de checkpoints à partir de 64 Mio.
+
+```sh
+# Validation seule, sans écriture (image déjà construite).
+python3 firmware/deploy.py --image build-firmware/x86_64/mimir-bios.bin \
+  --device /dev/disk/by-id/usb-… --check
+
+# Le mode non interactif prépare/vérifie mais n'écrit jamais le disque.
+./config.sh --target bios --arch x86_64 --write-device /dev/disk/by-id/usb-… \
+  --non-interactive
+```
+
+Le démarrage USB dépend du firmware de la machine ; le runtime n'a pas de
+pilote de stockage USB, NVMe ou AHCI. Un support USB bootable ne garantit donc
+pas des checkpoints persistants sur ce même support. Sélectionner RAM seule
+si aucun contrôleur pris en charge n'est présent. Les sorties ARM/RISC-V/Pi
+ne constituent pas une image disque complète : l'écriture brute y est refusée,
+et les fichiers de démarrage doivent être intégrés au support selon le BSP.
+Aucun matériel physique n'est déclaré validé par ces contrôles.
 
 ## Construire
 
@@ -134,9 +252,17 @@ Pour lancer un autre script ou la CLI :
 initiale ; il est répétable. Le constructeur ne parcourt pas automatiquement
 les datasets. Ajouter aussi les modules et données dont le script dépend.
 Le chemin de travail de l'application est `/`, son HOME est `/mimir` et ses
-fichiers temporaires sont sous `/tmp`. Les backends GPU, OpenMP, MPI, les
-interfaces de bureau et les processus de scripting externes sont désactivés.
-La cible reste mono-thread et ne fournit pas de pile réseau.
+fichiers temporaires sont sous `/tmp`. Les SDK GPU de l’hôte, OpenMP, MPI, les interfaces de bureau OS et les
+processus de scripting externes sont désactivés. Les runtimes GPU fournis
+statiquement, le terminal framebuffer et la console réseau sont des options
+du profil. La cible reste mono-thread, avec des pilotes interrogés par polling.
+
+Sur PC x86_64, le programme statique est lié à partir de 32 Mio. Le runtime
+partagé avec [Arcade](../examples/arcade/baremetal/README.md) réserve ses arènes
+et déplace les modules avant de lancer le programme, afin de préserver les pages
+du firmware. En UEFI, les services de démarrage restent actifs et les appels
+restaurent le contexte processeur du firmware ; ils fournissent notamment les
+entrées USB. Le BIOS conserve sa prise en charge directe des périphériques.
 
 ## Plateformes, formats et validation
 
@@ -186,7 +312,7 @@ Le sous-dossier `boot/` contient le noyau brut et un `config.txt` explicite
 (`arm_64bit=1`, adresse `0x80000`, UART, `gpu_mem=16`). Ces fichiers sont à
 intégrer à une partition de démarrage contenant déjà les fichiers de firmware
 Raspberry Pi appropriés. Le constructeur ne fournit pas une carte SD complète
-avec les firmwares VideoCore, et ne flashe aucun périphérique.
+avec les firmwares VideoCore, et ne produit pas une image SD complète à flasher.
 
 Les sauvegardes utilisent une région réservée à partir du LBA 131072, avec un
 marqueur d'initialisation au LBA 131071 et deux générations contrôlées. Les
@@ -212,6 +338,34 @@ adapter ces services et les adresses de lien à son matériel. Les BSP PC,
 `virt` et Raspberry Pi montrent des implémentations effectives de cette interface.
 
 ## Vérification
+
+Questionnaire, options de build et déploiement (aucune écriture physique) :
+
+```sh
+python3 -m unittest firmware/tests/test_hardware.py firmware/tests/test_configure.py \
+  firmware/tests/test_build_hardware.py firmware/tests/test_disk_profile.py \
+  firmware/tests/test_deploy.py firmware/tests/test_image.py firmware/tests/test_deployment_flow.py \
+  scripts/tests/test_config_build_target.py firmware/tests/test_driver_archives.py \
+  firmware/tests/test_console.py firmware/tests/test_pci.py firmware/tests/test_network.py
+```
+
+Validation séparée du lien des fournisseurs et du pilote Ethernet réel :
+
+```sh
+python3 firmware/tests/test_static_drivers.py
+python3 firmware/tests/test_network_driver.py
+# Image interactive déjà construite : vrai Mímir/Lua, menu puis :smoke.
+python3 firmware/tests/test_interactive_firmware.py \
+  --manifest build-firmware/x86_64/manifest.json --firmware both
+```
+
+Le test de fournisseur vérifie le contrat et le routage avec un fournisseur de
+test explicitement simulé, sans revendiquer du calcul GPU matériel. Le test
+Ethernet utilise le pilote e1000 réel de QEMU et une socket Unix privée ; si la
+sandbox interdit cette IPC, il est marqué ignoré. Aucun réseau physique n'est
+requis.
+
+Validation des plateformes et de la reprise sous QEMU :
 
 ```sh
 python3 firmware/tests/test_mimir_firmware.py

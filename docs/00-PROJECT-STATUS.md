@@ -2,7 +2,7 @@
 
 Cette page présente les capacités du checkout Mímir 3.7.0 et leurs limites.
 Révision : **2026-12-12** ; les évolutions après la version publiée sont
-regroupées dans le [CHANGELOG](../CHANGELOG.md#non-publié).
+regroupées dans le [CHANGELOG](https://github.com/brit45/mimir-framework/blob/develop/CHANGELOG.md#non-publié).
 Les évolutions de scripting, d’import et de documentation sont reliées à leurs
 références actuelles. Les mentions de tests matériels concernent les contrôles
 ciblés cités, sans revalidation implicite de tous les backends.
@@ -175,14 +175,38 @@ du transport ne revalident pas chaque fenêtre graphique ou kernel GPU.
 
 ## Compilation native et firmware
 
+> **État de publication :** les extensions décrites ci-dessous (questionnaire matériel, TUI/Lua, framebuffer Mímir, fournisseurs GPU statiques et console réseau) sont implémentées et testées dans le checkout local. Ce commit publie leur documentation ; leur code reste à intégrer sur `develop`.
+
 `config.sh` propose un tableau architecture/destination : programme pour l'OS,
 PC x86_64 BIOS/UEFI, ARM64 ou RISC-V autonome, et profils Raspberry Pi.
-Le [guide firmware](../firmware/README.md) distingue les formats produits,
-les plateformes QEMU, les dépendances et la persistance du stockage.
-Les firmwares exécutent le cœur C++/Lua avec calcul CPU ; ils n'embarquent pas
-les processus Node/.NET/rustc ni les interfaces de bureau.
-Les tests QEMU documentés ne prouvent aucun démarrage physique. Le Pi 5 reste
-en compilation seule et aucun port générique Huawei/Samsung n'est livré.
+Le [guide bare metal](01-Getting-Started/08-Baremetal.md) détaille le
+questionnaire matériel, `hardware.json` et les options de déploiement ; le
+[guide firmware](https://github.com/brit45/mimir-framework/blob/develop/firmware/README.md) conserve les formats et la matrice BSP.
+
+Les firmwares exécutent le vrai cœur C++/Lua avec calcul CPU, console série
+interactive et menu TUI. Sur PC, Mímir dispose aussi d'un terminal framebuffer
+logiciel ; Arcade conserve son interface graphique propre. Les processus
+Node/.NET/rustc et les interfaces de bureau OS ne sont pas embarqués.
+
+Les runtimes GPU sont fournis par le développeur sous forme d'archives `.a`
+compatibles avec le contrat `AbstractRuntime`. Architecture ELF, symboles et
+SHA256 sont contrôlés, puis les fournisseurs sont liés au cœur statique et
+intégrés au routeur. Leur disponibilité dépend d'une initialisation réelle ;
+les SDK GPU de l'OS hôte ne sont pas activés automatiquement.
+
+Le réseau propose e1000 PC (`8086:100e`, ARP/IPv4/ICMP/console UDP) ou des
+archives statiques réseau du développeur pour le BSP ciblé. Le pilote intégré
+n'a pas de TCP, DHCP, Wi-Fi ou SSH ; la console UDP sans authentification est
+réservée à un réseau isolé. L'écriture externe PC BIOS/UEFI est facultative,
+contrôlée après compilation et confirmée par le chemin exact. Le mode
+`--non-interactive` n'effectue aucune écriture physique.
+
+La validation du 12 décembre 2026 comprend un vrai Mímir sous QEMU BIOS/UEFI
+(menu, Lua, entraînement, gradients, AdamW et checkpoint), le terminal
+framebuffer et le pilote e1000 sur réseau émulé isolé. Les tests de fournisseurs
+statiques prouvent le contrat, les API `Model` et le routage avec un fournisseur
+de test simulé. Ils ne valident aucun GPU physique. Le Pi 5 reste en compilation
+seule et aucun port générique Huawei/Samsung n'est livré.
 
 ## Données, entraînement et checkpoints
 

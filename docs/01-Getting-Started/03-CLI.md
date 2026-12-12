@@ -11,6 +11,7 @@ Comprendre les modes de scripting, REST et --conf.
 ## Sur cette page
 
 - [Diagrammes d'explication](#diagrammes-dexplication)
+- [Configuration et console bare metal](#configuration-et-console-bare-metal)
 - [Usage](#usage)
 - [Exemples d'utilisation](#exemples-dutilisation)
 - [Variables injectées par --conf](#variables-injectées-par---conf)
@@ -26,6 +27,27 @@ Comprendre les modes de scripting, REST et --conf.
 
 
 Le binaire principal est `bin/mimir`.
+
+## Configuration et console bare metal
+
+> **Statut :** cette console appartient à l’implémentation locale non encore publiée ; ce commit diffuse sa documentation uniquement.
+
+Les options `--target`, `--arch`, `--hardware-profile` et `--write-device`
+appartiennent à `./config.sh`, avant la compilation. Elles ne sont pas des
+options du binaire `mimir`. Exemple avec un profil préalablement préparé :
+
+```sh
+./config.sh --target uefi --arch x86_64 \
+  --hardware-profile machine.json --non-interactive
+```
+
+Une fois démarrée, l'image Mímir conserve la CLI/Lua native. Les interfaces
+`tui` et `gui` du profil ouvrent le menu interactif Mímir ; `gui` utilise un
+terminal framebuffer PC. Le choix `l` lance `/firmware/console.lua`, qui
+exécute les API `Mimir` : `=expression` affiche une valeur, `:smoke` entraîne
+le modèle natif de validation, et `:exit` termine le programme.
+La GUI Arcade appartient à une image distincte. Le [guide bare metal](08-Baremetal.md)
+présente les profils, les commandes d'exécution et le client UDP optionnel.
 
 ## Usage
 

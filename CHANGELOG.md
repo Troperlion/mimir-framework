@@ -7,6 +7,27 @@ et ce projet adhère au [Semantic Versioning](https://semver.org/lang/fr/).
 
 ## [Non publié]
 
+### Bare metal : profils, consoles et fournisseurs statiques
+
+> Cette section décrit l’implémentation bare metal locale et ses validations ; cette publication contient uniquement la documentation, pas les nouvelles sources.
+
+- Questionnaire matériel dans `config.sh`, profil `hardware.json`, choix CPU,
+  interfaces, pilotes et chemin facultatif du périphérique externe.
+- Console série interactive, menu TUI et console Lua du vrai Mímir ; terminal
+  framebuffer logiciel sur PC, avec entrées PS/2 ou HID UEFI.
+- Archives GPU statiques du développeur vérifiées par architecture ELF,
+  symboles et SHA256 ; factories `AbstractRuntime`, disponibilité `Model` et
+  routage natif, sans activation automatique des SDK GPU de l'hôte.
+- Pilote e1000 PC avec ARP, IPv4, ICMP et console UDP ; possibilité de fournir
+  des archives réseau freestanding pour la cible. Aucun TCP/DHCP/Wi-Fi/SSH
+  dans le pilote intégré ; console UDP réservée à un réseau isolé.
+- Écriture externe PC BIOS/UEFI facultative après compilation, confirmation
+  exacte du chemin et relecture SHA256 ; aucune écriture en configuration
+  non interactive. Les sorties BSP ARM/RISC-V/Pi restent des fichiers à intégrer.
+- Validation QEMU BIOS/UEFI avec menu, Lua, entraînement, gradients, AdamW et
+  checkpoint ; lien et routage des fournisseurs testés avec une implémentation
+  simulée, sans validation GPU physique. Voir le [guide bare metal](docs/01-Getting-Started/08-Baremetal.md).
+
 ### Correction de la licence
 
 - Remplacement du texte personnalisé de `LICENSE` par le texte intégral

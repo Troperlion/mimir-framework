@@ -31,6 +31,7 @@ Guide utilisateur associé : [docs/05-Advanced/05-GPU-Acceleration.md](../05-Adv
 
 - [1) Interface commune (AbstractRuntime)](#1-interface-commune-abstractruntime)
 - [2) RuntimeConfig — paramètres et parsing](#2-runtimeconfig--paramètres-et-parsing)
+- [Fournisseurs GPU statiques bare metal](#fournisseurs-gpu-statiques-bare-metal)
 - [3) CudaRuntime — implémentation](#3-cudaruntime--implémentation)
 - [4) Fast-paths détaillés](#4-fast-paths-détaillés)
 - [5) ROCm Runtime — différences avec CUDA](#5-rocm-runtime--différences-avec-cuda)
@@ -374,7 +375,7 @@ et des tests correspondants ; son exécution sur GPU NVIDIA reste à valider.
 Ces résultats prouvent la conformité et le routage, sans mesure de performance.
 
 Voir aussi [le contrat NMS](../03-API-Reference/01-Layers.md#contrat-de-nms)
-et [les sources portables](../../src/runtimes/portable/README.md).
+et [les sources portables](https://github.com/brit45/mimir-framework/blob/develop/src/runtimes/portable/README.md).
 
 ## Opérations Primer et séquences causales
 
@@ -535,3 +536,32 @@ indisponible donne le code de skip `77` ; ce résultat ne vaut pas validation
 matérielle. Les tests `RuntimeTest.GpuFusionPacking`,
 `PlannerTest.FusionCalibration` et `PlannerTest.ExecutionPolicy` couvrent les
 budgets, les décisions, l’isolation, l’invalidation et les choix CPU.
+
+## Fournisseurs GPU statiques bare metal
+
+> **Statut :** le pont de fournisseurs statiques de cette section est une implémentation locale non encore publiée. Les backends OS décrits ailleurs dans cette page sont indépendants.
+
+Les images autonomes peuvent lier des runtimes matériels fournis par le
+développeur, sans activer les branches des SDK GPU de l'OS. Chaque API choisie
+utilise `MIMIR_BAREMETAL_DRIVER_<API>_LIBRARIES` pour ses archives absolues `.a`,
+liées uniquement à `mimir_core_static`.
+
+Le [contrat des fournisseurs](https://github.com/brit45/mimir-framework/blob/develop/src/runtimes/baremetal/README.md) expose
+une factory à liaison C par API, `mimir_baremetal_<api>_runtime_v1`, retournant
+un `AbstractRuntime*` appartenant au fournisseur. La même architecture, le même
+checkout et une ABI C++17 compatible sont requis. Une archive SDK OS arbitraire
+ne fournit pas à elle seule les services matériels du BSP.
+
+Le pont initialise le runtime et l'intègre aux emplacements GPU vides du
+`RuntimeRouter`. Les méthodes `Model::initialize*ComputeEngine` et
+`Model::has*Compute` reflètent l'état réel du fournisseur. Les capacités et
+opérations proviennent de son implémentation ; une factory absente provoque
+une erreur de liaison, tandis qu'une initialisation échouée conserve le repli
+normal. Les variables `MIMIR_DISABLE_<API>` restent applicables.
+
+Le [guide utilisateur bare metal](../01-Getting-Started/08-Baremetal.md)
+décrit la saisie des archives, les vérifications ELF/symboles/SHA256 et les
+limites des services PCI du BSP PC. Le test
+`firmware/tests/test_static_drivers.py` exerce liaison, `Model` et dispatch
+avec un fournisseur de test explicitement simulé ; il ne valide aucun GPU
+physique ni aucune bibliothèque matérielle du développeur.

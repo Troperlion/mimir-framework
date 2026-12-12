@@ -16,6 +16,13 @@
 Version engine : **3.7.0**
 Révision documentation : **2026-12-12**
 
+> **Publication documentaire :** le guide décrit les extensions bare metal du checkout local. Leurs sources ne sont pas incluses dans cette publication sur `develop`.
+
+Le [guide bare metal](docs/01-Getting-Started/08-Baremetal.md) décrit le
+questionnaire de la machine cible, les consoles TUI/Lua et framebuffer, les
+pilotes GPU/réseau statiques fournis par le développeur et l'écriture externe
+optionnelle des images PC BIOS/UEFI.
+
 Consultez d'abord l'[état réel du projet](./docs/00-PROJECT-STATUS.md) : cette
 page distingue les chemins stables, partiels, expérimentaux, placeholders et
 matériels testés dans le checkout courant.

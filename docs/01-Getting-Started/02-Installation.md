@@ -102,7 +102,7 @@ texte numéroté. `--print-targets` affiche les choix sans lancer la configurati
 
 BIOS/UEFI concernent ici le PC x86_64. Les profils ARM et RISC-V utilisent un
 format de démarrage propre à leur carte. Les
-[formats de firmware et la matrice de validation](../../firmware/README.md)
+[formats de firmware et la matrice de validation](https://github.com/brit45/mimir-framework/blob/develop/firmware/README.md)
 détaillent les sorties et les limites : Pi 5 compilé seulement, anciens Pi
 32 bits/Pico non portés, et téléphone nécessitant une référence précise.
 
@@ -155,7 +155,23 @@ cmake --build build-native-aarch64 --parallel 2
 ```
 
 Les détails des SDK et du cache de sources Lua/SQLite sont dans le
-[guide de compilation des cibles](../../firmware/README.md).
+[guide de compilation des cibles](https://github.com/brit45/mimir-framework/blob/develop/firmware/README.md).
+
+### Profil matériel bare metal et déploiement
+
+> **Extensions locales non publiées :** les nouvelles options et interfaces de cette section nécessitent le checkout qui contient leur implémentation. Elles ne sont pas encore distribuées par le code de `develop` dans cette publication documentaire.
+
+En cible bare metal, le questionnaire demande les programmes, la RAM, le SIMD,
+les interfaces, le stockage, les entrées, les archives GPU/réseau du développeur
+et un périphérique externe facultatif. Les réponses sont conservées dans
+`hardware.json` et peuvent être réutilisées avec `--hardware-profile FILE`.
+Le menu collecte les archives `.a` et les vérifie avant la compilation.
+
+Le mode `--non-interactive` évite les questions et toute écriture physique.
+`--write-device PATH` prépare le déploiement externe PC BIOS/UEFI ; en mode
+interactif, l'écriture exige une confirmation après génération de l'image.
+Les fichiers ARM/RISC-V/Pi sont à intégrer au support selon leur BSP.
+Voir le [guide matériel, consoles et pilotes statiques](08-Baremetal.md).
 
 | Option du script | Effet |
 | --- | --- |
@@ -163,8 +179,11 @@ Les détails des SDK et du cache de sources Lua/SQLite sont dans le
 | `--arch host\|x86_64\|aarch64\|riscv64` | Architecture du programme ; `host` suit le compilateur local |
 | `--board pc\|virt\|rpi3\|rpi4\|rpi5` | BSP du firmware ; ne remplace pas une validation physique de la carte |
 | `--print-targets` | Affiche le tableau des cibles sans effet de compilation |
+| `--hardware-profile FILE` | Réutilise un profil matériel bare metal JSON à la place du questionnaire |
+| `--write-device PATH` | Périphérique externe facultatif PC BIOS/UEFI ; confirmation après compilation |
+| `--non-interactive` | Désactive les menus et toute écriture physique pendant la configuration |
 | `--toolchain-root DIR`, `--sources-dir DIR`, `--fetch-deps` | SDK croisé et sources Lua/SQLite des profils croisés |
-| `--gui SFML\|QT\|GTK\|WEB\|NONE` | Sélection de l'interface, indépendante du runtime de calcul |
+| `--gui SFML\|QT\|GTK\|WEB\|NONE` | Interface du programme OS ; en bare metal, choisir `serial`, `tui` ou `gui` dans le profil |
 | `--enable FEATURE` / `--disable FEATURE` | Valeur explicite d'une option CMake |
 | `--amp` / `--no-amp` | Active / désactive `ENABLE_AMP` |
 | `--ddp` / `--no-ddp` | Active / désactive `ENABLE_MPI` |
@@ -273,7 +292,7 @@ La dernière ligne `Building CXX object` peut concerner un autre fichier encore
 en compilation. Pour un test autonome utilisant `RuntimeAllocator`, les
 implémentations CPU de détection et de dispatch SIMD doivent aussi être liées ;
 le test `RuntimeTest.ReusableScratch` déclare ces dépendances dans
-[Tests/CMakeLists.txt](../../Tests/CMakeLists.txt).
+[Tests/CMakeLists.txt](https://github.com/brit45/mimir-framework/blob/develop/Tests/CMakeLists.txt).
 
 Si Ninja 1.13.2 affiche `premature end of file; recovering` puis recompile tout
 à chaque appel, son journal de dépendances peut rester corrompu : le
